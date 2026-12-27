@@ -6,6 +6,70 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.1.0] - 2026-12-27
+
+### Added
+
+- **Standard transport** — `@dldc/ts-api/transports/standard/{server,client,codecs,types}`.
+  Built on top of the web transport, it makes an API self-describing:
+  - `handleStandard(engine, request, options)` serves a plain-JSON discovery
+    document on `GET <baseUrl>` with no endpoint path (`GET <baseUrl>/` is also
+    accepted) and delegates every other request to `handleWeb`. The document is
+    `{ protocolVersion, codec, api }`, where `api` is the `ApiTree` produced by
+    `extractApi(graph, engine.entries)` and `protocolVersion` is
+    `STANDARD_PROTOCOL_VERSION` (`1`). Non-`GET` requests on the discovery URL
+    are rejected with `405`.
+  - The discovery response is always plain JSON, independent of the codec used
+    for endpoint calls (`json` by default, `superjson`, or a custom name).
+  - `fetchDiscovery(baseUrl, init?)` fetches and validates the discovery
+    document; `createStandardClient(baseUrl, options?)` automatically resolves
+    the advertised built-in codec (`jsonCodec` / `superjsonCodec`) and exposes
+    `exec(path, args?, init?)` and `stream(path, args?, init?)` so endpoints can
+    be called by raw path and args without importing the API's TypeScript types.
+    Custom codecs can be supplied via `{ codecs: { name: codec } }`.
+  - `createStandardDiscovery(engine, codecName?)` builds the document directly;
+    `jsonCodec`, `superjsonCodec` and `standardCodecs` are exported from
+    `.../standard/codecs`.
+  - Documentation: `src/transports/standard/README.md` plus a standard
+    transport section and table entry in the main `README.md`.
+- **`TEngine.entries`** — the engine now exposes the configured entry names
+  used to build the standard transport discovery document.
+- Built-in codecs `jsonCodec`, `superjsonCodec` and the `standardCodecs` map for
+  the standard transport.
+
+### Fixed
+
+- **`extractApi` now preserves generic type arguments on builtins.** The
+  `ApiType` builtin variant is now `{ kind: "builtin", name, params }`, where
+  `params` holds the converted type arguments (an empty array for non-generic
+  builtins such as `Date`). Previously builtin type arguments were dropped, so
+  generic builtins such as `Page<Todo>`, `Page<Page<number>>` and the web
+  transport's `QueryResult<Todo>` / `MutationResult<T>` / `StreamResult<T>`
+  lost their parameter types. Generic declared type refs and generic builtins
+  now both preserve their full `params` chain.
+
+### Changed
+
+- Upgraded dependencies and toolchain to their latest versions:
+  `@dldc/erreur` 7.1.3, `@dldc/stack` 7.0.2, `@lezer/common` 1.5.7,
+  `@lezer/javascript` 1.5.8, `superjson` 2.2.7, `valibot` 1.6.0,
+  `@types/node` 26.6.12, `@vitest/coverage-v8` 5.1.2, `temporal-polyfill`
+  1.0.9, `tsx` 4.23.16, `typescript` 7.1.2 and `vite-plus` 1.12.0; dev
+  toolchain versions updated to Node.js 26.15.1 and pnpm 12.31.0.
+
+## [5.0.0] - 2026-10-11
+
+### Changed
+
+- **Ported from Deno/JSR to Node.js/npm with the Vite+ toolchain.** The package
+  is published on npm with subpath exports (`publishConfig.access: "public"`);
+  Deno/JSR manifests were removed, runtime dependencies use npm specifiers, and
+  tests run under Vitest on Node.js (via the Vite+ `vp` CLI). CI validates with
+  `vp check` / `vp test` / `vp pack` and publishes via npm OIDC trusted
+  publishing on `v*` tags.
+- Added `bumpp`-based release tooling and `pnpm-workspace.yaml` supply-chain
+  configuration.
+
 ## [4.0.1] - 2026-10-08
 
 ### Changed

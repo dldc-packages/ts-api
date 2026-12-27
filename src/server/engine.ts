@@ -27,6 +27,11 @@ export interface TEngine {
   /** The graph the engine was created from. */
   graph: TGraphBaseAny;
   /**
+   * The names of the root interfaces queries may start from (the `entries`
+   * passed to {@link createEngine}).
+   */
+  entries: string[];
+  /**
    * Executes a query against the engine.
    *
    * @param query A `{ path, args }` object (as produced by the client's
@@ -105,6 +110,7 @@ export function createEngine({
 
   return {
     graph,
+    entries,
     run,
     runIterable,
   };

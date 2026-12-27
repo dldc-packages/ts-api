@@ -1,8 +1,10 @@
 import { expect, test } from "vite-plus/test";
 import { assertEquals, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
+import * as v from "valibot";
 import type { ApiEndpoint, ApiNamespace, ApiTypeDeclaration } from "../src/server/extract.ts";
-import { extractApi, getStructure, parse } from "../src/server/mod.ts";
+import { builtin, createBuiltins, extractApi, getStructure, parse } from "../src/server/mod.ts";
+import type { Page } from "./builtins-generic/builtins.ts";
 import type { BasicTypes } from "./schemas/basic.types.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";
 import { loadSchema } from "./utils/loadSchema.ts";
@@ -337,16 +339,89 @@ test("extractApi: builtin types appear as builtin", () => {
   const sub = findNamespace(api.entries[0].children, "sub");
 
   const now = findEndpoint(sub.children, "now");
-  assertEquals(now.returns, { kind: "builtin", name: "Date" });
+  assertEquals(now.returns, { kind: "builtin", name: "Date", params: [] });
 
   const doStuff = findEndpoint(sub.children, "doStuff");
   assertEquals(doStuff.arguments, [
     {
       name: "date",
-      type: { kind: "builtin", name: "Date" },
+      type: { kind: "builtin", name: "Date", params: [] },
       optional: false,
       comment: undefined,
     },
   ]);
   assertEquals(doStuff.returns, { kind: "primitive", type: "string" });
+});
+
+test("extractApi: preserves generic builtin type arguments", () => {
+  const genericGraph = parse(loadSchema(resolve("./tests/builtins-generic/graph.ts")), {
+    builtins: createBuiltins({
+      Page: builtin<Page<any>>({
+        getSchema: () => v.unknown(),
+      }),
+    }),
+  });
+  const api = extractApi(genericGraph, ["Graph"]);
+  const children = api.entries[0].children;
+
+  assertEquals(findEndpoint(children, "todos").returns, {
+    kind: "builtin",
+    name: "Page",
+    params: [{ kind: "ref", name: "Todo", params: [] }],
+  });
+  assertEquals(findEndpoint(children, "pageOfStrings").arguments, [
+    {
+      name: "page",
+      type: {
+        kind: "builtin",
+        name: "Page",
+        params: [{ kind: "primitive", type: "string" }],
+      },
+      optional: false,
+      comment: undefined,
+    },
+  ]);
+  assertEquals(findEndpoint(children, "nested").returns, {
+    kind: "builtin",
+    name: "Page",
+    params: [
+      {
+        kind: "builtin",
+        name: "Page",
+        params: [{ kind: "primitive", type: "number" }],
+      },
+    ],
+  });
+  assertEquals(findEndpoint(children, "pageOfMaybeTodo").returns, {
+    kind: "builtin",
+    name: "Page",
+    params: [
+      {
+        kind: "nullable",
+        type: { kind: "ref", name: "Todo", params: [] },
+      },
+    ],
+  });
+  assertEquals(findEndpoint(children, "boxOfPage").returns, {
+    kind: "ref",
+    name: "Box",
+    params: [
+      {
+        kind: "builtin",
+        name: "Page",
+        params: [{ kind: "ref", name: "Todo", params: [] }],
+      },
+    ],
+  });
+  assertEquals(findEndpoint(children, "pageOfBoxedTodo").returns, {
+    kind: "builtin",
+    name: "Page",
+    params: [
+      {
+        kind: "ref",
+        name: "Box",
+        params: [{ kind: "ref", name: "Todo", params: [] }],
+      },
+    ],
+  });
 });

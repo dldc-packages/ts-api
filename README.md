@@ -1115,7 +1115,11 @@ Each `ApiTypeDeclaration` has:
 `primitive`, `literal`, `array`, `nullable`, `union`, `object`, `ref`,
 `builtin`, and `function`. Refs are preserved as `{ kind: "ref", name, params }`
 so that generic types like `Paginated<TodoItem>` stay cross-referenceable.
-Builtins (e.g. `Date`) are resolved to `{ kind: "builtin", name }`.
+Builtins are resolved to `{ kind: "builtin", name, params }`, where `params`
+holds the converted generic type arguments (an empty array for non-generic
+builtins like `Date`; e.g. `Page<Todo>` becomes
+`{ kind: "builtin", name: "Page", params: [{ kind: "ref", name: "Todo", params: [] }] }`,
+and `QueryResult<Todo>` preserves its `Todo` parameter the same way).
 
 #### Errors
 
@@ -1197,17 +1201,20 @@ For the common JSON-over-HTTP case, the package ships thin transport subpaths
 fetch wiring yourself. They are independent of each other: use one, several, or
 none — the core never forces a transport on you.
 
-| Transport  | When to reach for it                                           | Client returns                     |
-| ---------- | -------------------------------------------------------------- | ---------------------------------- |
-| **`http`** | simple POST only request/response JSON                         | `Promise<R>`                       |
-| **`sse`**  | streaming endpoints (resolvers that are async generators)      | `AsyncIterable<R>`                 |
-| **`web`**  | a mix of queries, mutations _and_ streams, plus non-JSON types | `Promise<R>` or `AsyncIterable<R>` |
+| Transport    | When to reach for it                                           | Client returns                     |
+| ------------ | -------------------------------------------------------------- | ---------------------------------- |
+| **`http`**   | simple POST only request/response JSON                         | `Promise<R>`                       |
+| **`sse`**    | streaming endpoints (resolvers that are async generators)      | `AsyncIterable<R>`                 |
+| **`web`**    | a mix of queries, mutations _and_ streams, plus non-JSON types | `Promise<R>` or `AsyncIterable<R>` |
+| **`standard`** | a self-describing web API (discovery document + web transport) | `Promise<R>` or `AsyncIterable<R>` |
 
 The `http` transport is the minimal default and the `sse` transport streams
 every yielded value. The `web` transport is an **opinionated, optional**
 extension: it decides how each kind of endpoint is served (and enforces it on
-the server). Don't like its opinions? Stick to `http` / `sse` or hand-rolled —
-ts-api itself doesn't care.
+the server). The `standard` transport builds on `web`: it adds a plain-JSON
+discovery endpoint on `GET <baseUrl>` so clients can discover the graph and
+codec, then call endpoints by raw path and args. Don't like its opinions? Stick
+to `http` / `sse` or hand-rolled — ts-api itself doesn't care.
 
 #### The `http` transport
 
@@ -1454,6 +1461,135 @@ const result = await execMutation(
 // Server
 return handleWeb(engine, request, { basePath: "/api", codec });
 ```
+
+#### The `standard` transport (discovery, built on web)
+
+The `standard` transport builds on the `web` transport and makes an API
+self-describing: a `GET` on the base URL with no endpoint path returns a
+plain-JSON discovery document, while every other request is handled exactly as
+by `handleWeb`. See the detailed
+[standard transport README](https://github.com/dldc-packages/ts-api/blob/main/src/transports/standard/README.md)
+for the full reference.
+
+It reuses the web transport's schema and resolver setup: wrap endpoints in
+`QueryResult` / `MutationResult` / `StreamResult`, parse with `webBuiltins`,
+and resolve with `queryResolver` / `mutationResolver` / `streamResolver`.
+
+Server setup:
+
+```ts
+import { resolve } from "node:path";
+import { createBuiltins, createEngine } from "@dldc/ts-api/server";
+import { parseFromFile } from "@dldc/ts-api/server/filesystem";
+import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
+import { handleStandard } from "@dldc/ts-api/transports/standard/server";
+import { superjsonCodec } from "@dldc/ts-api/transports/standard/codecs";
+
+const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
+  builtins: createBuiltins({ ...webBuiltins }),
+});
+const engine = createEngine({ graph, entries: ["Graph"], resolvers });
+
+async function handler(req: Request): Promise<Response> {
+  return await handleStandard(engine, req, {
+    basePath: "/api",
+    codec: superjsonCodec, // optional: "json" (default) or superjsonCodec
+  });
+}
+```
+
+`handleStandard(engine, request, options)` takes the same options as
+`handleWeb` (`basePath`, `extendsCtx`, and a named `codec`) and adds no extra
+routing: `GET /api` or `GET /api/` returns discovery, every other request goes
+to `handleWeb`. A non-`GET` request on the discovery URL is rejected with `405`.
+`createStandardDiscovery(engine, codecName?)` is also exported if you want to
+serve the document yourself; the API tree is computed with
+`extractApi(graph, engine.entries)` and cached per engine.
+
+`GET /api` returns the discovery document:
+
+```json
+{
+  "protocolVersion": 1,
+  "codec": "superjson",
+  "api": {
+    "entries": [],
+    "types": []
+  }
+}
+```
+
+- **`protocolVersion`** versions the discovery protocol itself
+  (`STANDARD_PROTOCOL_VERSION` from `@dldc/ts-api/transports/standard/types`,
+  currently `1`). There is no ts-api package version in the document.
+- **`codec`** is the name of the codec used for endpoint calls, not for the
+  discovery document itself: `"json"` by default, `"superjson"`, or a custom
+  name. Discovery responses are always plain JSON, independent of the codec, so
+  a client can read them before knowing which codec the API uses.
+- **`api`** is the serializable `ApiTree` produced by
+  `extractApi(graph, engine.entries)`: all entries, namespaces, endpoints,
+  arguments, return types, comments and type declarations. Generic type
+  arguments are preserved in `params` on both `ref` and `builtin` nodes (for
+  example `QueryResult<Todo>` carries `Todo` in its `params`, and `Page<Page<number>>`
+  keeps both nested arguments).
+
+Endpoint kinds are carried in the discovered tree: an endpoint whose `returns`
+is the builtin `QueryResult` / `MutationResult` / `StreamResult` is a query /
+mutation / stream respectively, with its payload type in `params[0]`.
+
+Client side, `fetchDiscovery` reads and validates the document, and
+`createStandardClient` returns a client that executes endpoints by raw path and
+args — no need to import the API's TypeScript types:
+
+```ts
+import {
+  createStandardClient,
+  fetchDiscovery,
+} from "@dldc/ts-api/transports/standard/client";
+
+const discovery = await fetchDiscovery(baseUrl);
+console.log(discovery.protocolVersion, discovery.codec, discovery.api.entries);
+
+const client = await createStandardClient(baseUrl);
+
+// Query endpoint (GET, or POST when the URL would be too long)
+const result = await client.exec<string>(["Graph", "aQuery"], ["foo", 123]);
+
+// Mutation endpoint (POST)
+const mutationResult = await client.exec<boolean>(["Graph", "aMutation"], ["id"]);
+
+// Stream endpoint (SSE)
+for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])) {
+  console.log(value);
+}
+```
+
+`createStandardClient` automatically uses the codec advertised by the
+discovery document: `"json"` maps to `jsonCodec` and `"superjson"` to
+`superjsonCodec`, both exported from
+`@dldc/ts-api/transports/standard/codecs`. No codec argument is needed for
+either. It then exposes `exec(path, args?, init?)` (query GET/POST or mutation
+POST, chosen from the discovered endpoint kind) and `stream(path, args?, init?)`
+(SSE), both using the resolved codec for arguments and results. A custom
+codec's implementation cannot be serialized in the discovery JSON, so pass it
+by name when creating the client:
+
+```ts
+const client = await createStandardClient(baseUrl, {
+  codecs: { wrapped: wrappedCodec },
+});
+```
+
+Pass `{ init }` to `fetchDiscovery` or `createStandardClient` for the discovery
+request's fetch options (e.g. auth headers), and per-call `init` to `exec` /
+`stream`. The discovery URL exposes the full graph (including type declarations
+and comments), so protect it at the HTTP layer if the API description is not
+meant to be public.
+
+Package subpaths: `@dldc/ts-api/transports/standard/server` (`handleStandard`,
+`createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
+`/codecs` (`jsonCodec`, `superjsonCodec`, `standardCodecs`) and `/types`
+(`STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery`).
 
 ## Examples
 

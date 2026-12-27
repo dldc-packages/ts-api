@@ -90,7 +90,7 @@ test("extractApi resolves auto-registered builtins as builtin", () => {
   if (get?.kind !== "endpoint") {
     throw new Error("Expected `get` to be an endpoint");
   }
-  assertEquals(get.returns, { kind: "builtin", name: "ImportedType" });
+  assertEquals(get.returns, { kind: "builtin", name: "ImportedType", params: [] });
 });
 
 test("engine runs with an auto-registered builtin", async () => {

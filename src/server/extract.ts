@@ -33,7 +33,7 @@ export type ApiType =
   | { kind: "union"; types: ApiType[] }
   | { kind: "object"; properties: ApiObjectProperty[] }
   | { kind: "ref"; name: string; params: ApiType[] }
-  | { kind: "builtin"; name: string }
+  | { kind: "builtin"; name: string; params: ApiType[] }
   | {
       kind: "function";
       arguments: ApiArgument[];
@@ -329,18 +329,19 @@ function convertType(
         })),
       };
     case "ref": {
+      const params = structure.params.map((p) => convertType(rootStructure, localTypes, p));
       const builtin = rootStructure.builtins.find((b) => b.name === structure.ref);
       if (builtin) {
-        return { kind: "builtin", name: builtin.name };
+        return { kind: "builtin", name: builtin.name, params };
       }
       return {
         kind: "ref",
         name: structure.ref,
-        params: structure.params.map((p) => convertType(rootStructure, localTypes, p)),
+        params,
       };
     }
     case "builtin":
-      return { kind: "builtin", name: structure.name };
+      return { kind: "builtin", name: structure.name, params: [] };
     case "interface":
       return {
         kind: "object",
