@@ -1,4 +1,4 @@
-import { parseJsonURL as parseAQF, stringifyJsonURL as stringifyAQF } from "../../wire/jsonurl.ts";
+import { parseJsonURL as parseAQF, stringifyJsonURL as stringifyAQF } from "./helpers/jsonurl.ts";
 
 /**
  * Encode a JSON-compatible value into the AQF JsonURL wire format.
@@ -15,10 +15,4 @@ export function parseJsonURL(str: string): any {
   return parseAQF(str);
 }
 
-export function encodePath(path: string[]): string {
-  return path.map(encodeURIComponent).join(".");
-}
-
-export function decodePath(encodedPath: string): string[] {
-  return encodedPath.split(".").map(decodeURIComponent);
-}
+export { decodePath, encodePath } from "../core/json.ts";

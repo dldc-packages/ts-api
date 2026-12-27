@@ -1161,6 +1161,23 @@ client produces a `TQuery<R>` which you turn into a `{ path, args }` object with
 `queryToObject` and send however you like (fetch, WebSocket, etc.). The server's
 `engine.run` accepts `{ path, args }` directly and returns a plain value.
 
+The layers are deliberately separate:
+
+1. **Core** (`@dldc/ts-api/server`): schema parsing, builtins, graph and engine.
+   It has no dependency on codecs or transports and can be used on its own.
+2. **Codecs** (`src/codecs`, re-exported from
+   `@dldc/ts-api/transports/standard/codecs`): the `TCodec` `encode`/`decode`
+   boundary with `jsonCodec` (identity) and
+   `createZenjsonCodec(zenjsonTypes)` / `zenjsonCodec` (zenjson-backed).
+3. **Transports** (`@dldc/ts-api/transports/{http,sse,web}`): each takes an
+   optional codec and owns its wire framing. `web` also owns GET query encoding
+   (AQF/JsonURL lives in `src/transports/web/helpers/jsonurl.ts`), endpoint
+   markers and the web builtin preset.
+4. **Standard** (`@dldc/ts-api/transports/standard`): a preconfigured preset of
+   builtins (`standardBuiltins`), strict zenjson types (`standardZenjsonTypes`)
+   and `standardCodec`, built on the web transport and `createZenjsonCodec`,
+   with the discovery protocol.
+
 > **Security:** ts-api validates the structure of incoming `args` against your
 > schema, but it does **not** impose limits on payload size, request rate, or
 > path length. You are responsible for enforcing body size limits, rate
@@ -1426,16 +1443,28 @@ ts-api validates values at runtime (via valibot schemas), but it does not
 serialize them: transports send JSON. Built-in transports accept an optional
 `codec` (`{ encode, decode }`) to bridge non-JSON values.
 
-The package ships a strict, zenjson-backed **`standardCodec`** (`name: "web"`)
-in `@dldc/ts-api/transports/standard/codecs`. It handles plain JSON plus `Date`
-(canonical ISO), `BigInt` (`{ negative, digits }`, GET-safe), `URL`, `RegExp`,
-special numbers (`NaN`, `Infinity`, `-Infinity` and `"NegZero"` for `-0`),
-`undefined` and all eight `Temporal.*` types. `Map`, `Set`, `Error`, unknown
-tags and other non-JSON values are rejected with a `CodecError` carrying
-`code`/`tag`/`path`/`cause`. Use `createStandardCodec(options)` to build an
-isolated codec with custom `wireTypes`, `temporal`, tag allowlists and
-depth/node limits (there is no `builtins` codec option: builtins are
-validation-only and wire descriptors are passed explicitly via `wireTypes`).
+The generic codecs live in `src/codecs` and are re-exported from
+`@dldc/ts-api/transports/standard/codecs`:
+
+- **`jsonCodec`** — identity (`encode`/`decode` return their input untouched).
+  It is the default codec of `http`, `sse` and `web`.
+- **`createZenjsonCodec(zenjsonTypes, options?)`** — builds a strict
+  zenjson-backed codec from an explicit list of zenjson custom types
+  (`{ name, check, sanitize, restore }`), with optional `name` (`"zenjson"` by
+  default) and depth/node limits. **`zenjsonCodec`** is the default instance
+  using zenjson's own types.
+
+The standard preset adds the strict **`standardCodec`** (`name: "web"`) built
+with `createZenjsonCodec`: it uses the preconfigured `standardZenjsonTypes` and
+handles plain JSON plus `Date` (canonical ISO), `BigInt`
+(`{ negative, digits }`, GET-safe), `URL`, `RegExp`, special numbers (`NaN`,
+`Infinity`, `-Infinity` and `"NegZero"` for `-0`), `undefined` and all eight
+`Temporal.*` types. `Map`, `Set`, `Error`, unknown tags and other non-JSON
+values are rejected with a `CodecError` carrying `code`/`tag`/`path`/`cause`.
+Use `createStandardCodec(options)` to build an isolated standard codec with
+custom `wireTypes`, `temporal`, tag allowlists and depth/node limits (there is
+no `builtins` codec option: builtins are validation-only and zenjson types are
+passed explicitly via `wireTypes`).
 
 For `web`, `http` and `sse`, the codec is explicit and must be the same on both
 sides (the default is identity JSON). For `standard`, the server derives the
@@ -1471,8 +1500,9 @@ Temporal polyfill at runtime. Wire descriptors are tag-based and work across
 native/polyfill realms.
 
 Custom value types use a validation-only builtin (`builtin({ getSchema })`) and
-a separate `TWireType` descriptor declared with `defineWireType`, both passed
-explicitly:
+a separate zenjson type (for example declared with the `defineWireType` helper,
+which maps `tag`/`serialize`/`deserialize` to a zenjson custom type), both
+passed explicitly:
 
 ```ts
 import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
@@ -1520,11 +1550,15 @@ by `handleWeb`. See the detailed
 [standard transport README](https://github.com/dldc-packages/ts-api/blob/main/src/transports/standard/README.md)
 for the full reference.
 
-It reuses the web transport's schema and resolver setup: wrap endpoints in
-`QueryResult` / `MutationResult` / `StreamResult`, register the web builtins
-explicitly with `createBuiltins({ ...webBuiltins })`, and resolve with
-`queryResolver` / `mutationResolver` / `streamResolver`. Core `parse` /
-`parseFromFile` stay transport-agnostic and never auto-inject the web preset.
+The standard preset bundles the builtins (`standardBuiltins`, the same 15
+validation-only entries as `webBuiltins`), the strict zenjson types
+(`standardZenjsonTypes`) and the `standardCodec` built with
+`createZenjsonCodec`. It reuses the web transport's schema and resolver setup:
+wrap endpoints in `QueryResult` / `MutationResult` / `StreamResult`, register
+the builtins explicitly with
+`createBuiltins({ ...standardBuiltins })` (or `...webBuiltins`), and resolve
+with `queryResolver` / `mutationResolver` / `streamResolver`. Core `parse` /
+`parseFromFile` stay transport-agnostic and never auto-inject the preset.
 
 Server setup:
 
@@ -1533,10 +1567,10 @@ import { resolve } from "node:path";
 import { createBuiltins, createEngine } from "@dldc/ts-api/server";
 import { parseFromFile } from "@dldc/ts-api/server/filesystem";
 import { handleStandard } from "@dldc/ts-api/transports/standard/server";
-import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
+import { standardBuiltins } from "@dldc/ts-api/transports/standard/codecs";
 
 const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
-  builtins: createBuiltins({ ...webBuiltins }),
+  builtins: createBuiltins({ ...standardBuiltins }),
 });
 const engine = createEngine({ graph, entries: ["Graph"], resolvers });
 
@@ -1695,9 +1729,12 @@ description is not meant to be public.
 
 Package subpaths: `@dldc/ts-api/transports/standard/server` (`handleStandard`,
 `createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
-`/codecs` (`standardCodec`, `jsonCodec`, `standardCodecs`,
-`createStandardCodec`, `CodecError`, wire helpers/types) and `/types`
-(`STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery`).
+`/codecs` (`standardCodec`, `standardCodecs`, `standardBuiltins`,
+`standardZenjsonTypes`, `createStandardCodec`, generic codecs `jsonCodec`,
+`zenjsonCodec` and `createZenjsonCodec`, `CodecError`, wire helpers/types) and
+`/types` (`STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery`).
+Generic codecs live in `src/codecs`; the standard `/codecs` subpath re-exports
+them alongside the standard preset.
 
 ## Examples
 

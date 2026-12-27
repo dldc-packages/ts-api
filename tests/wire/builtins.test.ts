@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, test } from "vite-plus/test";
 import { assertEquals, assertStringIncludes } from "@std/assert";
@@ -14,7 +14,11 @@ import {
   ROOT,
   type TBuiltinStructure,
 } from "../../src/server/mod.ts";
-import { createStandardCodec, defineWireType, type TWireType } from "../../src/wire/codec.ts";
+import {
+  createStandardCodec,
+  defineWireType,
+  type TWireType,
+} from "../../src/transports/standard/codecs.ts";
 
 const PRESET_NAMES = [
   "QueryResult",
@@ -481,8 +485,10 @@ describe("builtin overrides, removals and collisions", () => {
 });
 
 describe("core transport independence", () => {
-  test("core source under src/server, src/wire, src/client and src/utils has no transports imports", () => {
-    const roots = ["src/server", "src/wire", "src/client", "src/utils"].map((dir) => resolve(dir));
+  test("core source under src/server, src/codecs, src/client and src/utils has no transports imports", () => {
+    const roots = ["src/server", "src/codecs", "src/client", "src/utils"].map((dir) =>
+      resolve(dir),
+    );
     const files = roots.flatMap((root) => collectTsFiles(root));
     assertEquals(files.length > 0, true);
     const importPattern = /(?:from\s*|import\s*\(\s*)["'][^"']*\/transports\/[^"']*["']/g;
@@ -524,5 +530,22 @@ describe("core transport independence", () => {
       }
     }
     assertEquals(offenders, []);
+  });
+
+  test("shared transport core has no upward web/http/sse/standard imports and old wire layer is gone", () => {
+    const coreFiles = collectTsFiles(resolve("src/transports/core"));
+    const forbiddenImport =
+      /(?:from\s*|import\s*\(\s*)["'][^"']*\/transports\/(?:web|http|sse|standard)\/[^"']*["']/g;
+    const offenders: string[] = [];
+    for (const file of coreFiles) {
+      const source = readFileSync(file, "utf8");
+      const matches = source.match(forbiddenImport);
+      if (matches) {
+        offenders.push(`${file}: ${matches.join(", ")}`);
+      }
+    }
+    assertEquals(offenders, []);
+    assertEquals(existsSync(resolve("src/wire")), false);
+    assertEquals(existsSync(resolve("src/transports/web/helpers/jsonurl.ts")), true);
   });
 });

@@ -13,8 +13,8 @@ import { TransportError, jsonErrorResponse } from "../core/errors.ts";
 import { encodeJsonText, parseJsonText, readBodyText, urlTooLong } from "../core/http.ts";
 import { decodePath } from "../core/json.ts";
 import { createSseErrorResponse, createSseResponse } from "../core/sse.ts";
+import { parseJsonURL } from "./helpers/jsonurl.ts";
 import { resolveWebMarkerKinds, type TWebCodec, type TWebMarkerKinds } from "./types.ts";
-import { parseJsonURL } from "./utils.ts";
 
 /** Options for {@link handleWeb}. */
 export interface TWebHandleOptions {

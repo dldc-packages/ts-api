@@ -3,7 +3,11 @@ import type { TEngine } from "../../server/engine.ts";
 import { extractApi, type ApiTree } from "../../server/extract.ts";
 import { resolveWebMarkerKinds, type TWebMarkerKinds } from "../web/types.ts";
 import { handleWeb, type TWebHandleOptions } from "../web/server.ts";
-import { createStandardCodec, type TTemporalNamespace, type TWireType } from "./codecs.ts";
+import {
+  createStandardCodec,
+  type TStandardCustomType,
+  type TTemporalNamespace,
+} from "./codecs.ts";
 import {
   STANDARD_PROTOCOL_VERSION,
   type TStandardCodec,
@@ -29,7 +33,7 @@ export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec">
    * Extra custom wire descriptors enabled by the derived `"web"` codec. Only
    * used when no explicit `codec` is provided.
    */
-  wireTypes?: readonly TWireType<any, any>[];
+  wireTypes?: readonly TStandardCustomType[];
 }
 
 interface TWireCodecCache {
@@ -41,7 +45,7 @@ interface TEngineCache {
   api?: ApiTree;
   defaultCodec?: TStandardCodec;
   temporalCodecs?: WeakMap<object, TStandardCodec>;
-  wireCodecs?: WeakMap<readonly TWireType<any, any>[], TWireCodecCache>;
+  wireCodecs?: WeakMap<readonly TStandardCustomType[], TWireCodecCache>;
   discoveryByCodec?: WeakMap<object, TStandardDiscovery>;
 }
 
@@ -67,7 +71,7 @@ function getApiTree(engine: TEngine): ApiTree {
 function getDerivedCodec(
   engine: TEngine,
   temporal?: TTemporalNamespace,
-  wireTypes?: readonly TWireType<any, any>[],
+  wireTypes?: readonly TStandardCustomType[],
 ): TStandardCodec {
   const cache = cacheFor(engine);
   if (wireTypes !== undefined) {

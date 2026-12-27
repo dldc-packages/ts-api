@@ -4,7 +4,7 @@ import { GraphClientErreur } from "../../server/erreur.ts";
 import { resolveCodec } from "../core/codec.ts";
 import { toTransportError } from "../core/errors.ts";
 import { parseEnvelope, parseJsonText, readBodyText } from "../core/http.ts";
-import type { TWebCodec } from "../web/types.ts";
+import type { TCodec } from "../../codecs/types.ts";
 
 export { TransportError } from "../core/errors.ts";
 
@@ -20,7 +20,7 @@ export function parseBody(body: unknown): { path: string[]; args: unknown[] } {
 /** Options for {@link handleQuery}. */
 export interface THttpHandleOptions {
   /** Codec applied to `args` and the result (envelope/path stay plain). */
-  codec?: TWebCodec;
+  codec?: TCodec;
   /** Optional maximum request body size in bytes (413 when exceeded). */
   maxBodyBytes?: number;
 }

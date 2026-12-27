@@ -1,11 +1,7 @@
-import type { TCodec } from "../../wire/types.ts";
+import { jsonCodec } from "../../codecs/json.ts";
+import type { TCodec } from "../../codecs/types.ts";
 
-/** Default transport codec: plain JSON identity. */
-export const identityCodec: TCodec = {
-  encode: (value) => value,
-  decode: (value) => value,
-};
-
+/** Resolve the optional transport codec to the default identity JSON codec. */
 export function resolveCodec(codec?: TCodec): TCodec {
-  return codec ?? identityCodec;
+  return codec ?? jsonCodec;
 }

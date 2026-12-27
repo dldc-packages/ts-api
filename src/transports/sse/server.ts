@@ -2,15 +2,15 @@ import type { TEngine } from "../../server/engine.ts";
 import { resolveCodec } from "../core/codec.ts";
 import { TransportError, jsonErrorResponse } from "../core/errors.ts";
 import { parseEnvelope, parseJsonText, readBodyText } from "../core/http.ts";
+import type { TCodec } from "../../codecs/types.ts";
 import { createSseErrorResponse, createSseResponse, encodeSseEvent } from "../core/sse.ts";
-import type { TWebCodec } from "../web/types.ts";
 
 export { TransportError } from "../core/errors.ts";
 
 /** Options for {@link handleQuery}. */
 export interface TSseHandleOptions {
   /** Codec applied to `args`, streamed values and error payloads. */
-  codec?: TWebCodec;
+  codec?: TCodec;
   /** Optional maximum request body size in bytes (413 when exceeded). */
   maxBodyBytes?: number;
 }

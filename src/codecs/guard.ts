@@ -1,4 +1,4 @@
-import { CodecError } from "./types.ts";
+import { CodecError } from "./errors.ts";
 
 export const DEFAULT_MAX_DEPTH = 128;
 export const DEFAULT_MAX_NODES = 100_000;
@@ -30,8 +30,8 @@ interface TStackEntry {
  * It walks the value without recursion so pathologically deep inputs cannot
  * overflow the call stack before the codec enforces its limits. It deliberately
  * does not validate JSON-compatibility (zenjson's strict mode does that, and
- * encode inputs may contain custom wire values) nor throw on cycles: a shared
- * `seen` set keeps the traversal finite so cycle detection remains delegated to
+ * encode inputs may contain custom values) nor throw on cycles: a shared `seen`
+ * set keeps the traversal finite so cycle detection remains delegated to
  * zenjson and surfaces as a wrapped `CycleDetected` error.
  */
 export function guardDepthAndNodes(value: unknown, limits: TGuardLimits): void {

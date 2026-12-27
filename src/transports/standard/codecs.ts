@@ -1,35 +1,199 @@
+import type { ICustomType } from "@dldc/zenjson";
+import { CodecError, type TCodec } from "../../codecs/mod.ts";
+import { jsonCodec } from "../../codecs/json.ts";
+import { createZenjsonCodec, type TZenjsonCodec } from "../../codecs/zenjson.ts";
+import {
+  createTemporalWire,
+  normalizeWireType,
+  STANDARD_WIRE_TYPES,
+  temporalWire,
+  type TNormalizedCustomType,
+  type TStandardWireType,
+  type TTemporalNamespace,
+  type TWireContext,
+  type TWireType,
+} from "./zenjson.ts";
+
 /**
- * Codec exports for the standard transport.
- *
- * The implementation lives in the internal wire layer (`src/wire/codec.ts`);
- * this module keeps the existing `@dldc/ts-api/transports/standard/codecs`
- * public subpath and re-exports the web/json codecs, codec factory, wire
- * types and error helpers.
+ * A web-transport codec with a stable name and optional wire-type capability
+ * list advertised by the standard discovery document.
  */
+export interface TStandardCodec extends TCodec {
+  readonly name: string;
+  /**
+   * Wire tags accepted/emitted. `[]` for the JSON codec; `null`/`undefined` is
+   * reserved for opaque custom codecs.
+   */
+  readonly wireTypes?: readonly string[] | null;
+}
+
+/** Custom type accepted by standard codec options (zenjson type or wire helper). */
+export type TStandardCustomType = TWireType<any, any> | ICustomType<any, any>;
+
+export interface TStandardCodecOptions {
+  /** Advertised codec name. Defaults to `"web"`. */
+  name?: string;
+  /** Temporal constructors used to restore Temporal values. */
+  temporal?: TTemporalNamespace;
+  /** Additional custom zenjson types. */
+  wireTypes?: readonly TStandardCustomType[];
+  /** Include the strict standard zenjson types. Defaults to `true`. */
+  includeDefaults?: boolean;
+  /** Allowlist of wire tags; unknown tags fail fast. */
+  allowTags?: readonly string[];
+  /** Maximum nesting depth accepted by encode/decode. Defaults to 128. */
+  maxDepth?: number;
+  /** Maximum node count accepted by encode/decode. Defaults to 100_000. */
+  maxNodes?: number;
+}
+
+interface TRegisteredCustomType {
+  readonly raw: unknown;
+  readonly type: TNormalizedCustomType;
+}
+
+function normalizedName(type: TNormalizedCustomType): string {
+  return type.kind === "wire" ? type.wire.name : type.type.name;
+}
+
+function addType(
+  registry: Map<string, TRegisteredCustomType>,
+  rawType: unknown,
+  source: string,
+): void {
+  const type = normalizeWireType(rawType, source);
+  const name = normalizedName(type);
+  const existing = registry.get(name);
+  if (existing === undefined) {
+    registry.set(name, { raw: rawType, type });
+    return;
+  }
+  if (existing.raw === rawType) {
+    // The exact same descriptor may be listed several times.
+    return;
+  }
+  throw new CodecError(
+    `Duplicate wire type tag "${name}": descriptors must be the same object when sharing a tag`,
+    { code: "DuplicateWireType", tag: name },
+  );
+}
+
+/**
+ * Build the standard preset's strict zenjson codec.
+ *
+ * This is the preconfigured standard codec: it starts from the standard
+ * zenjson types (unless `includeDefaults: false`) and adds optional custom
+ * types, then delegates encoding/decoding to {@link createZenjsonCodec}.
+ */
+export function createStandardCodec(
+  options: TStandardCodecOptions = {},
+): TStandardCodec & TZenjsonCodec {
+  const registry = new Map<string, TRegisteredCustomType>();
+  const temporalType =
+    options.temporal !== undefined ? createTemporalWire(options.temporal) : temporalWire;
+  const resolveType = (type: unknown): unknown => {
+    if (options.temporal !== undefined && type === temporalWire) {
+      return temporalType;
+    }
+    return type;
+  };
+
+  if (options.includeDefaults !== false) {
+    for (const type of STANDARD_WIRE_TYPES) {
+      addType(registry, resolveType(type), "standard defaults");
+    }
+  }
+  if (options.wireTypes !== undefined) {
+    for (const type of options.wireTypes) {
+      addType(registry, resolveType(type), "wireTypes option");
+    }
+  }
+
+  let enabledTypes = [...registry.values()];
+  if (options.allowTags !== undefined) {
+    const allowSet = new Set<string>();
+    for (const tag of options.allowTags) {
+      if (typeof tag !== "string" || tag.trim().length === 0) {
+        throw new CodecError(`Invalid wire tag in allowTags: ${JSON.stringify(tag)}`, {
+          code: "InvalidCodecOptions",
+        });
+      }
+      allowSet.add(tag);
+    }
+    for (const tag of allowSet) {
+      if (!registry.has(tag)) {
+        throw new CodecError(`Unsupported wire type "${tag}"`, {
+          code: "UnsupportedWireType",
+          tag,
+        });
+      }
+    }
+    enabledTypes = enabledTypes.filter((entry) => allowSet.has(normalizedName(entry.type)));
+  }
+
+  const context: TWireContext = { temporal: options.temporal };
+  const zenTypes: ICustomType<any, any>[] = enabledTypes.map((entry) => {
+    if (entry.type.kind === "zenjson") {
+      return entry.type.type;
+    }
+    const wire = entry.type.wire;
+    return {
+      name: wire.name,
+      check: (value) => wire.check(value),
+      sanitize: (value) => wire.sanitize(value),
+      restore: (value) => wire.deserialize(value, context),
+    };
+  });
+
+  return createZenjsonCodec(zenTypes, {
+    name: options.name ?? "web",
+    maxDepth: options.maxDepth,
+    maxNodes: options.maxNodes,
+  });
+}
+
+/** Default strict standard codec, advertised as `"web"`. */
+export const standardCodec: TStandardCodec & TZenjsonCodec = createStandardCodec();
+
+export const standardCodecs: Readonly<Record<"web" | "json", TStandardCodec>> = Object.freeze({
+  web: standardCodec,
+  json: jsonCodec,
+});
+
+/** The standard preset's builtin set (shared with the web transport). */
+export { webBuiltins as standardBuiltins } from "../web/builtins.ts";
+
+/** The standard preset's strict zenjson types. */
+export const standardZenjsonTypes: readonly TStandardWireType<any, any>[] = STANDARD_WIRE_TYPES;
+
 export {
   bigintWire,
-  CodecError,
-  createStandardCodec,
+  createTemporalWire,
   dateWire,
   defineWireType,
   getTemporalKind,
   isTemporalTypeName,
-  jsonCodec,
   numberWire,
   regexpWire,
-  standardCodec,
-  standardCodecs,
   temporalWire,
   TEMPORAL_TYPE_NAMES,
   undefinedWire,
   urlWire,
-} from "../../wire/codec.ts";
-
+} from "./zenjson.ts";
+export { CodecError } from "../../codecs/errors.ts";
+export { createZenjsonCodec, jsonCodec, zenjsonCodec } from "../../codecs/mod.ts";
+export type { TCodecErrorCode, TCodecErrorInit } from "../../codecs/errors.ts";
+export type { TCodec } from "../../codecs/types.ts";
 export type {
-  TStandardCodec,
-  TStandardCodecOptions,
+  TJsonCodec,
+  TZenjsonCodec,
+  TZenjsonCodecOptions,
+  TZenjsonType,
+} from "../../codecs/mod.ts";
+export type {
+  TStandardWireType,
   TTemporalNamespace,
   TTemporalTypeName,
   TWireContext,
   TWireType,
-} from "../../wire/codec.ts";
+} from "./zenjson.ts";

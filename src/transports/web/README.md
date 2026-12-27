@@ -175,9 +175,11 @@ Extra options are available on `handleWeb`:
 - `extendsCtx` is forwarded to `engine.run` / `engine.runIterable`, so you can
   inject request-scoped data (e.g. the authenticated user) into resolvers.
 - `codec` transforms values into JSON-compatible objects and must match the
-  codec passed to the client. The default is identity (plain JSON); use
-  `standardCodec` (or `createStandardCodec(...)`) from
-  `@dldc/ts-api/transports/standard/codecs` for `Date`, `BigInt`, `URL`,
+  codec passed to the client. The default is identity (plain JSON). Generic
+  codecs live in `src/codecs` (`jsonCodec`, `createZenjsonCodec(zenjsonTypes)`
+  and `zenjsonCodec`) and are re-exported from
+  `@dldc/ts-api/transports/standard/codecs`; use `standardCodec` (or
+  `createStandardCodec(...)`) from that subpath for `Date`, `BigInt`, `URL`,
   `RegExp`, special numbers, `undefined` and `Temporal.*` values.
 - `markers` overrides/extends the endpoint marker kind mapping (see above).
 - `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).
@@ -245,10 +247,11 @@ const mutationResult = await execMutation(
 
 The `codec` does not change the transport: `execQuery` still GETs short queries,
 with the AQF-encoded args in the URL. It encodes the args once, verifies the
-query string round-trips through the internal AQF parser, and falls back to
-POST with the already-encoded args when the URL is too long (client limit
-defaults to 2000 characters) or the self-check fails. Server errors carry
-`status`, `body`, `code` and `message` via `TransportError`.
+query string round-trips through the internal AQF parser
+(`src/transports/web/helpers/jsonurl.ts`), and falls back to POST with the
+already-encoded args when the URL is too long (client limit defaults to 2000
+characters) or the self-check fails. Server errors carry `status`, `body`,
+`code` and `message` via `TransportError`.
 
 Custom value types combine a validation-only builtin (`builtin({ getSchema })`)
 with an explicit wire descriptor: build the codec with

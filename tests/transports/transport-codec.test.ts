@@ -38,9 +38,9 @@ import {
 } from "@dldc/ts-api/transports/web/resolvers";
 import { query } from "../../src/client/mod.ts";
 import { createBuiltins, createEngine, parse } from "../../src/server/mod.ts";
-import { tryBuildGetUrl } from "../../src/transports/core/json.ts";
+import { createStandardCodec } from "../../src/transports/standard/codecs.ts";
+import { tryBuildGetUrl } from "../../src/transports/web/helpers/getUrl.ts";
 import { stringifyJsonURL } from "../../src/transports/web/utils.ts";
-import { createStandardCodec } from "../../src/wire/codec.ts";
 import { serve } from "../utils/serve.ts";
 
 interface RichPayload {

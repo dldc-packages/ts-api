@@ -4,19 +4,20 @@ import { Temporal } from "temporal-polyfill";
 import {
   CodecError,
   createStandardCodec,
+  createZenjsonCodec,
+  dateWire,
   defineWireType,
   jsonCodec,
   standardCodec,
   standardCodecs,
-  type TStandardCodec,
-  type TWireType,
-} from "../../src/wire/codec.ts";
-import {
-  dateWire,
   TEMPORAL_TYPE_NAMES,
   temporalWire,
+  zenjsonCodec,
+  type TStandardCodec,
   type TTemporalTypeName,
-} from "../../src/wire/standard.ts";
+  type TWireType,
+  type TZenjsonType,
+} from "../../src/transports/standard/codecs.ts";
 
 function withoutGlobalTemporal<T>(fn: () => T): T {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "Temporal");
@@ -661,12 +662,12 @@ describe("limits, isolation and registries", () => {
         createStandardCodec({
           wireTypes: [
             pointWire,
-            {
+            defineWireType<Point, [number, number]>({
               tag: "point",
               check: (value): value is Point => value instanceof Point,
-              serialize: (value: Point) => [value.x, value.y] as [number, number],
-              deserialize: (value): Point => new Point(value[0], value[1]),
-            },
+              serialize: (value) => [value.x, value.y] as [number, number],
+              deserialize: (value) => new Point(value[0], value[1]),
+            }),
           ],
         }),
       "duplicate descriptor",
@@ -681,12 +682,12 @@ describe("limits, isolation and registries", () => {
       () =>
         createStandardCodec({
           wireTypes: [
-            {
+            defineWireType<Date, string>({
               tag: "date",
               check: (value): value is Date => value instanceof Date,
-              serialize: (value: Date) => value.toISOString(),
+              serialize: (value) => value.toISOString(),
               deserialize: (value, ctx) => dateWire.deserialize(value, ctx),
-            },
+            }),
           ],
         }),
       "duplicate default tag",
@@ -753,17 +754,151 @@ describe("limits, isolation and registries", () => {
       () =>
         createStandardCodec({
           wireTypes: [
-            {
+            defineWireType<unknown, null>({
               tag: "",
               check: (_value): _value is never => false,
               serialize: () => null,
-              deserialize: () => null as never,
-            },
+              deserialize: () => null,
+            }),
           ],
         }),
       "empty wire tag",
     );
     assertCodecError(invalid, { code: "InvalidWireType" });
+  });
+});
+
+const pointZenjsonType: TZenjsonType<Point, [number, number]> = {
+  name: "point",
+  check: (value): value is Point => value instanceof Point,
+  sanitize: (value) => [value.x, value.y],
+  restore: (value) => new Point(value[0], value[1]),
+};
+
+describe("generic codecs in src/codecs", () => {
+  test("createZenjsonCodec accepts zenjson types directly and round-trips them", () => {
+    const codec = createZenjsonCodec([pointZenjsonType]);
+    assertEquals(codec.name, "zenjson");
+    assertEquals(codec.wireTypes, ["point"]);
+
+    const encoded = codec.encode(new Point(3, 4));
+    assertJsonSafe(encoded);
+    assertEquals((encoded as any).meta, { values: ["point"], v: 1 });
+    const decoded = codec.decode(JSON.parse(JSON.stringify(encoded))) as Point;
+    assertEquals(decoded instanceof Point, true);
+    assertEquals([decoded.x, decoded.y], [3, 4]);
+    assertEquals(codec.decode({ json: [1, "a"] }), [1, "a"]);
+  });
+
+  test("zenjsonCodec uses zenjson's default types and is strict", () => {
+    assertEquals(zenjsonCodec.name, "zenjson");
+    assertEquals(zenjsonCodec.wireTypes, [
+      "date",
+      "undefined",
+      "number",
+      "bigint",
+      "url",
+      "regexp",
+      "temporal",
+    ]);
+    const date = new Date("2024-01-15T12:34:56.789Z");
+    const decoded = zenjsonCodec.decode(zenjsonCodec.encode(date)) as Date;
+    assertEquals(decoded instanceof Date, true);
+    assertEquals(decoded.toISOString(), date.toISOString());
+    const error = expectCodecError(() => zenjsonCodec.encode(new Map()), "zenjson strict map");
+    assertCodecError(error, { code: "InvalidJsonValue" });
+  });
+
+  test("createZenjsonCodec isolates types, validates descriptors and wraps callback errors", () => {
+    const codecA = createZenjsonCodec([pointZenjsonType]);
+    const codecB = createZenjsonCodec([]);
+    const payload = codecA.encode(new Point(1, 2));
+    const missing = expectCodecError(
+      () => codecB.decode(payload),
+      "custom type not registered in other codec",
+    );
+    assertCodecError(missing, { code: "CustomTypeNotFound", tag: "point" });
+
+    const duplicate = expectCodecError(
+      () => createZenjsonCodec([pointZenjsonType, { ...pointZenjsonType }]),
+      "duplicate custom type",
+    );
+    assertCodecError(duplicate, { code: "DuplicateWireType", tag: "point" });
+    assertEquals(createZenjsonCodec([pointZenjsonType, pointZenjsonType]).wireTypes, ["point"]);
+
+    const invalid = expectCodecError(
+      () => createZenjsonCodec([{ name: "bad" } as unknown as TZenjsonType]),
+      "invalid type",
+    );
+    assertCodecError(invalid, { code: "InvalidWireType", tag: "bad" });
+
+    const badName = expectCodecError(
+      () => createZenjsonCodec([], { name: "  " }),
+      "invalid codec name",
+    );
+    assertCodecError(badName, { code: "InvalidCodecOptions" });
+
+    const failingType: TZenjsonType<unknown, unknown> = {
+      name: "failing",
+      check: () => false,
+      sanitize: () => {
+        throw new Error("sanitize boom");
+      },
+      restore: () => {
+        throw new Error("restore boom");
+      },
+    };
+    const failingCodec = createZenjsonCodec([failingType]);
+    const restoreError = expectCodecError(
+      () => failingCodec.decode({ json: "x", meta: { v: 1, values: ["failing"] } }),
+      "restore failure",
+    );
+    assertCodecError(restoreError, {
+      code: "InvalidWireValue",
+      tag: "failing",
+      hasCause: true,
+      messageIncludes: "restore boom",
+    });
+  });
+
+  test("createZenjsonCodec enforces configurable depth and node limits", () => {
+    const limited = createZenjsonCodec([], { maxDepth: 1, maxNodes: 3 });
+    const tooDeep = expectCodecError(() => limited.encode({ a: { b: 1 } }), "max depth");
+    assertCodecError(tooDeep, { code: "MaxDepthExceeded" });
+    const tooMany = expectCodecError(() => limited.encode([1, 2, 3]), "max nodes");
+    assertCodecError(tooMany, { code: "MaxNodesExceeded" });
+    const invalid = expectCodecError(
+      () => createZenjsonCodec([], { maxNodes: 1.5 }),
+      "invalid limit",
+    );
+    assertCodecError(invalid, { code: "InvalidCodecOptions" });
+  });
+
+  test("createStandardCodec also accepts plain zenjson types and passes temporal context to wire types", () => {
+    const plainCodec = createStandardCodec({ wireTypes: [pointZenjsonType] });
+    const point = wireRoundTrip(plainCodec, new Point(5, 6));
+    assertEquals(point instanceof Point, true);
+    assertEquals([point.x, point.y], [5, 6]);
+
+    const namespace = {
+      Instant: { from: (value: string) => ({ kind: "Instant", value }) },
+    };
+    let seenTemporal: unknown;
+    const probeWire: TWireType<string, string> = defineWireType<string, string>({
+      tag: "probe",
+      check: (value): value is string => typeof value === "string",
+      serialize: (value) => value,
+      deserialize: (value, ctx) => {
+        seenTemporal = ctx.temporal;
+        return value;
+      },
+    });
+    const probeCodec = createStandardCodec({
+      temporal: namespace,
+      wireTypes: [probeWire],
+    });
+    assertEquals(probeCodec.decode({ json: "ok", meta: { v: 1, values: ["probe"] } }), "ok");
+    assertEquals(seenTemporal, namespace);
   });
 });
 

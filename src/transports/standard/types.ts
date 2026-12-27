@@ -1,7 +1,7 @@
 import type { ApiTree } from "../../server/extract.ts";
 import type { TWebEndpointKind } from "../web/types.ts";
 
-export type { TStandardCodec } from "../../wire/codec.ts";
+export type { TStandardCodec } from "./codecs.ts";
 
 /**
  * Version of the standard transport's discovery protocol.

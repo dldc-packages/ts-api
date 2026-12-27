@@ -1,7 +1,7 @@
 import { queryToObject } from "../../client/query.ts";
 import type { TQuery } from "../../client/query.types.ts";
+import type { TCodec } from "../../codecs/types.ts";
 import { execHttpEnvelopeQuery } from "../core/client.ts";
-import type { TWebCodec } from "../web/types.ts";
 
 export { TransportError } from "../core/errors.ts";
 
@@ -14,7 +14,7 @@ export async function execQuery<T>(
   query: TQuery<T>,
   input: string | URL | Request,
   init?: RequestInit,
-  codec?: TWebCodec,
+  codec?: TCodec,
 ): Promise<T> {
   const { args, path } = queryToObject(query);
   return await execHttpEnvelopeQuery<T>({ input, path, args, init, codec });

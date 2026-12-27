@@ -1,9 +1,104 @@
 import { queryToObject } from "../../client/query.ts";
 import type { TQuery } from "../../client/query.types.ts";
-import { execWebMutation, execWebQuery, execWebStream } from "../core/client.ts";
+import type { TCodec } from "../../codecs/types.ts";
+import { buildTransportHeaders, decodeJsonResponse } from "../core/client.ts";
+import { resolveCodec } from "../core/codec.ts";
+import { DEFAULT_MAX_URL_LENGTH } from "../core/constants.ts";
+import { checkResponse } from "../core/errors.ts";
+import { buildEndpointUrl } from "../core/json.ts";
+import { readSse } from "../core/sse.ts";
+import { tryBuildGetUrl } from "./helpers/getUrl.ts";
 import type { MutationResult, QueryResult, StreamResult, TWebCodec } from "./types.ts";
 
 export { TransportError } from "../core/errors.ts";
+
+export interface TWebEndpointRequest {
+  baseUrl: string;
+  path: string[];
+  args: unknown[];
+  init?: RequestInit;
+  codec?: TCodec;
+  maxUrlLength?: number;
+}
+
+async function postEncodedJson<T>(
+  url: URL,
+  encodedArgs: unknown,
+  init: RequestInit | undefined,
+  codec: TCodec,
+): Promise<T> {
+  const response = await fetch(url, {
+    ...init,
+    method: "POST",
+    body: JSON.stringify(encodedArgs),
+    headers: buildTransportHeaders(init, { "Content-Type": "application/json" }),
+  });
+  return decodeJsonResponse<T>(response, codec);
+}
+
+/**
+ * Web query endpoint: encode args once, try a self-checked AQF GET URL,
+ * otherwise POST the already-encoded args.
+ */
+export async function execWebQuery<T>({
+  baseUrl,
+  path,
+  args,
+  init,
+  codec,
+  maxUrlLength,
+}: TWebEndpointRequest): Promise<T> {
+  const resolvedCodec = resolveCodec(codec);
+  const encodedArgs = resolvedCodec.encode(args);
+  const getUrl = tryBuildGetUrl(baseUrl, path, encodedArgs, {
+    maxUrlLength: maxUrlLength ?? DEFAULT_MAX_URL_LENGTH,
+  });
+  if (getUrl) {
+    const response = await fetch(getUrl, {
+      ...init,
+      method: "GET",
+      headers: buildTransportHeaders(init, { "Content-Type": "application/json" }),
+    });
+    return decodeJsonResponse<T>(response, resolvedCodec);
+  }
+  return postEncodedJson<T>(buildEndpointUrl(baseUrl, path), encodedArgs, init, resolvedCodec);
+}
+
+/** Web mutation endpoint (POST-only). */
+export async function execWebMutation<T>({
+  baseUrl,
+  path,
+  args,
+  init,
+  codec,
+}: TWebEndpointRequest): Promise<T> {
+  const resolvedCodec = resolveCodec(codec);
+  const encodedArgs = resolvedCodec.encode(args);
+  return postEncodedJson<T>(buildEndpointUrl(baseUrl, path), encodedArgs, init, resolvedCodec);
+}
+
+/** Web stream endpoint (POST SSE). */
+export async function* execWebStream<T>({
+  baseUrl,
+  path,
+  args,
+  init,
+  codec,
+}: TWebEndpointRequest): AsyncIterable<T> {
+  const resolvedCodec = resolveCodec(codec);
+  const encodedArgs = resolvedCodec.encode(args);
+  const response = await fetch(buildEndpointUrl(baseUrl, path), {
+    ...init,
+    method: "POST",
+    body: JSON.stringify(encodedArgs),
+    headers: buildTransportHeaders(init, {
+      "Content-Type": "application/json",
+      Accept: "text/event-stream",
+    }),
+  });
+  await checkResponse(response, (value) => resolvedCodec.decode(value));
+  yield* readSse<T>(response, (value) => resolvedCodec.decode(value));
+}
 
 /**
  * Execute a query endpoint and resolve to its returned value.
@@ -12,12 +107,6 @@ export { TransportError } from "../core/errors.ts";
  * the URL stays within the client limit and the wire self-check succeeds;
  * otherwise the already-encoded args are POSTed. The codec also decodes the
  * result. Defaults to identity JSON.
- *
- * @param query The query to execute.
- * @param baseUrl The base URL the endpoint path is appended to.
- * @param init Optional fetch options.
- * @param codec Optional custom encode / decode (see {@link TWebCodec}).
- * @returns The returned value of the endpoint.
  */
 export async function execQuery<T>(
   query: TQuery<QueryResult<T>>,
@@ -33,12 +122,6 @@ export async function execQuery<T>(
  * Execute a mutation endpoint with a POST request whose body is the
  * codec-encoded `args` array (the path travels in the URL), and resolve to the
  * decoded result.
- *
- * @param query The mutation query to execute.
- * @param baseUrl The base URL the endpoint path is appended to.
- * @param init Optional fetch options.
- * @param codec Optional custom encode / decode (see {@link TWebCodec}).
- * @returns The returned value of the endpoint.
  */
 export function execMutation<T>(
   query: TQuery<MutationResult<T>>,
@@ -58,12 +141,6 @@ export function execMutation<T>(
  * with `Accept: text/event-stream`. Each `message` event and `error` event
  * payload is decoded with the codec; server errors are thrown as a
  * {@link TransportError}.
- *
- * @param query The stream query to execute.
- * @param baseUrl The base URL the endpoint path is appended to.
- * @param init Optional fetch options.
- * @param codec Optional custom encode / decode (see {@link TWebCodec}).
- * @returns An async iterable of the streamed values.
  */
 export async function* execStream<T>(
   query: TQuery<StreamResult<T>>,
