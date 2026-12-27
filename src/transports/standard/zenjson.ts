@@ -1,5 +1,5 @@
 import type { ICustomType } from "@dldc/zenjson";
-import { CodecError } from "../../codecs/errors.ts";
+import { CodecError } from "../../codecs/shared/errors.ts";
 import {
   getTemporalKind,
   isTemporalTypeName,

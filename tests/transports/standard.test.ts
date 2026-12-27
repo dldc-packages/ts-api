@@ -1,12 +1,12 @@
 import { test } from "vite-plus/test";
 import { Temporal } from "temporal-polyfill";
+import { jsonCodec } from "@dldc/ts-api/codecs/json";
 import { createStandardClient, fetchDiscovery } from "@dldc/ts-api/transports/standard/client";
 import {
   CodecError,
   createStandardCodec,
   dateWire,
   defineWireType,
-  jsonCodec,
   standardCodec,
   standardCodecs,
   type TWireType,

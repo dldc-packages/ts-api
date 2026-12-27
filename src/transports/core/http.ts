@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 import { TransportError } from "./errors.ts";
 
 const envelopeSchema = v.object({

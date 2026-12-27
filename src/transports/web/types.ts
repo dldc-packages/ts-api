@@ -1,5 +1,5 @@
 import type { TStructure } from "../../server/structure.types.ts";
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 import { isTransportKind } from "../core/endpoint.ts";
 
 const KIND = Symbol("kind");

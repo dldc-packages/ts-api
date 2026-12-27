@@ -1,4 +1,4 @@
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 import { TransportError, encodeErrorPayload, errorPayload } from "./errors.ts";
 
 /** A single Server-Sent Events block. */

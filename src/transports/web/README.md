@@ -176,10 +176,11 @@ Extra options are available on `handleWeb`:
   inject request-scoped data (e.g. the authenticated user) into resolvers.
 - `codec` transforms values into JSON-compatible objects and must match the
   codec passed to the client. The default is identity (plain JSON). Generic
-  codecs live in `src/codecs` (`jsonCodec`, `createZenjsonCodec(zenjsonTypes)`
-  and `zenjsonCodec`) and are re-exported from
-  `@dldc/ts-api/transports/standard/codecs`; use `standardCodec` (or
-  `createStandardCodec(...)`) from that subpath for `Date`, `BigInt`, `URL`,
+  codecs are exported independently from `@dldc/ts-api/codecs/json`
+  (`jsonCodec`) and `@dldc/ts-api/codecs/zenjson`
+  (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`), one folder per codec
+  under `src/codecs`; use `standardCodec` (or `createStandardCodec(...)`) from
+  `@dldc/ts-api/transports/standard/codecs` for `Date`, `BigInt`, `URL`,
   `RegExp`, special numbers, `undefined` and `Temporal.*` values.
 - `markers` overrides/extends the endpoint marker kind mapping (see above).
 - `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).

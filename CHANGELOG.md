@@ -74,16 +74,18 @@ and this project adheres to
 
 - **Codec and transport layers split for isolation.** Core schema parsing,
   builtins, graph and engine live in `src/server` with no codec or transport
-  dependencies. Generic codecs live in `src/codecs` (`TCodec`, identity
-  `jsonCodec`, `createZenjsonCodec(zenjsonTypes)` / `zenjsonCodec`, and
-  `CodecError`), re-exported from
-  `@dldc/ts-api/transports/standard/codecs`. The `http`, `sse` and `web`
-  transports take a codec and define their own wire framing; `web` owns the
-  internal JsonURL implementation in `src/transports/web/helpers/jsonurl.ts`
-  and the GET fallback helper. `standard` is a preset built on the web
-  transport and `createZenjsonCodec`, bundling validation-only
-  `standardBuiltins` (alias of `webBuiltins`) and `standardZenjsonTypes` with
-  `standardCodec` / `createStandardCodec`.
+  dependencies. Generic codecs live in one folder per codec under `src/codecs`
+  (`json/mod.ts`, `zenjson/mod.ts`, shared internals; no root barrel) with
+  independent package subpaths for tree shaking: `@dldc/ts-api/codecs/json`
+  (`jsonCodec`, identity) and `@dldc/ts-api/codecs/zenjson`
+  (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`, `CodecError`). The
+  standard `/codecs` subpath re-exports them alongside the standard preset.
+  The `http`, `sse` and `web` transports take a codec and define their own wire
+  framing; `web` owns the internal JsonURL implementation in
+  `src/transports/web/helpers/jsonurl.ts` and the GET fallback helper.
+  `standard` is a preset built on the web transport and `createZenjsonCodec`,
+  bundling validation-only `standardBuiltins` (alias of `webBuiltins`) and
+  `standardZenjsonTypes` with `standardCodec` / `createStandardCodec`.
 - **Internal AQF-only JsonURL implementation** replaces `@jsonurl/jsonurl`
   (same `AQF: true`/`noEmptyComposite: true` wire format, MIT attribution
   retained) and fixes upstream `!-` decoding so negative-looking strings such

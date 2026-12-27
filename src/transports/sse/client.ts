@@ -1,6 +1,6 @@
 import { queryToObject } from "../../client/query.ts";
 import type { TQuery } from "../../client/query.types.ts";
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 import { execSseEnvelopeQuery } from "../core/client.ts";
 import { readSse } from "../core/sse.ts";
 

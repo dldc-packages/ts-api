@@ -24,6 +24,14 @@
       "types": "./dist/server/filesystem.d.mts",
       "default": "./dist/server/filesystem.mjs"
     },
+    "./codecs/json": {
+      "types": "./dist/codecs/json.d.mts",
+      "default": "./dist/codecs/json.mjs"
+    },
+    "./codecs/zenjson": {
+      "types": "./dist/codecs/zenjson.d.mts",
+      "default": "./dist/codecs/zenjson.mjs"
+    },
     "./transports/http/client": {
       "types": "./dist/transports/http/client.d.mts",
       "default": "./dist/transports/http/client.mjs"

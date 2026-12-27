@@ -1,4 +1,4 @@
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 import { resolveCodec } from "./codec.ts";
 import { checkResponse } from "./errors.ts";
 import { readSse } from "./sse.ts";

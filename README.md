@@ -1165,10 +1165,13 @@ The layers are deliberately separate:
 
 1. **Core** (`@dldc/ts-api/server`): schema parsing, builtins, graph and engine.
    It has no dependency on codecs or transports and can be used on its own.
-2. **Codecs** (`src/codecs`, re-exported from
-   `@dldc/ts-api/transports/standard/codecs`): the `TCodec` `encode`/`decode`
-   boundary with `jsonCodec` (identity) and
-   `createZenjsonCodec(zenjsonTypes)` / `zenjsonCodec` (zenjson-backed).
+2. **Codecs** (`src/codecs`, one folder per codec): the `TCodec` `encode`/`decode`
+   boundary with independent public exports
+   `@dldc/ts-api/codecs/json` (`jsonCodec`, identity) and
+   `@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec(zenjsonTypes)` /
+   `zenjsonCodec`, zenjson-backed). The independent subpaths keep unused codec
+   dependencies out of the module graph; the standard `/codecs` subpath also
+   re-exports them alongside the preset for compatibility.
 3. **Transports** (`@dldc/ts-api/transports/{http,sse,web}`): each takes an
    optional codec and owns its wire framing. `web` also owns GET query encoding
    (AQF/JsonURL lives in `src/transports/web/helpers/jsonurl.ts`), endpoint
@@ -1443,12 +1446,15 @@ ts-api validates values at runtime (via valibot schemas), but it does not
 serialize them: transports send JSON. Built-in transports accept an optional
 `codec` (`{ encode, decode }`) to bridge non-JSON values.
 
-The generic codecs live in `src/codecs` and are re-exported from
-`@dldc/ts-api/transports/standard/codecs`:
+The generic codecs live in one folder per codec under `src/codecs` and are
+exported independently for tree shaking (they are also re-exported from
+`@dldc/ts-api/transports/standard/codecs` for compatibility):
 
-- **`jsonCodec`** — identity (`encode`/`decode` return their input untouched).
-  It is the default codec of `http`, `sse` and `web`.
-- **`createZenjsonCodec(zenjsonTypes, options?)`** — builds a strict
+- **`jsonCodec`** — from `@dldc/ts-api/codecs/json` (`src/codecs/json/mod.ts`):
+  identity (`encode`/`decode` return their input untouched) with no zenjson
+  dependency. It is the default codec of `http`, `sse` and `web`.
+- **`createZenjsonCodec(zenjsonTypes, options?)`** — from
+  `@dldc/ts-api/codecs/zenjson` (`src/codecs/zenjson/mod.ts`): builds a strict
   zenjson-backed codec from an explicit list of zenjson custom types
   (`{ name, check, sanitize, restore }`), with optional `name` (`"zenjson"` by
   default) and depth/node limits. **`zenjsonCodec`** is the default instance
@@ -1727,14 +1733,16 @@ request's fetch options (e.g. auth headers), and per-call `init` to `exec` /
 declarations and comments), so protect it at the HTTP layer if the API
 description is not meant to be public.
 
-Package subpaths: `@dldc/ts-api/transports/standard/server` (`handleStandard`,
+Package subpaths: `@dldc/ts-api/codecs/json` (`jsonCodec`),
+`@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec`, `zenjsonCodec`,
+`CodecError`), `@dldc/ts-api/transports/standard/server` (`handleStandard`,
 `createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
 `/codecs` (`standardCodec`, `standardCodecs`, `standardBuiltins`,
-`standardZenjsonTypes`, `createStandardCodec`, generic codecs `jsonCodec`,
-`zenjsonCodec` and `createZenjsonCodec`, `CodecError`, wire helpers/types) and
-`/types` (`STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery`).
-Generic codecs live in `src/codecs`; the standard `/codecs` subpath re-exports
-them alongside the standard preset.
+`standardZenjsonTypes`, `createStandardCodec`, generic codec re-exports,
+`CodecError`, wire helpers/types) and `/types` (`STANDARD_PROTOCOL_VERSION`,
+`TStandardCodec`, `TStandardDiscovery`). Each codec is implemented in its own
+folder (`src/codecs/json`, `src/codecs/zenjson`) with independent public
+exports for tree shaking; there is no root `src/codecs/mod.ts` barrel.
 
 ## Examples
 

@@ -1,7 +1,8 @@
 import type { ICustomType } from "@dldc/zenjson";
-import { CodecError, type TCodec } from "../../codecs/mod.ts";
-import { jsonCodec } from "../../codecs/json.ts";
-import { createZenjsonCodec, type TZenjsonCodec } from "../../codecs/zenjson.ts";
+import { jsonCodec } from "../../codecs/json/mod.ts";
+import { CodecError } from "../../codecs/shared/errors.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
+import { createZenjsonCodec, type TZenjsonCodec } from "../../codecs/zenjson/mod.ts";
 import {
   createTemporalWire,
   normalizeWireType,
@@ -180,16 +181,17 @@ export {
   undefinedWire,
   urlWire,
 } from "./zenjson.ts";
-export { CodecError } from "../../codecs/errors.ts";
-export { createZenjsonCodec, jsonCodec, zenjsonCodec } from "../../codecs/mod.ts";
-export type { TCodecErrorCode, TCodecErrorInit } from "../../codecs/errors.ts";
-export type { TCodec } from "../../codecs/types.ts";
+export { CodecError } from "../../codecs/shared/errors.ts";
+export { jsonCodec } from "../../codecs/json/mod.ts";
+export { createZenjsonCodec, zenjsonCodec } from "../../codecs/zenjson/mod.ts";
+export type { TCodecErrorCode, TCodecErrorInit } from "../../codecs/shared/errors.ts";
+export type { TCodec } from "../../codecs/shared/types.ts";
+export type { TJsonCodec } from "../../codecs/json/mod.ts";
 export type {
-  TJsonCodec,
   TZenjsonCodec,
   TZenjsonCodecOptions,
   TZenjsonType,
-} from "../../codecs/mod.ts";
+} from "../../codecs/zenjson/mod.ts";
 export type {
   TStandardWireType,
   TTemporalNamespace,

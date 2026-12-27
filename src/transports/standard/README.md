@@ -2,7 +2,7 @@
 
 The standard transport is a preconfigured preset built on top of the
 [web transport](../web/README.md) and the strict
-[zenjson codec](../../codecs/zenjson.ts): it bundles validation-only builtins
+[zenjson codec](../../codecs/zenjson/mod.ts): it bundles validation-only builtins
 (`standardBuiltins`, the same set as `webBuiltins`), the standard zenjson types
 (`standardZenjsonTypes`) and the standard codec (`standardCodec`, built with
 `createZenjsonCodec`), and adds one convention:
@@ -205,12 +205,17 @@ through `extendsCtx` or the API codec.
 
 ## Codecs
 
-The generic codec layer lives in `src/codecs` (`TCodec` with `encode` / `decode`):
-`jsonCodec` is the identity codec, and `createZenjsonCodec(zenjsonTypes,
-options?)` builds a strict zenjson codec from an explicit list of zenjson
-custom types (`{ name, check, sanitize, restore }`). `zenjsonCodec` is the
-default instance using zenjson's own types. Both are re-exported from
-`@dldc/ts-api/transports/standard/codecs`.
+The generic codec layer lives in one folder per codec under `src/codecs`
+(`TCodec` with `encode` / `decode`) and is exported independently:
+`@dldc/ts-api/codecs/json` (`src/codecs/json/mod.ts`) exports the identity
+`jsonCodec` without any zenjson dependency, while
+`@dldc/ts-api/codecs/zenjson` (`src/codecs/zenjson/mod.ts`) exports
+`createZenjsonCodec(zenjsonTypes, options?)` (strict zenjson codec from an
+explicit list of zenjson custom types: `{ name, check, sanitize, restore }`),
+its default `zenjsonCodec` using zenjson's own types, and `CodecError`. Both
+are also re-exported from `@dldc/ts-api/transports/standard/codecs` for
+compatibility with the standard preset subpath; there is no root
+`src/codecs/mod.ts` barrel.
 
 The standard preset layers its strict `standardZenjsonTypes` on top of
 `createZenjsonCodec`; `standardCodec` is the default `"web"` codec, and
@@ -467,7 +472,9 @@ errors are `error` events decoded with the codec).
 
 | Subpath | Exports |
 | ------- | ------- |
+| `@dldc/ts-api/codecs/json` | `jsonCodec`, `TJsonCodec`, `TCodec` |
+| `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecError`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
 | `@dldc/ts-api/transports/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
 | `@dldc/ts-api/transports/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
-| `@dldc/ts-api/transports/standard/codecs` | Generic codecs (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), `CodecError`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
+| `@dldc/ts-api/transports/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecError`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/transports/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |

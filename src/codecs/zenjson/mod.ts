@@ -6,9 +6,13 @@ import {
   type ICustomType,
   type TCustomTypes,
 } from "@dldc/zenjson";
-import { CodecError } from "./errors.ts";
-import { guardDepthAndNodes, resolveGuardLimits, type TGuardLimits } from "./guard.ts";
-import type { TCodec } from "./types.ts";
+import { CodecError } from "../shared/errors.ts";
+import { guardDepthAndNodes, resolveGuardLimits, type TGuardLimits } from "../shared/guard.ts";
+import type { TCodec } from "../shared/types.ts";
+
+export { CodecError } from "../shared/errors.ts";
+export type { TCodecErrorCode, TCodecErrorInit } from "../shared/errors.ts";
+export type { TCodec } from "../shared/types.ts";
 
 /** A custom type understood by {@link createZenjsonCodec}. */
 export type TZenjsonType<T = any, Encoded = any> = ICustomType<T, Encoded>;

@@ -9,9 +9,20 @@ export default defineConfig({
   // used to. The alias points those self-references at the sources so tests run
   // against the same code the packages will be built from.
   resolve: {
-    alias: {
-      "@dldc/ts-api": resolve(root, "src"),
-    },
+    alias: [
+      {
+        find: "@dldc/ts-api/codecs/json",
+        replacement: resolve(root, "src/codecs/json/mod.ts"),
+      },
+      {
+        find: "@dldc/ts-api/codecs/zenjson",
+        replacement: resolve(root, "src/codecs/zenjson/mod.ts"),
+      },
+      {
+        find: "@dldc/ts-api",
+        replacement: resolve(root, "src"),
+      },
+    ],
   },
 
   test: {
@@ -72,6 +83,8 @@ export default defineConfig({
       client: "src/client/mod.ts",
       server: "src/server/mod.ts",
       "server/filesystem": "src/server/filesystem.ts",
+      "codecs/json": "src/codecs/json/mod.ts",
+      "codecs/zenjson": "src/codecs/zenjson/mod.ts",
       "transports/http/client": "src/transports/http/client.ts",
       "transports/http/server": "src/transports/http/server.ts",
       "transports/sse/client": "src/transports/sse/client.ts",

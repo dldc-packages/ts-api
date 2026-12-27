@@ -4,7 +4,7 @@ import { GraphClientErreur } from "../../server/erreur.ts";
 import { resolveCodec } from "../core/codec.ts";
 import { toTransportError } from "../core/errors.ts";
 import { parseEnvelope, parseJsonText, readBodyText } from "../core/http.ts";
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 
 export { TransportError } from "../core/errors.ts";
 

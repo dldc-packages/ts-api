@@ -1,6 +1,6 @@
 import { queryToObject } from "../../client/query.ts";
 import type { TQuery } from "../../client/query.types.ts";
-import type { TCodec } from "../../codecs/types.ts";
+import type { TCodec } from "../../codecs/shared/types.ts";
 import { buildTransportHeaders, decodeJsonResponse } from "../core/client.ts";
 import { resolveCodec } from "../core/codec.ts";
 import { DEFAULT_MAX_URL_LENGTH } from "../core/constants.ts";

@@ -548,4 +548,17 @@ describe("core transport independence", () => {
     assertEquals(existsSync(resolve("src/wire")), false);
     assertEquals(existsSync(resolve("src/transports/web/helpers/jsonurl.ts")), true);
   });
+
+  test("codecs live in independent per-codec folders without a root barrel", () => {
+    assertEquals(existsSync(resolve("src/codecs/mod.ts")), false);
+    assertEquals(existsSync(resolve("src/codecs/json/mod.ts")), true);
+    assertEquals(existsSync(resolve("src/codecs/zenjson/mod.ts")), true);
+    const jsonFiles = collectTsFiles(resolve("src/codecs/json"));
+    for (const file of jsonFiles) {
+      const source = readFileSync(file, "utf8");
+      const importsZenjson =
+        /(?:from\s*|import\s*\(\s*)["'][^"']*(?:@dldc\/zenjson|zenjson)[^"']*["']/.test(source);
+      assertEquals(importsZenjson, false, `${file} must not import zenjson`);
+    }
+  });
 });

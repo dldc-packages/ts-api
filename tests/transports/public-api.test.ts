@@ -4,6 +4,8 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as v from "valibot";
 import * as server from "../../src/server/mod.ts";
+import * as jsonCodecsMod from "@dldc/ts-api/codecs/json";
+import * as zenjsonCodecsMod from "@dldc/ts-api/codecs/zenjson";
 import * as standardClient from "@dldc/ts-api/transports/standard/client";
 import * as standardCodecsMod from "@dldc/ts-api/transports/standard/codecs";
 import * as standardServer from "@dldc/ts-api/transports/standard/server";
@@ -25,6 +27,8 @@ const pkg = JSON.parse(readFileSync(resolve("./package.json"), "utf8")) as {
 test("public API: package exports and vite entry map keep existing subpaths", () => {
   assertEquals(Object.keys(pkg.exports).sort(), [
     "./client",
+    "./codecs/json",
+    "./codecs/zenjson",
     "./server",
     "./server/filesystem",
     "./transports/http/client",
@@ -45,6 +49,8 @@ test("public API: package exports and vite entry map keep existing subpaths", ()
     pkg.exports["./transports/standard/codecs"]?.default,
     "./dist/transports/standard/codecs.mjs",
   );
+  assertEquals(pkg.exports["./codecs/json"]?.default, "./dist/codecs/json.mjs");
+  assertEquals(pkg.exports["./codecs/zenjson"]?.default, "./dist/codecs/zenjson.mjs");
 });
 
 test("public API: dependencies match the approved runtime dependency set", () => {
@@ -74,6 +80,11 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(typeof standardCodecsMod.createStandardCodec, "function");
   assertEquals(standardCodecsMod.standardCodec.name, "web");
   assertEquals(standardCodecsMod.jsonCodec.name, "json");
+  assertEquals(jsonCodecsMod.jsonCodec, standardCodecsMod.jsonCodec);
+  assertEquals(typeof zenjsonCodecsMod.createZenjsonCodec, "function");
+  assertEquals(zenjsonCodecsMod.zenjsonCodec.name, "zenjson");
+  assertEquals(zenjsonCodecsMod.createZenjsonCodec, standardCodecsMod.createZenjsonCodec);
+  assertEquals(zenjsonCodecsMod.zenjsonCodec, standardCodecsMod.zenjsonCodec);
   assertEquals(Object.keys(standardCodecsMod.standardCodecs), ["web", "json"]);
   assertEquals(standardCodecsMod.standardCodecs.web, standardCodecsMod.standardCodec);
   assertEquals(standardCodecsMod.standardCodecs.json, standardCodecsMod.jsonCodec);

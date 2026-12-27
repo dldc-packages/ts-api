@@ -1,4 +1,6 @@
-import type { TCodec } from "./types.ts";
+import type { TCodec } from "../shared/types.ts";
+
+export type { TCodec } from "../shared/types.ts";
 
 /**
  * Identity JSON codec.
