@@ -6,10 +6,10 @@ import * as v from "valibot";
 import * as server from "../../src/server/mod.ts";
 import * as jsonCodecsMod from "@dldc/ts-api/codecs/json";
 import * as zenjsonCodecsMod from "@dldc/ts-api/codecs/zenjson";
-import * as standardClient from "@dldc/ts-api/transports/standard/client";
-import * as standardCodecsMod from "@dldc/ts-api/transports/standard/codecs";
-import * as standardServer from "@dldc/ts-api/transports/standard/server";
-import * as standardTypes from "@dldc/ts-api/transports/standard/types";
+import * as standardClient from "@dldc/ts-api/standard/client";
+import * as standardCodecsMod from "@dldc/ts-api/standard/codecs";
+import * as standardServer from "@dldc/ts-api/standard/server";
+import * as standardTypes from "@dldc/ts-api/standard/types";
 import * as webBuiltinsMod from "@dldc/ts-api/transports/web/builtins";
 import * as httpClient from "@dldc/ts-api/transports/http/client";
 import * as httpServer from "@dldc/ts-api/transports/http/server";
@@ -31,24 +31,21 @@ test("public API: package exports and vite entry map keep existing subpaths", ()
     "./codecs/zenjson",
     "./server",
     "./server/filesystem",
+    "./standard/client",
+    "./standard/codecs",
+    "./standard/server",
+    "./standard/types",
     "./transports/http/client",
     "./transports/http/server",
     "./transports/sse/client",
     "./transports/sse/server",
-    "./transports/standard/client",
-    "./transports/standard/codecs",
-    "./transports/standard/server",
-    "./transports/standard/types",
     "./transports/web/builtins",
     "./transports/web/client",
     "./transports/web/resolvers",
     "./transports/web/server",
     "./transports/web/types",
   ]);
-  assertEquals(
-    pkg.exports["./transports/standard/codecs"]?.default,
-    "./dist/transports/standard/codecs.mjs",
-  );
+  assertEquals(pkg.exports["./standard/codecs"]?.default, "./dist/standard/codecs.mjs");
   assertEquals(pkg.exports["./codecs/json"]?.default, "./dist/codecs/json.mjs");
   assertEquals(pkg.exports["./codecs/zenjson"]?.default, "./dist/codecs/zenjson.mjs");
 });

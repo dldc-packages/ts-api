@@ -1,10 +1,10 @@
-import type { ApiTree } from "../../server/extract.ts";
-import type { TWebEndpointKind } from "../web/types.ts";
+import type { ApiTree } from "../server/extract.ts";
+import type { TWebEndpointKind } from "../transports/web/types.ts";
 
 export type { TStandardCodec } from "./codecs.ts";
 
 /**
- * Version of the standard transport's discovery protocol.
+ * Version of the standard preset's discovery protocol.
  *
  * Version 2 advertises the codec, its enabled wire types, the registered
  * builtin names and the endpoint marker mapping alongside the API tree.
@@ -13,7 +13,7 @@ export type { TStandardCodec } from "./codecs.ts";
 export const STANDARD_PROTOCOL_VERSION = 2;
 
 /**
- * The discovery document served by the standard transport on `GET <baseUrl>`
+ * The discovery document served by the standard preset on `GET <baseUrl>`
  * when no endpoint path is given.
  */
 export interface TStandardDiscovery {

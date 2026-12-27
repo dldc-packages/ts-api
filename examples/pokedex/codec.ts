@@ -1,4 +1,4 @@
-import { standardCodec } from "../../src/transports/standard/codecs.ts";
+import { standardCodec } from "../../src/standard/codecs.ts";
 import type { TWebCodec } from "../../src/transports/web/types.ts";
 
 /**

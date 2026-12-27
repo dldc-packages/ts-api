@@ -14,11 +14,7 @@ import {
   ROOT,
   type TBuiltinStructure,
 } from "../../src/server/mod.ts";
-import {
-  createStandardCodec,
-  defineWireType,
-  type TWireType,
-} from "../../src/transports/standard/codecs.ts";
+import { createStandardCodec, defineWireType, type TWireType } from "../../src/standard/codecs.ts";
 
 const PRESET_NAMES = [
   "QueryResult",
@@ -560,5 +556,18 @@ describe("core transport independence", () => {
         /(?:from\s*|import\s*\(\s*)["'][^"']*(?:@dldc\/zenjson|zenjson)[^"']*["']/.test(source);
       assertEquals(importsZenjson, false, `${file} must not import zenjson`);
     }
+  });
+
+  test("standard preset lives in src/standard, not under transports", () => {
+    assertEquals(existsSync(resolve("src/transports/standard")), false);
+    assertEquals(existsSync(resolve("src/standard/server.ts")), true);
+    assertEquals(existsSync(resolve("src/standard/client.ts")), true);
+    assertEquals(existsSync(resolve("src/standard/codecs.ts")), true);
+    assertEquals(existsSync(resolve("src/standard/types.ts")), true);
+    const standardDirs = readdirSync(resolve("src/transports"), { withFileTypes: true })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name)
+      .sort();
+    assertEquals(standardDirs, ["core", "http", "sse", "web"]);
   });
 });

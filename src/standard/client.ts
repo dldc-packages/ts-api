@@ -1,16 +1,16 @@
-import { ARGS, PATH } from "../../client/constants.ts";
-import type { TQuery } from "../../client/query.types.ts";
-import type { ApiTree } from "../../server/extract.ts";
-import { apiEndpointKinds, endpointPathKey, isTransportKind } from "../core/endpoint.ts";
-import { checkResponse } from "../core/errors.ts";
-import { execMutation, execQuery, execStream } from "../web/client.ts";
+import { ARGS, PATH } from "../client/constants.ts";
+import type { TQuery } from "../client/query.types.ts";
+import type { ApiTree } from "../server/extract.ts";
+import { apiEndpointKinds, endpointPathKey, isTransportKind } from "../transports/core/endpoint.ts";
+import { checkResponse } from "../transports/core/errors.ts";
+import { execMutation, execQuery, execStream } from "../transports/web/client.ts";
 import type {
   MutationResult,
   QueryResult,
   StreamResult,
   TWebCodec,
   TWebEndpointKind,
-} from "../web/types.ts";
+} from "../transports/web/types.ts";
 import {
   CodecError,
   createStandardCodec,
@@ -22,7 +22,7 @@ import {
 import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
 
 /**
- * Fetch and validate the standard transport's discovery document from
+ * Fetch and validate the standard preset's discovery document from
  * `baseUrl` (a plain `GET` with no endpoint path).
  *
  * @param baseUrl The API base URL (e.g. `https://api.example.com/api`).
@@ -186,7 +186,7 @@ export interface TStandardClientOptions {
 }
 
 /**
- * A client for a standard transport server, built from its discovery
+ * A client for a standard preset server, built from its discovery
  * document. It can execute any endpoint by its `path` and `args` without
  * importing the API's TypeScript types.
  */

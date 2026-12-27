@@ -1,7 +1,7 @@
 import { test } from "vite-plus/test";
 import { Temporal } from "temporal-polyfill";
 import { jsonCodec } from "@dldc/ts-api/codecs/json";
-import { createStandardClient, fetchDiscovery } from "@dldc/ts-api/transports/standard/client";
+import { createStandardClient, fetchDiscovery } from "@dldc/ts-api/standard/client";
 import {
   CodecError,
   createStandardCodec,
@@ -10,9 +10,9 @@ import {
   standardCodec,
   standardCodecs,
   type TWireType,
-} from "@dldc/ts-api/transports/standard/codecs";
-import { createStandardDiscovery, handleStandard } from "@dldc/ts-api/transports/standard/server";
-import { STANDARD_PROTOCOL_VERSION } from "@dldc/ts-api/transports/standard/types";
+} from "@dldc/ts-api/standard/codecs";
+import { createStandardDiscovery, handleStandard } from "@dldc/ts-api/standard/server";
+import { STANDARD_PROTOCOL_VERSION } from "@dldc/ts-api/standard/types";
 import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
 import { TransportError } from "@dldc/ts-api/transports/web/client";
 import {

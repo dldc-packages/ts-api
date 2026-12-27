@@ -1,8 +1,8 @@
 import type { ICustomType } from "@dldc/zenjson";
-import { jsonCodec } from "../../codecs/json/mod.ts";
-import { CodecError } from "../../codecs/shared/errors.ts";
-import type { TCodec } from "../../codecs/shared/types.ts";
-import { createZenjsonCodec, type TZenjsonCodec } from "../../codecs/zenjson/mod.ts";
+import { jsonCodec } from "../codecs/json/mod.ts";
+import { CodecError } from "../codecs/shared/errors.ts";
+import type { TCodec } from "../codecs/shared/types.ts";
+import { createZenjsonCodec, type TZenjsonCodec } from "../codecs/zenjson/mod.ts";
 import {
   createTemporalWire,
   normalizeWireType,
@@ -162,7 +162,7 @@ export const standardCodecs: Readonly<Record<"web" | "json", TStandardCodec>> = 
 });
 
 /** The standard preset's builtin set (shared with the web transport). */
-export { webBuiltins as standardBuiltins } from "../web/builtins.ts";
+export { webBuiltins as standardBuiltins } from "../transports/web/builtins.ts";
 
 /** The standard preset's strict zenjson types. */
 export const standardZenjsonTypes: readonly TStandardWireType<any, any>[] = STANDARD_WIRE_TYPES;
@@ -181,17 +181,13 @@ export {
   undefinedWire,
   urlWire,
 } from "./zenjson.ts";
-export { CodecError } from "../../codecs/shared/errors.ts";
-export { jsonCodec } from "../../codecs/json/mod.ts";
-export { createZenjsonCodec, zenjsonCodec } from "../../codecs/zenjson/mod.ts";
-export type { TCodecErrorCode, TCodecErrorInit } from "../../codecs/shared/errors.ts";
-export type { TCodec } from "../../codecs/shared/types.ts";
-export type { TJsonCodec } from "../../codecs/json/mod.ts";
-export type {
-  TZenjsonCodec,
-  TZenjsonCodecOptions,
-  TZenjsonType,
-} from "../../codecs/zenjson/mod.ts";
+export { CodecError } from "../codecs/shared/errors.ts";
+export { jsonCodec } from "../codecs/json/mod.ts";
+export { createZenjsonCodec, zenjsonCodec } from "../codecs/zenjson/mod.ts";
+export type { TCodecErrorCode, TCodecErrorInit } from "../codecs/shared/errors.ts";
+export type { TCodec } from "../codecs/shared/types.ts";
+export type { TJsonCodec } from "../codecs/json/mod.ts";
+export type { TZenjsonCodec, TZenjsonCodecOptions, TZenjsonType } from "../codecs/zenjson/mod.ts";
 export type {
   TStandardWireType,
   TTemporalNamespace,

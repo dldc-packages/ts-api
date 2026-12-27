@@ -1,9 +1,9 @@
-# Standard Transport
+# Standard Preset
 
-The standard transport is a preconfigured preset built on top of the
-[web transport](../web/README.md) and the strict
-[zenjson codec](../../codecs/zenjson/mod.ts): it bundles validation-only builtins
-(`standardBuiltins`, the same set as `webBuiltins`), the standard zenjson types
+The standard preset (source `src/standard`) is not a transport: it combines
+the [web transport](../transports/web/README.md), the strict
+[zenjson codec](../codecs/zenjson/mod.ts), validation-only builtins
+(`standardBuiltins`, the same set as `webBuiltins`), standard zenjson types
 (`standardZenjsonTypes`) and the standard codec (`standardCodec`, built with
 `createZenjsonCodec`), and adds one convention:
 
@@ -46,7 +46,7 @@ With the transport mounted at `/api`, `GET /api` (or `GET /api/`) returns:
 
 - **`protocolVersion`** versions the discovery protocol itself. It is `2` and
   exported as `STANDARD_PROTOCOL_VERSION` from
-  `@dldc/ts-api/transports/standard/types`. Clients reject versions they do not
+  `@dldc/ts-api/standard/types`. Clients reject versions they do not
   know with `Unsupported standard protocol version ...`.
 - **`codec`** is the name of the codec used for endpoint calls (not for the
   discovery document itself). It is `"web"` by default (the strict zenjson
@@ -83,9 +83,9 @@ validation, limits and status mapping).
 
 ## Schema, parse and resolvers
 
-The standard transport reuses the web transport's endpoint wrappers and
+The standard preset reuses the web transport's endpoint wrappers and
 resolver helpers, so the schema, parse and resolver setup is identical to the
-[web transport](../web/README.md):
+[web transport](../transports/web/README.md):
 
 - Wrap endpoints in `QueryResult<T>`, `MutationResult<T>` or `StreamResult<T>`
   from `@dldc/ts-api/transports/web/types`.
@@ -93,7 +93,7 @@ resolver helpers, so the schema, parse and resolver setup is identical to the
   transport builtins; only the default `Date` builtin is registered unless you
   pass `builtins`. Register the standard preset's builtins explicitly with
   `createBuiltins({ ...standardBuiltins })` (from
-  `@dldc/ts-api/transports/standard/codecs`; it is the same set as
+  `@dldc/ts-api/standard/codecs`; it is the same set as
   `webBuiltins` from `@dldc/ts-api/transports/web/builtins`). The preset
   contains `QueryResult`, `MutationResult`, `StreamResult`, `Date`, `BigInt`,
   `URL`, `RegExp` and the eight `Temporal.*` types with validation-only
@@ -136,8 +136,8 @@ with no path and delegates every other request to `handleWeb`.
 import { resolve } from "node:path";
 import { createBuiltins, createEngine } from "@dldc/ts-api/server";
 import { parseFromFile } from "@dldc/ts-api/server/filesystem";
-import { handleStandard } from "@dldc/ts-api/transports/standard/server";
-import { standardBuiltins } from "@dldc/ts-api/transports/standard/codecs";
+import { handleStandard } from "@dldc/ts-api/standard/server";
+import { standardBuiltins } from "@dldc/ts-api/standard/codecs";
 import { queryResolver, streamResolver } from "@dldc/ts-api/transports/web/resolvers";
 import type { Graph } from "./schema.ts";
 
@@ -213,7 +213,7 @@ The generic codec layer lives in one folder per codec under `src/codecs`
 `createZenjsonCodec(zenjsonTypes, options?)` (strict zenjson codec from an
 explicit list of zenjson custom types: `{ name, check, sanitize, restore }`),
 its default `zenjsonCodec` using zenjson's own types, and `CodecError`. Both
-are also re-exported from `@dldc/ts-api/transports/standard/codecs` for
+are also re-exported from `@dldc/ts-api/standard/codecs` for
 compatibility with the standard preset subpath; there is no root
 `src/codecs/mod.ts` barrel.
 
@@ -233,7 +233,7 @@ export interface TStandardCodec extends TWebCodec {
 }
 ```
 
-Everything is exported from `@dldc/ts-api/transports/standard/codecs`:
+Everything is exported from `@dldc/ts-api/standard/codecs`:
 
 - **`standardCodec`** (`name: "web"`) — the default strict zenjson-backed codec.
   Handles plain JSON plus `Date` (canonical ISO), `BigInt` (`{ negative, digits }`
@@ -265,7 +265,7 @@ Everything is exported from `@dldc/ts-api/transports/standard/codecs`:
   `isTemporalTypeName`, `CodecError`, and the standard wire descriptors
   (`dateWire`, `bigintWire`, `urlWire`, `regexpWire`, `numberWire`,
   `temporalWire`, `undefinedWire`). These are exported from
-  `transports/standard/codecs`, not from `transports/server`.
+  `@dldc/ts-api/standard/codecs`, not from `@dldc/ts-api/server`.
 
 ### Rich values with the default web codec
 
@@ -307,8 +307,8 @@ import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
 import {
   createStandardCodec,
   defineWireType,
-} from "@dldc/ts-api/transports/standard/codecs";
-import { handleStandard } from "@dldc/ts-api/transports/standard/server";
+} from "@dldc/ts-api/standard/codecs";
+import { handleStandard } from "@dldc/ts-api/standard/server";
 
 const pointWire = defineWireType<Point, [number, number]>({
   tag: "point",
@@ -350,7 +350,7 @@ On the server, pass a named codec to `handleStandard`:
 import {
   createStandardCodec,
   jsonCodec,
-} from "@dldc/ts-api/transports/standard/codecs";
+} from "@dldc/ts-api/standard/codecs";
 
 // Same as omitting `codec` (derived from standard wire types + options.wireTypes).
 return handleStandard(engine, request, { basePath: "/api" });
@@ -379,7 +379,7 @@ back to minimal safe JSON.
 ## Client
 
 Two functions are exported from
-`@dldc/ts-api/transports/standard/client`:
+`@dldc/ts-api/standard/client`:
 
 - **`fetchDiscovery(baseUrl, init?)`** — performs `GET baseUrl` and strictly
   validates the document (`protocolVersion === 2`, non-empty codec string,
@@ -396,7 +396,7 @@ Two functions are exported from
 import {
   createStandardClient,
   fetchDiscovery,
-} from "@dldc/ts-api/transports/standard/client";
+} from "@dldc/ts-api/standard/client";
 
 const baseUrl = "https://api.example.com/api";
 
@@ -460,7 +460,7 @@ errors are `error` events decoded with the codec).
 ## Protocol versioning
 
 - The discovery protocol version is `STANDARD_PROTOCOL_VERSION` (`2`),
-  exported from `@dldc/ts-api/transports/standard/types`.
+  exported from `@dldc/ts-api/standard/types`.
 - `fetchDiscovery` rejects unknown protocol versions with
   `Unsupported standard protocol version ...`; protocol v1 clients fail
   clearly against v2 servers.
@@ -474,7 +474,7 @@ errors are `error` events decoded with the codec).
 | ------- | ------- |
 | `@dldc/ts-api/codecs/json` | `jsonCodec`, `TJsonCodec`, `TCodec` |
 | `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecError`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
-| `@dldc/ts-api/transports/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
-| `@dldc/ts-api/transports/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
-| `@dldc/ts-api/transports/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecError`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
-| `@dldc/ts-api/transports/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |
+| `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
+| `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
+| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecError`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
+| `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |

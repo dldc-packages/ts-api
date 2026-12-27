@@ -1176,10 +1176,10 @@ The layers are deliberately separate:
    optional codec and owns its wire framing. `web` also owns GET query encoding
    (AQF/JsonURL lives in `src/transports/web/helpers/jsonurl.ts`), endpoint
    markers and the web builtin preset.
-4. **Standard** (`@dldc/ts-api/transports/standard`): a preconfigured preset of
-   builtins (`standardBuiltins`), strict zenjson types (`standardZenjsonTypes`)
-   and `standardCodec`, built on the web transport and `createZenjsonCodec`,
-   with the discovery protocol.
+4. **Standard** (`@dldc/ts-api/standard`, source `src/standard`): not a
+   transport, but a preconfigured preset combining the web transport, the strict
+   zenjson codec (`standardCodec`), validation-only `standardBuiltins`,
+   `standardZenjsonTypes`, and the discovery metadata route.
 
 > **Security:** ts-api validates the structure of incoming `args` against your
 > schema, but it does **not** impose limits on payload size, request rate, or
@@ -1235,7 +1235,7 @@ none — the core never forces a transport on you.
 The `http` transport is the minimal default and the `sse` transport streams
 every yielded value. The `web` transport is an **opinionated, optional**
 extension: it decides how each kind of endpoint is served (and enforces it on
-the server). The `standard` transport builds on `web`: it adds a plain-JSON
+the server). The `standard` preset builds on `web`: it adds a plain-JSON
 discovery endpoint on `GET <baseUrl>` so clients can discover the graph and
 codec, then call endpoints by raw path and args. Don't like its opinions? Stick
 to `http` / `sse` or hand-rolled — ts-api itself doesn't care.
@@ -1448,7 +1448,7 @@ serialize them: transports send JSON. Built-in transports accept an optional
 
 The generic codecs live in one folder per codec under `src/codecs` and are
 exported independently for tree shaking (they are also re-exported from
-`@dldc/ts-api/transports/standard/codecs` for compatibility):
+`@dldc/ts-api/standard/codecs` for compatibility):
 
 - **`jsonCodec`** — from `@dldc/ts-api/codecs/json` (`src/codecs/json/mod.ts`):
   identity (`encode`/`decode` return their input untouched) with no zenjson
@@ -1479,7 +1479,7 @@ default `"web"` codec from the strict standard wire types plus any explicit
 discovery:
 
 ```ts
-import { standardCodec } from "@dldc/ts-api/transports/standard/codecs";
+import { standardCodec } from "@dldc/ts-api/standard/codecs";
 
 // Client (web transport; the 4th argument to execQuery / execMutation / execStream)
 const result = await execMutation(
@@ -1515,8 +1515,8 @@ import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
 import {
   createStandardCodec,
   defineWireType,
-} from "@dldc/ts-api/transports/standard/codecs";
-import { handleStandard } from "@dldc/ts-api/transports/standard/server";
+} from "@dldc/ts-api/standard/codecs";
+import { handleStandard } from "@dldc/ts-api/standard/server";
 import * as v from "valibot";
 
 const pointWire = defineWireType<Point, [number, number]>({
@@ -1544,16 +1544,16 @@ const codec = createStandardCodec({ wireTypes: [pointWire] });
 ```
 
 See the
-[standard transport README](https://github.com/dldc-packages/ts-api/blob/main/src/transports/standard/README.md#custom-wire-types)
+[standard preset README](https://github.com/dldc-packages/ts-api/blob/main/src/standard/README.md#custom-wire-types)
 for the full custom wire example.
 
-#### The `standard` transport (discovery, built on web)
+#### The `standard` preset (discovery, built on web)
 
-The `standard` transport builds on the `web` transport and makes an API
+The `standard` preset builds on the `web` transport and makes an API
 self-describing: a `GET` on the base URL with no endpoint path returns a
 plain-JSON discovery document, while every other request is handled exactly as
 by `handleWeb`. See the detailed
-[standard transport README](https://github.com/dldc-packages/ts-api/blob/main/src/transports/standard/README.md)
+[standard preset README](https://github.com/dldc-packages/ts-api/blob/main/src/standard/README.md)
 for the full reference.
 
 The standard preset bundles the builtins (`standardBuiltins`, the same 15
@@ -1572,8 +1572,8 @@ Server setup:
 import { resolve } from "node:path";
 import { createBuiltins, createEngine } from "@dldc/ts-api/server";
 import { parseFromFile } from "@dldc/ts-api/server/filesystem";
-import { handleStandard } from "@dldc/ts-api/transports/standard/server";
-import { standardBuiltins } from "@dldc/ts-api/transports/standard/codecs";
+import { handleStandard } from "@dldc/ts-api/standard/server";
+import { standardBuiltins } from "@dldc/ts-api/standard/codecs";
 
 const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
   builtins: createBuiltins({ ...standardBuiltins }),
@@ -1632,7 +1632,7 @@ wire-tag list, and `options.markers` overrides the endpoint marker mapping.
 ```
 
 - **`protocolVersion`** versions the discovery protocol itself
-  (`STANDARD_PROTOCOL_VERSION` from `@dldc/ts-api/transports/standard/types`,
+  (`STANDARD_PROTOCOL_VERSION` from `@dldc/ts-api/standard/types`,
   currently `2`). There is no ts-api package version in the document. Clients
   reject versions they do not know.
 - **`codec`** is the name of the codec used for endpoint calls, not for the
@@ -1684,7 +1684,7 @@ raw path and args — no need to import the API's TypeScript types:
 import {
   createStandardClient,
   fetchDiscovery,
-} from "@dldc/ts-api/transports/standard/client";
+} from "@dldc/ts-api/standard/client";
 
 const discovery = await fetchDiscovery(baseUrl);
 console.log(discovery.protocolVersion, discovery.codec, discovery.wireTypes);
@@ -1735,7 +1735,7 @@ description is not meant to be public.
 
 Package subpaths: `@dldc/ts-api/codecs/json` (`jsonCodec`),
 `@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec`, `zenjsonCodec`,
-`CodecError`), `@dldc/ts-api/transports/standard/server` (`handleStandard`,
+`CodecError`), `@dldc/ts-api/standard/server` (`handleStandard`,
 `createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
 `/codecs` (`standardCodec`, `standardCodecs`, `standardBuiltins`,
 `standardZenjsonTypes`, `createStandardCodec`, generic codec re-exports,

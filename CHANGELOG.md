@@ -40,7 +40,7 @@ and this project adheres to
   `TWireType`, `defineWireType`, `TWireContext`, `TTemporalNamespace` and the
   standard `dateWire`/`bigintWire`/`urlWire`/`regexpWire`/`numberWire`/
   `temporalWire`/`undefinedWire` descriptors are exported from
-  `@dldc/ts-api/transports/standard/codecs` (not from
+  `@dldc/ts-api/standard/codecs` (not from
   `@dldc/ts-api/server`). `createStandardCodec({ wireTypes })` accepts custom
   wire descriptors (there is no `builtins` codec option); the standard server
   accepts `wireTypes` to extend its derived `"web"` codec. Endpoint marker kinds
@@ -48,7 +48,12 @@ and this project adheres to
   `resolveWebMarkerKinds`, `webKindFromStructure` in
   `@dldc/ts-api/transports/web/types`) and configured via the `markers` option
   on `handleWeb`, `handleStandard` and `createStandardDiscovery`.
-- **Standard transport defaults to the strict zenjson `"web"` codec.** It uses
+- **Standard preset moved out of transports.** The preset now lives in
+  `src/standard` with public subpaths `@dldc/ts-api/standard/{client,codecs,server,types}`
+  (replacing `@dldc/ts-api/transports/standard/*`). It is not a transport:
+  it combines the web transport, the strict zenjson codec and the discovery
+  metadata route.
+- **Standard preset defaults to the strict zenjson `"web"` codec.** It uses
   the strict standard wire types plus any explicit `wireTypes` option (or an
   explicit `codec` override), supports `Date`, `BigInt`, `URL`, `RegExp`,
   special numbers/`-0`, `undefined` and `Temporal.*`, rejects
@@ -79,7 +84,8 @@ and this project adheres to
   independent package subpaths for tree shaking: `@dldc/ts-api/codecs/json`
   (`jsonCodec`, identity) and `@dldc/ts-api/codecs/zenjson`
   (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`, `CodecError`). The
-  standard `/codecs` subpath re-exports them alongside the standard preset.
+  standard `@dldc/ts-api/standard/codecs` subpath re-exports them alongside the
+  standard preset (`src/standard`).
   The `http`, `sse` and `web` transports take a codec and define their own wire
   framing; `web` owns the internal JsonURL implementation in
   `src/transports/web/helpers/jsonurl.ts` and the GET fallback helper.

@@ -1,11 +1,11 @@
 import type { ICustomType } from "@dldc/zenjson";
-import { CodecError } from "../../codecs/shared/errors.ts";
+import { CodecError } from "../codecs/shared/errors.ts";
 import {
   getTemporalKind,
   isTemporalTypeName,
   TEMPORAL_TYPE_NAMES,
   type TTemporalTypeName,
-} from "../../utils/temporal.ts";
+} from "../utils/temporal.ts";
 
 export interface TTemporalConstructor {
   from(value: string): unknown;

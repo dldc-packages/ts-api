@@ -56,7 +56,7 @@ const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
 
 You can also override a web preset entry by name or remove one with
 `createBuiltins({ ...webBuiltins, Name: null })`. The same explicit registration
-is required for schemas used with the standard transport.
+is required for schemas used with the standard preset.
 
 ## Resolvers
 
@@ -180,14 +180,14 @@ Extra options are available on `handleWeb`:
   (`jsonCodec`) and `@dldc/ts-api/codecs/zenjson`
   (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`), one folder per codec
   under `src/codecs`; use `standardCodec` (or `createStandardCodec(...)`) from
-  `@dldc/ts-api/transports/standard/codecs` for `Date`, `BigInt`, `URL`,
+  `@dldc/ts-api/standard/codecs` for `Date`, `BigInt`, `URL`,
   `RegExp`, special numbers, `undefined` and `Temporal.*` values.
 - `markers` overrides/extends the endpoint marker kind mapping (see above).
 - `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).
   Defaults are 1 MiB and 8192 characters.
 
 ```ts
-import { standardCodec } from "@dldc/ts-api/transports/standard/codecs";
+import { standardCodec } from "@dldc/ts-api/standard/codecs";
 
 // e.g. reading the Authorization header somewhere (Hono `c`).
 hono.post("/api/:path", (c) => {
@@ -236,7 +236,7 @@ JSON-serialized onto the wire, and back after parsing. It must be paired with
 the same codec on `handleWeb`:
 
 ```ts
-import { standardCodec } from "@dldc/ts-api/transports/standard/codecs";
+import { standardCodec } from "@dldc/ts-api/standard/codecs";
 
 const mutationResult = await execMutation(
   client.Graph.aMutation("id"),
@@ -257,5 +257,5 @@ characters) or the self-check fails. Server errors carry `status`, `body`,
 Custom value types combine a validation-only builtin (`builtin({ getSchema })`)
 with an explicit wire descriptor: build the codec with
 `createStandardCodec({ wireTypes: [pointWire] })` (using `defineWireType` from
-`@dldc/ts-api/transports/standard/codecs`) and pass that same codec to both the
+`@dldc/ts-api/standard/codecs`) and pass that same codec to both the
 client and `handleWeb`.

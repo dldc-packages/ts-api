@@ -8,11 +8,7 @@ import {
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
 import { handleWeb } from "@dldc/ts-api/transports/web/server";
-import {
-  createStandardCodec,
-  defineWireType,
-  type TWireType,
-} from "@dldc/ts-api/transports/standard/codecs";
+import { createStandardCodec, defineWireType, type TWireType } from "@dldc/ts-api/standard/codecs";
 import type {
   MutationResult,
   QueryResult,

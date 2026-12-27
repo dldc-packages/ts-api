@@ -48,21 +48,21 @@
       "types": "./dist/transports/sse/server.d.mts",
       "default": "./dist/transports/sse/server.mjs"
     },
-    "./transports/standard/client": {
-      "types": "./dist/transports/standard/client.d.mts",
-      "default": "./dist/transports/standard/client.mjs"
+    "./standard/client": {
+      "types": "./dist/standard/client.d.mts",
+      "default": "./dist/standard/client.mjs"
     },
-    "./transports/standard/codecs": {
-      "types": "./dist/transports/standard/codecs.d.mts",
-      "default": "./dist/transports/standard/codecs.mjs"
+    "./standard/codecs": {
+      "types": "./dist/standard/codecs.d.mts",
+      "default": "./dist/standard/codecs.mjs"
     },
-    "./transports/standard/server": {
-      "types": "./dist/transports/standard/server.d.mts",
-      "default": "./dist/transports/standard/server.mjs"
+    "./standard/server": {
+      "types": "./dist/standard/server.d.mts",
+      "default": "./dist/standard/server.mjs"
     },
-    "./transports/standard/types": {
-      "types": "./dist/transports/standard/types.d.mts",
-      "default": "./dist/transports/standard/types.mjs"
+    "./standard/types": {
+      "types": "./dist/standard/types.d.mts",
+      "default": "./dist/standard/types.mjs"
     },
     "./transports/web/builtins": {
       "types": "./dist/transports/web/builtins.d.mts",

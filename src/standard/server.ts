@@ -1,8 +1,8 @@
-import { ROOT } from "../../server/constants.ts";
-import type { TEngine } from "../../server/engine.ts";
-import { extractApi, type ApiTree } from "../../server/extract.ts";
-import { resolveWebMarkerKinds, type TWebMarkerKinds } from "../web/types.ts";
-import { handleWeb, type TWebHandleOptions } from "../web/server.ts";
+import { ROOT } from "../server/constants.ts";
+import type { TEngine } from "../server/engine.ts";
+import { extractApi, type ApiTree } from "../server/extract.ts";
+import { resolveWebMarkerKinds, type TWebMarkerKinds } from "../transports/web/types.ts";
+import { handleWeb, type TWebHandleOptions } from "../transports/web/server.ts";
 import {
   createStandardCodec,
   type TStandardCustomType,
@@ -165,7 +165,7 @@ function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDi
 }
 
 /**
- * Build the standard transport's discovery document (protocol v2) for an
+ * Build the standard preset's discovery document (protocol v2) for an
  * engine.
  *
  * The document is always plain JSON, independent of the codec used for
@@ -198,7 +198,7 @@ export function createStandardDiscovery(
 }
 
 /**
- * Handle a request for the standard transport.
+ * Handle a request for the standard preset.
  *
  * A `GET` on the base URL with no endpoint path returns the discovery document
  * as plain JSON:

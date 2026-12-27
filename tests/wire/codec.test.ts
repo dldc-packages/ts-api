@@ -19,7 +19,7 @@ import {
   type TStandardCodec,
   type TTemporalTypeName,
   type TWireType,
-} from "../../src/transports/standard/codecs.ts";
+} from "../../src/standard/codecs.ts";
 
 function withoutGlobalTemporal<T>(fn: () => T): T {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "Temporal");
