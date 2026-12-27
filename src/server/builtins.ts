@@ -1,4 +1,5 @@
 import * as v from "valibot";
+import { validateBuiltinStructures, createBuiltinStructure } from "./builtinsInternal.ts";
 import { TYPES } from "./constants.ts";
 import { graphInternal } from "./graph.ts";
 import type { TBuiltinStructure, TRootStructure } from "./structure.types.ts";
@@ -35,17 +36,12 @@ export function createBuiltins<Conf extends TBuiltinTypesConfig>(
     ...config,
   };
   const builtins: TBuiltinStructure[] = [];
-  for (const [name, config] of Object.entries(configResolved)) {
-    if (config) {
-      const { getSchema } = config;
-      builtins.push({
-        kind: "builtin",
-        key: `builtin.${name}`,
-        name,
-        getSchema,
-      });
+  for (const [builtinName, builtinConfig] of Object.entries(configResolved)) {
+    if (builtinConfig) {
+      builtins.push(createBuiltinStructure(builtinName, builtinConfig));
     }
   }
+  validateBuiltinStructures(builtins);
 
   const rootStructure: TRootStructure = {
     kind: "root",

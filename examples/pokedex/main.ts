@@ -1,6 +1,7 @@
 /**
  * Run the whole pokedex example end-to-end: boot the server on port 8000,
- * run the web-transport + superjson client against it over HTTP, then stop.
+ * run the web-transport + standard web codec client against it over HTTP, then
+ * stop.
  *
  *   pnpm example:pokedex
  */

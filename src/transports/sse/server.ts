@@ -1,7 +1,19 @@
 import type { TEngine } from "../../server/engine.ts";
-import { parseBody } from "../http/server.ts";
+import { resolveCodec } from "../core/codec.ts";
+import { TransportError, jsonErrorResponse } from "../core/errors.ts";
+import { parseEnvelope, parseJsonText, readBodyText } from "../core/http.ts";
+import { createSseErrorResponse, createSseResponse, encodeSseEvent } from "../core/sse.ts";
+import type { TWebCodec } from "../web/types.ts";
 
-const encoder = new TextEncoder();
+export { TransportError } from "../core/errors.ts";
+
+/** Options for {@link handleQuery}. */
+export interface TSseHandleOptions {
+  /** Codec applied to `args`, streamed values and error payloads. */
+  codec?: TWebCodec;
+  /** Optional maximum request body size in bytes (413 when exceeded). */
+  maxBodyBytes?: number;
+}
 
 /**
  * Build the bytes of a single Server-Sent Events block.
@@ -11,91 +23,51 @@ const encoder = new TextEncoder();
  * receiving side — so any JSON payload survives the round-trip unchanged.
  */
 export function encodeSSEEvent(event: string, data: string): Uint8Array {
-  const dataLines = data.split(/\r?\n/);
-  let block = `event: ${event}\n`;
-  for (const line of dataLines) {
-    block += `data: ${line}\n`;
-  }
-  block += "\n";
-  return encoder.encode(block);
-}
-
-function serialized(value: unknown): string {
-  // `JSON.stringify(undefined)` returns `undefined`, not a string; fall back to
-  // `null` so the SSE encoding always receives something it can split.
-  return JSON.stringify(value) ?? "null";
+  return encodeSseEvent(event, data);
 }
 
 /**
  * Run the query carried by an HTTP request against the engine and stream every
  * produced value back as a Server-Sent Events (SSE) response.
  *
- * The request body is expected to be the same `{ path, args }` JSON produced by
- * the client's `queryToObject` (see `parseBody` from the http transport).
- * Each value yielded by `engine.runIterable` is sent as a `message` event whose
- * `data` is the JSON-encoded value. If running the query throws — an invalid
- * payload, invalid arguments, a failing resolver, ... — a single `error` event
- * carrying `{ "message": ... }` is sent before the stream closes, so clients
- * can surface the failure without having to inspect the HTTP status.
+ * The request body is the plain `{ path, args }` envelope; `codec` decodes
+ * `args`, encodes each streamed value, and encodes `{ message, code? }` error
+ * payloads. If running the query throws, a single `error` event is sent.
  *
  * @param engine The engine instance used to run the query.
  * @param request The HTTP request containing the query.
- * @returns A `text/event-stream` Response.
+ * @param options Optional codec and request-size limit.
+ * @returns A `text/event-stream` Response (or a 413 JSON response for an
+ *   oversized request body).
  */
-export async function handleQuery(engine: TEngine, request: Request): Promise<Response> {
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
-    return sseErrorResponse("Invalid JSON body");
-  }
+export async function handleQuery(
+  engine: TEngine,
+  request: Request,
+  options: TSseHandleOptions = {},
+): Promise<Response> {
+  const codec = resolveCodec(options.codec);
 
-  let parsed;
+  let parsed: { path: string[]; args: unknown };
   try {
-    parsed = parseBody(body);
+    const text = await readBodyText(request, options.maxBodyBytes);
+    parsed = parseEnvelope(parseJsonText(text));
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Invalid body";
-    return sseErrorResponse(message);
+    if (error instanceof TransportError && error.status === 413) {
+      return jsonErrorResponse(error, 413, codec);
+    }
+    return createSseErrorResponse(error, codec);
   }
 
-  const iterable = engine.runIterable(parsed);
+  let args: unknown;
+  try {
+    args = codec.decode(parsed.args);
+    if (!Array.isArray(args)) {
+      throw new Error("Query args must be an array");
+    }
+  } catch (error) {
+    return createSseErrorResponse(error, codec);
+  }
 
-  const stream = new ReadableStream<Uint8Array>({
-    async start(controller) {
-      try {
-        for await (const value of iterable) {
-          controller.enqueue(encodeSSEEvent("message", serialized(value)));
-        }
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        controller.enqueue(encodeSSEEvent("error", serialized({ message })));
-      }
-      controller.close();
-    },
-  });
-
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-      "X-Accel-Buffering": "no",
-    },
-  });
-}
-
-function sseErrorResponse(message: string): Response {
-  const stream = new ReadableStream<Uint8Array>({
-    start(controller) {
-      controller.enqueue(encodeSSEEvent("error", serialized({ message })));
-      controller.close();
-    },
-  });
-  return new Response(stream, {
-    headers: {
-      "Content-Type": "text/event-stream",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-    },
-  });
+  const iterable = engine.runIterable({ path: parsed.path, args });
+  return createSseResponse(iterable, codec);
 }

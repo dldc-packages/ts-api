@@ -1,33 +1,35 @@
-import SuperJSON, { type SuperJSONResult } from "superjson";
-import type { TStandardCodec } from "./types.ts";
-
 /**
- * Plain JSON codec: values are sent over the wire as-is.
+ * Codec exports for the standard transport.
  *
- * This is the standard transport's default codec, advertised as `"json"`.
+ * The implementation lives in the internal wire layer (`src/wire/codec.ts`);
+ * this module keeps the existing `@dldc/ts-api/transports/standard/codecs`
+ * public subpath and re-exports the web/json codecs, codec factory, wire
+ * types and error helpers.
  */
-export const jsonCodec: TStandardCodec = {
-  name: "json",
-  encode: (value) => value,
-  decode: (value) => value,
-};
+export {
+  bigintWire,
+  CodecError,
+  createStandardCodec,
+  dateWire,
+  defineWireType,
+  getTemporalKind,
+  isTemporalTypeName,
+  jsonCodec,
+  numberWire,
+  regexpWire,
+  standardCodec,
+  standardCodecs,
+  temporalWire,
+  TEMPORAL_TYPE_NAMES,
+  undefinedWire,
+  urlWire,
+} from "../../wire/codec.ts";
 
-/**
- * SuperJSON codec, advertised as `"superjson"`.
- *
- * Supports values plain JSON cannot represent natively, such as `Date`, `Map`,
- * `Set`, `BigInt` and `URL`. Like every web-transport codec it transforms
- * values into JSON-compatible objects (`{ json, meta }`) before they are
- * JSON-serialized.
- */
-export const superjsonCodec: TStandardCodec = {
-  name: "superjson",
-  encode: (value) => SuperJSON.serialize(value),
-  decode: (value) => SuperJSON.deserialize(value as SuperJSONResult),
-};
-
-/** Built-in standard codecs, keyed by their advertised name. */
-export const standardCodecs: Record<string, TStandardCodec> = {
-  json: jsonCodec,
-  superjson: superjsonCodec,
-};
+export type {
+  TStandardCodec,
+  TStandardCodecOptions,
+  TTemporalNamespace,
+  TTemporalTypeName,
+  TWireContext,
+  TWireType,
+} from "../../wire/codec.ts";

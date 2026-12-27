@@ -2,8 +2,8 @@
  * The pokedex client.
  *
  * It uses {@link createClient} (`api.ts`) to build the three `exec` functions
- * bound to a server — the superjson `codec` is injected too, so each call is
- * just `api.execQuery(client.Graph.pokedex...)`. `Date` values survive the
+ * bound to a server — the standard web `codec` is injected too, so each call
+ * is just `api.execQuery(client.Graph.pokedex...)`. `Date` values survive the
  * wire in both directions thanks to the shared codec.
  */
 import { query } from "../../../src/client/mod.ts";
@@ -16,7 +16,7 @@ export async function main(baseUrl: string): Promise<void> {
   // Bind execQuery / execMutation / execStream to this server (and the codec).
   const api = createClient(baseUrl);
 
-  console.log("Pokedex — web transport + superjson\n");
+  console.log("Pokedex — web transport + standard web codec\n");
 
   console.log("0. The dex starts empty");
   let dex = await api.execQuery(client.Graph.pokedex.list());
@@ -40,7 +40,7 @@ export async function main(baseUrl: string): Promise<void> {
   const grass = await api.execQuery(client.Graph.pokedex.list({ types: ["grass"] }));
   console.log("   grass:", grass.map(short).join(", ") || "none");
 
-  console.log("\n4. Filtering by a caught-after Date (superjson for args)");
+  console.log("\n4. Filtering by a caught-after Date (codec for args)");
   const since = new Date(Date.now() - 60_000);
   const recent = await api.execQuery(client.Graph.pokedex.list({ since }));
   console.log("   caught in the last minute:", recent.map(short).join(", "));
@@ -53,7 +53,7 @@ export async function main(baseUrl: string): Promise<void> {
   const released = await api.execMutation(client.Graph.pokedex.release(shiny.id));
   console.log("   released:", released?.name ?? "<already gone>");
 
-  console.log("\n7. Streaming a radar scan (SSE + superjson)");
+  console.log("\n7. Streaming a radar scan (SSE + codec)");
   for await (const p of api.execStream(client.Graph.pokedex.search(""))) {
     console.log(
       `   * found ${p.name} caught ${p.caughtAt.toISOString()} (Date=${

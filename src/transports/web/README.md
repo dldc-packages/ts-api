@@ -30,8 +30,15 @@ export interface Graph {
 
 ## Parse and Engine
 
-The only change on the parse and engine setup is that you now need to include
-the `webBuiltins` in parse
+Core `parse` / `parseFromFile` are transport-agnostic and never auto-inject
+transport builtins; by default they only register the generic `Date` builtin.
+The web transport owns the full web builtin preset (`QueryResult`,
+`MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`, `RegExp` and the
+eight `Temporal.*` types with validation-only schemas) in
+`@dldc/ts-api/transports/web/builtins`. Builtins validate only; wire encoding
+is handled separately by a codec and endpoint marker kinds by the web
+transport's markers API. Register the preset explicitly with
+`createBuiltins`:
 
 ```ts
 import { parseFromFile } from "@dldc/ts-api/server/filesystem";
@@ -46,6 +53,10 @@ const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
   }),
 });
 ```
+
+You can also override a web preset entry by name or remove one with
+`createBuiltins({ ...webBuiltins, Name: null })`. The same explicit registration
+is required for schemas used with the standard transport.
 
 ## Resolvers
 
@@ -120,40 +131,67 @@ By default `handleWeb` returns a JSON response. When the client requests
 Server-Sent Events stream instead, so `StreamResult` endpoints work over the
 same endpoint.
 
-`handleWeb` enforces the transport kind each endpoint is declared with in the
-schema instead of trusting the request:
+`handleWeb` enforces the transport kind mapped to each endpoint marker instead
+of trusting the request. Marker kinds default to:
 
-- `QueryResult` endpoints run as GET **or** POST (the client POSTs long queries)
-  and return JSON.
-- `MutationResult` endpoints only accept POST and return JSON.
-- `StreamResult` endpoints only accept POST and must advertise
+- `QueryResult` → query
+- `MutationResult` → mutation
+- `StreamResult` → stream
+
+so by default:
+
+- query endpoints run as GET **or** POST (the client POSTs long queries) and
+  return JSON.
+- mutation endpoints only accept POST and return JSON.
+- stream endpoints only accept POST and must advertise
   `Accept: text/event-stream`.
 
 A violation is rejected with a `405` (bad method) or `406` (bad `Accept`) JSON
 `Response` instead of silently executing — so for example a GET sent to a
 mutation (a CSRF vector: browsers trigger GETs cross-origin without CORS
-preflights) can never run. Endpoints not wrapped in one of the three types are
-left untouched.
+preflights) can never run. Endpoints not matched by the marker mapping are left
+untouched.
 
-Two extra options are available on `handleWeb`:
+Marker kinds are owned by the web transport (`WEB_MARKER_KINDS`,
+`resolveWebMarkerKinds` and `webKindFromStructure` in
+`@dldc/ts-api/transports/web/types`) and are not stored on builtins. To support
+a custom marker builtin, register it as a plain validation-only builtin and
+pass an explicit mapping:
+
+```ts
+// Builtin is builtin({ getSchema }) only: no transport metadata.
+await handleWeb(engine, request, {
+  basePath: "/api",
+  markers: { CustomMutation: "mutation" },
+});
+```
+
+The `markers` option is merged with the default mapping and validated; invalid
+shapes or kinds throw. Passing `{ MutationResult: "query" }` overrides a default
+marker's kind.
+
+Extra options are available on `handleWeb`:
 
 - `extendsCtx` is forwarded to `engine.run` / `engine.runIterable`, so you can
   inject request-scoped data (e.g. the authenticated user) into resolvers.
-- `codec` transforms values into JSON-compatible objects (e.g. superjson's
-  `{ json, meta }`) and must match the codec passed to the client.
+- `codec` transforms values into JSON-compatible objects and must match the
+  codec passed to the client. The default is identity (plain JSON); use
+  `standardCodec` (or `createStandardCodec(...)`) from
+  `@dldc/ts-api/transports/standard/codecs` for `Date`, `BigInt`, `URL`,
+  `RegExp`, special numbers, `undefined` and `Temporal.*` values.
+- `markers` overrides/extends the endpoint marker kind mapping (see above).
+- `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).
+  Defaults are 1 MiB and 8192 characters.
 
 ```ts
-import SuperJSON from "superjson";
+import { standardCodec } from "@dldc/ts-api/transports/standard/codecs";
 
 // e.g. reading the Authorization header somewhere (Hono `c`).
 hono.post("/api/:path", (c) => {
   return handleWeb(engine, c.request, {
     basePath: "/api",
     extendsCtx: (ctx) => ctx, // inject request-scoped data into ctx
-    codec: {
-      encode: (value) => SuperJSON.serialize(value),
-      decode: (value) => SuperJSON.deserialize(value),
-    },
+    codec: standardCodec,
   });
 });
 ```
@@ -191,25 +229,29 @@ returns an async iterable of the values the server streams back.
 
 The optional `codec` argument (the 4th parameter of `execQuery` / `execMutation`
 / `execStream`) transforms values into JSON-compatible objects before they are
-JSON-serialized onto the wire, and back after parsing — e.g. superjson, whose
-`serialize` / `deserialize` produce / consume a `{ json, meta }` object that is
-sent as JSON. It must be paired with the same codec on `handleWeb`:
+JSON-serialized onto the wire, and back after parsing. It must be paired with
+the same codec on `handleWeb`:
 
 ```ts
-import SuperJSON from "superjson";
+import { standardCodec } from "@dldc/ts-api/transports/standard/codecs";
 
-const codec = {
-  encode: (value) => SuperJSON.serialize(value),
-  decode: (value) => SuperJSON.deserialize(value),
-};
 const mutationResult = await execMutation(
   client.Graph.aMutation("id"),
   baseUrl,
   undefined,
-  codec,
+  standardCodec,
 );
 ```
 
 The `codec` does not change the transport: `execQuery` still GETs short queries,
-with the encoded args JsonURL-encoded into the URL (falling back to POST when
-the URL would be too long).
+with the AQF-encoded args in the URL. It encodes the args once, verifies the
+query string round-trips through the internal AQF parser, and falls back to
+POST with the already-encoded args when the URL is too long (client limit
+defaults to 2000 characters) or the self-check fails. Server errors carry
+`status`, `body`, `code` and `message` via `TransportError`.
+
+Custom value types combine a validation-only builtin (`builtin({ getSchema })`)
+with an explicit wire descriptor: build the codec with
+`createStandardCodec({ wireTypes: [pointWire] })` (using `defineWireType` from
+`@dldc/ts-api/transports/standard/codecs`) and pass that same codec to both the
+client and `handleWeb`.

@@ -1,9 +1,10 @@
-# Pokedex — web transport + superjson
+# Pokedex — web transport + standard web codec
 
 A complete ts-api example using the **web transport** (queries + mutations +
 Server-Sent Events streams behind a single HTTP endpoint) combined with the
-**superjson** codec, so `Date` values survive the wire in both directions. The
-server and the client are split into separate folders.
+strict **standard web codec** (`standardCodec`, zenjson-backed), so `Date`
+values survive the wire in both directions. The server and the client are split
+into separate folders.
 
 ## Run it
 
@@ -26,7 +27,7 @@ pnpm example:pokedex:server
 pokedex/
   README.md     this file
   schema.ts     shared: the Graph type — the API contract both sides type-check against
-  codec.ts      shared: the superjson codec, passed to the server AND the client
+  codec.ts      shared: the standard web codec, passed to the server AND the client
   main.ts       entry point: boots the server, runs the client, shuts down
   server/       server-side code
     index.ts    engine + a single `handleWeb` route for /api/*
@@ -62,32 +63,45 @@ export interface PokedexNamespace {
 }
 ```
 
-### 2. Parsing registers the web builtins
+### 2. Register the web builtins explicitly
 
-`schema.ts` also uses the `Date` builtin. Registering the web builtins keeps
-them, because `createBuiltins` merges with the default ones:
+`schema.ts` uses `QueryResult` / `MutationResult` / `StreamResult` and `Date`.
+Core `parseFromFile` stays transport-agnostic: it only includes the default
+`Date` builtin and does not auto-inject transport presets. The web transport
+owns the full preset (`QueryResult`, `MutationResult`, `StreamResult`, `Date`,
+`BigInt`, `URL`, `RegExp` and the eight `Temporal.*` types with validation-only
+schemas), which `server/graph.ts` registers explicitly. Wire encoding is
+separate from builtins and handled by the codec below:
 
 ```ts
+import { createBuiltins } from "@dldc/ts-api/server";
+import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
+
 export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
   builtins: createBuiltins({ ...webBuiltins }),
 });
 ```
 
-### 3. The same superjson codec goes on both sides
+Because the builtins graph is userland-composable, you can add extra builtins in
+the same `createBuiltins` call, override a web preset entry by name, or remove
+one with `createBuiltins({ ...webBuiltins, Name: null })`.
+
+### 3. The same standard web codec goes on both sides
 
 The transport always sends JSON on the wire; the codec bridges a value and the
-JSON-compatible object it is serialized as. Superjson turns a `Date` into a
-`{ json, meta }` object, so `caughtAt: Date` comes back as a real `Date`.
-Because it is applied to args, results _and_ streamed values, the **same** codec
-must be passed to `handleWeb` (server) and to `execQuery` / `execMutation` /
-`execStream` (client):
+JSON-compatible object it is serialized as. `standardCodec` is the strict
+zenjson-backed "web" codec: it encodes a `Date` as its canonical ISO string, so
+`caughtAt: Date` comes back as a real `Date`. Because it is applied to args,
+results _and_ streamed values, the **same** codec must be passed to `handleWeb`
+(server) and to `execQuery` / `execMutation` / `execStream` (client):
 
 ```ts
-export const codec: TWebCodec = {
-  encode: (value) => SuperJSON.serialize(value),
-  decode: (value) => SuperJSON.deserialize(value),
-};
+export const codec: TWebCodec = standardCodec;
 ```
+
+(The `standard` transport derives this codec from the standard wire types plus
+any explicit `wireTypes` option passed to `handleStandard`; this example uses
+the explicit `web` transport, so it passes `standardCodec` on both sides.)
 
 ### 4. One route serves everything
 
@@ -114,7 +128,7 @@ and a stream requested without the SSE `Accept` header with `406`.
 ### 5. The client picks one function per kind
 
 `client/api.ts` exposes `createClient(baseUrl)`, which returns the three `exec`
-functions **bound to that server** (with the superjson codec injected), so
+functions **bound to that server** (with the standard web codec injected), so
 callers only pass the query — plus optional fetch options. `client/index.ts`
 builds `const api = createClient(baseUrl)` and then calls `api.execQuery` for
 queries, `api.execMutation` for mutations and `for await`s over `api.execStream`

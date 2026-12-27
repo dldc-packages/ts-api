@@ -6,6 +6,80 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Breaking
+
+- **Removed the SuperJSON and rich codecs.** `superjsonCodec`, `richCodec`,
+  the `"rich"` and `"superjson"` codec names/aliases, and the `superjson` and
+  `@jsonurl/jsonurl` dependencies are gone. `standardCodecs` is now
+  `{ web, json }`.
+- **Standard discovery protocol v2.** `STANDARD_PROTOCOL_VERSION` is `2` and
+  discovery documents are now
+  `{ protocolVersion, codec, wireTypes, builtins, markers, api }`. Protocol v1
+  clients fail with a clear unsupported-version error against v2 servers. The
+  new `"web"` codec's wire format is not SuperJSON-compatible.
+  `wireTypes` is the server codec's full advertised tag list (`string[] | null`),
+  `builtins` is a `string[]` of registered builtin names (the previous
+  structured builtin-info type is removed), and `markers` maps endpoint marker
+  names to `"query" | "mutation" | "stream"`.
+- **Builtins are validation-only and web builtins require explicit
+  registration.** `builtin({ getSchema })`, `TBuiltinConfig` and
+  `TBuiltinStructure` carry only validation schema data — no wire descriptors or
+  endpoint marker kinds. Core `parse` / `parseFromFile` are
+  transport-agnostic and no longer auto-inject transport builtins; they only
+  ship the generic `Date` builtin by default. The full web preset
+  (`QueryResult`, `MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`,
+  `RegExp`, and the eight `Temporal.*` types with validation-only schemas) now
+  lives in `@dldc/ts-api/transports/web/builtins` as `webBuiltins` and is
+  registered explicitly with `createBuiltins({ ...webBuiltins })` for
+  web/standard schemas. Custom builtins compose in the same call, override by
+  name, or remove an entry via `createBuiltins({ Name: null })`. Declared
+  schema/builtin name collisions fail at parse time.
+- **Wire descriptors and endpoint marker kinds are explicit transport APIs.**
+  `TWireType`, `defineWireType`, `TWireContext`, `TTemporalNamespace` and the
+  standard `dateWire`/`bigintWire`/`urlWire`/`regexpWire`/`numberWire`/
+  `temporalWire`/`undefinedWire` descriptors are exported from
+  `@dldc/ts-api/transports/standard/codecs` (not from
+  `@dldc/ts-api/server`). `createStandardCodec({ wireTypes })` accepts custom
+  wire descriptors (there is no `builtins` codec option); the standard server
+  accepts `wireTypes` to extend its derived `"web"` codec. Endpoint marker kinds
+  are owned by the web transport (`WEB_MARKER_KINDS`,
+  `resolveWebMarkerKinds`, `webKindFromStructure` in
+  `@dldc/ts-api/transports/web/types`) and configured via the `markers` option
+  on `handleWeb`, `handleStandard` and `createStandardDiscovery`.
+- **Standard transport defaults to the strict zenjson `"web"` codec.** It uses
+  the strict standard wire types plus any explicit `wireTypes` option (or an
+  explicit `codec` override), supports `Date`, `BigInt`, `URL`, `RegExp`,
+  special numbers/`-0`, `undefined` and `Temporal.*`, rejects
+  `Map`/`Set`/`Error`/unknown tags, and restores Temporal values via an injected
+  namespace or lazy `globalThis.Temporal` (no polyfill import required). The
+  web/http/sse codecs remain explicit identity defaults unless
+  `standardCodec` / `createStandardCodec(...)` is passed.
+
+### Added
+
+- **Optional codec support across http, sse and web transports**, including
+  codec-encoded error payloads, typed `TransportError` status/body/code/message
+  surfacing, and configurable body/URL limits (413/414).
+- **Independent wire descriptor and marker APIs**: explicit `wireTypes` on
+  codecs / standard server, `markers` overrides on web/standard servers and
+  discovery, strict duplicate/invalid wire-tag validation at codec construction,
+  and per-codec/per-`wireTypes` caching and isolation.
+- **Schema-less standard client** with strict discovery validation, automatic
+  codec/allowlist resolution, discovery-marker endpoint kind detection (including
+  custom marker mappings), and depth/node limit enforcement.
+
+### Changed
+
+- **Internal AQF-only JsonURL implementation** replaces `@jsonurl/jsonurl`
+  (same `AQF: true`/`noEmptyComposite: true` wire format, MIT attribution
+  retained) and fixes upstream `!-` decoding so negative-looking strings such
+  as `"-1"` stay strings.
+- **GET query fallback is encode-once and self-checked**: args are encoded once,
+  the AQF query is round-tripped and deep-compared, and the client falls back to
+  POST with the already-encoded args when the URL is too long or mismatched.
+
 ## [5.1.0] - 2026-12-27
 
 ### Added

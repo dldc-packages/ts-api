@@ -4,7 +4,7 @@
  * It builds the engine (see `graph.ts`, `resolvers.ts`, `database.ts`) and
  * serves the web transport over HTTP: a single `handleWeb` route for `/api/*`
  * handles GET queries, POST mutations and SSE streams. Every value is
- * encoded/decoded with the superjson `codec` (see `../codec.ts`).
+ * encoded/decoded with the standard web `codec` (see `../codec.ts`).
  */
 import { createServer, type Server } from "node:http";
 import { type AddressInfo } from "node:net";

@@ -2,6 +2,7 @@ import type { SyntaxNode } from "@lezer/common";
 import { parser } from "@lezer/javascript";
 import type { TTypesBase } from "../utils/types.ts";
 import { DEFAULT_BUILTINS_GRAPH } from "./builtins.ts";
+import { validateBuiltinStructures } from "./builtinsInternal.ts";
 import { ROOT } from "./constants.ts";
 import { graph, type TGraphBaseAny } from "./graph.ts";
 import { buildCommentsMap, type CommentsMap } from "./parse/buildCommentsMap.ts";
@@ -26,6 +27,7 @@ import { validateNoFunctionsInReturns } from "./parse/validateNoFunctionsInRetur
 import { validateNoImportedNamespaces } from "./parse/validateNoImportedNamespaces.ts";
 import { validateNoRecursiveTypes } from "./parse/validateNoRecursiveTypes.ts";
 import type {
+  TBuiltinStructure,
   TFunctionArgumentStructure,
   TRootStructure,
   TStructure,
@@ -98,13 +100,17 @@ export function parse<Types extends TTypesBase>(
     throw new Error("Builtins must be in builtins mode");
   }
 
+  // Fresh cloned structures so auto-registering missing builtins never
+  // mutates the shared builtins graph passed in (e.g. DEFAULT_BUILTINS_GRAPH).
+  const finalBuiltins = builtinsRootStructure.builtins.map(cloneBuiltinStructure);
+  validateBuiltinStructures(finalBuiltins);
+  const builtinNames = new Set(finalBuiltins.map((structure) => structure.name));
+
   const rootStructure: TRootStructure = {
     kind: "root",
     key,
     types: [],
-    // Copy the array so auto-registering missing builtins never mutates the
-    // shared builtins graph passed in (e.g. DEFAULT_BUILTINS_GRAPH).
-    builtins: [...builtinsRootStructure.builtins],
+    builtins: finalBuiltins,
     mode: "graph",
   };
 
@@ -140,12 +146,26 @@ export function parse<Types extends TTypesBase>(
     rootStructure.types.push(struct);
   }
 
+  for (const structure of rootStructure.types) {
+    if (builtinNames.has(structure.name)) {
+      throw new Error(`Type name "${structure.name}" collides with builtin "${structure.name}"`);
+    }
+  }
   validateNoRecursiveTypes(rootStructure);
   validateNoFunctionsInReturns(rootStructure);
   validateNoImportedNamespaces(rootStructure, importedNames);
   handleMissingBuiltins(rootStructure, options.missingBuiltinAction ?? "throw");
 
   return graph(rootStructure) as TGraphOf<Types>;
+}
+
+function cloneBuiltinStructure(structure: TBuiltinStructure): TBuiltinStructure {
+  return {
+    kind: "builtin",
+    key: structure.key,
+    name: structure.name,
+    getSchema: structure.getSchema,
+  };
 }
 
 // ---------------------------------------------------------------------------

@@ -7,10 +7,12 @@ import type { Graph } from "../schema.ts";
 const SCHEMA_PATH = resolve("./examples/pokedex/schema.ts");
 
 /**
- * Parsing is unchanged except for one thing: the web transport needs its
- * `webBuiltins` (`QueryResult`, `MutationResult`, `StreamResult`) registered.
- * `createBuiltins` merges them with the default builtins, so the `Date`
- * builtin is still available.
+ * Parse the pokedex schema with the web builtin preset registered explicitly:
+ * `QueryResult`, `MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`,
+ * `RegExp` and the eight `Temporal.*` types with validation-only schemas.
+ * Builtins are validation-only; value encoding is handled by the codec.
+ * Core `parseFromFile` does not auto-inject transport builtins, so the web
+ * transport owns its preset and consumers register it with `createBuiltins`.
  */
 export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
   builtins: createBuiltins({ ...webBuiltins }),

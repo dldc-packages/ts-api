@@ -1,39 +1,18 @@
 import type { TStructure } from "../../server/structure.types.ts";
+import type { TCodec } from "../../wire/types.ts";
+import { isTransportKind } from "../core/endpoint.ts";
 
 const KIND = Symbol("kind");
 
 /**
- * Optional custom encode / decode hooks.
+ * Alias of the generic {@link TCodec} encode / decode shape, kept as the
+ * public codec type of the web transport.
  *
  * The transport always sends JSON over the wire; the codec transforms between
- * a value and a JSON-compatible object in between:
- *
- * - `encode(value)` is applied to a value (an args array, a result, a single
- *   streamed value) before it is JSON-serialized.
- * - `decode(parsedJson)` is applied to a JSON-parsed value to recover the real
- *   value.
- *
- * Each defaults to the identity (plain JSON). Pass the same codec to both the
- * web client functions and {@link handleWeb} to support non-JSON values — for
- * example superjson, whose `serialize` / `deserialize` deliberately return / go
- * back from a `{ json, meta }` object that is then JSON-serialized onto the
- * wire:
- *
- * ```ts
- * const codec = {
- *   encode: (value) => SuperJSON.serialize(value),
- *   decode: (value) => SuperJSON.deserialize(value),
- * };
- * ```
- *
- * Note: the codec does not change the transport. `execQuery` still sends a
- * GET with the JsonURL-encoded encoded args when the URL stays short (it
- * falls back to POST only when the URL would be too long).
+ * a value and a JSON-compatible object in between. Each method defaults to the
+ * identity (plain JSON).
  */
-export interface TWebCodec {
-  encode(value: unknown): unknown;
-  decode(value: unknown): unknown;
-}
+export type TWebCodec = TCodec;
 
 export interface QueryResult<T> {
   [KIND]: "query";
@@ -52,33 +31,65 @@ export interface StreamResult<T> {
 
 /**
  * The three transport kinds the web transport enforces on the wire. An
- * endpoint maps to one of these through the `ref` that wraps its response
- * structure: `QueryResult` → `"query"`, `MutationResult` → `"mutation"`,
- * `StreamResult` → `"stream"`.
+ * endpoint maps to one of these through its response marker builtin (by
+ * default: `QueryResult` → `"query"`, `MutationResult` → `"mutation"`,
+ * `StreamResult` → `"stream"`).
  */
 export type TWebEndpointKind = "query" | "mutation" | "stream";
 
 /**
+ * Mapping from endpoint marker builtin names to web endpoint kinds. The web
+ * transport owns the default mapping so core builtins stay metadata-free.
+ */
+export type TWebMarkerKinds = Readonly<Record<string, TWebEndpointKind>>;
+
+/** Default endpoint marker kinds owned by the web transport. */
+export const WEB_MARKER_KINDS: TWebMarkerKinds = Object.freeze({
+  QueryResult: "query",
+  MutationResult: "mutation",
+  StreamResult: "stream",
+});
+
+/**
+ * Merge the default endpoint marker kinds with optional overrides and validate
+ * the result. Marker names must be non-empty strings and kinds must be
+ * `"query"`, `"mutation"` or `"stream"`.
+ */
+export function resolveWebMarkerKinds(overrides?: TWebMarkerKinds): TWebMarkerKinds {
+  const merged: Record<string, TWebEndpointKind> = { ...WEB_MARKER_KINDS };
+  if (overrides === undefined) {
+    return Object.freeze(merged);
+  }
+  if (overrides === null || typeof overrides !== "object" || Array.isArray(overrides)) {
+    throw new Error("Invalid web marker kinds: expected an object mapping marker names to kinds");
+  }
+  for (const [name, kind] of Object.entries(overrides)) {
+    if (typeof name !== "string" || name.trim().length === 0) {
+      throw new Error("Invalid web marker kinds: marker names must be non-empty strings");
+    }
+    if (!isTransportKind(kind)) {
+      throw new Error(
+        `Invalid web marker kind "${String(kind)}" for marker "${name}": expected "query", "mutation" or "stream"`,
+      );
+    }
+    merged[name] = kind;
+  }
+  return Object.freeze(merged);
+}
+
+/**
  * Map an endpoint's response structure to its web transport kind, or
- * `undefined` when it is not wrapped in one of the three web marker types
- * (`QueryResult` / `MutationResult` / `StreamResult`) — whether that is a
+ * `undefined` when it is not wrapped in a configured marker type (by default
+ * `QueryResult` / `MutationResult` / `StreamResult`) — whether that is a
  * non-function node or a plain endpoint that is not governed by the transport
  * contract.
  */
 export function webKindFromStructure(
   structure: TStructure | undefined,
+  markers: TWebMarkerKinds = WEB_MARKER_KINDS,
 ): TWebEndpointKind | undefined {
   if (structure?.kind !== "ref") {
     return undefined;
   }
-  switch (structure.ref) {
-    case "QueryResult":
-      return "query";
-    case "MutationResult":
-      return "mutation";
-    case "StreamResult":
-      return "stream";
-    default:
-      return undefined;
-  }
+  return markers[structure.ref];
 }

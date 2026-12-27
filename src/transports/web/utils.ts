@@ -1,29 +1,18 @@
-import JsonURL from "@jsonurl/jsonurl";
+import { parseJsonURL as parseAQF, stringifyJsonURL as stringifyAQF } from "../../wire/jsonurl.ts";
 
 /**
- * The CJS build of `@jsonurl/jsonurl` exposes `stringify` and `parse` on the
- * default export, but its shipped type declarations type the default import as
- * the module namespace, so those members are hidden from the type system. Cast
- * once here so the calls below type-check.
+ * Encode a JSON-compatible value into the AQF JsonURL wire format.
+ * Kept for backwards compatibility; delegates to the internal AQF codec.
  */
-type TJsonURL = {
-  stringify(value: any, options?: object): string | undefined;
-  parse(text: string, options?: object): any;
-};
-
-const jsonurl = JsonURL as unknown as TJsonURL;
-
-const options: object = {
-  AQF: true,
-  noEmptyComposite: true,
-};
-
 export function stringifyJsonURL(obj: any): string | undefined {
-  return jsonurl.stringify(obj, options);
+  return stringifyAQF(obj);
 }
 
+/**
+ * Decode AQF JsonURL wire text (with or without a leading `?`).
+ */
 export function parseJsonURL(str: string): any {
-  return jsonurl.parse(str, options);
+  return parseAQF(str);
 }
 
 export function encodePath(path: string[]): string {

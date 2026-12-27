@@ -8,11 +8,22 @@ import {
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
 import { handleWeb } from "@dldc/ts-api/transports/web/server";
-import type { StreamResult, TWebCodec } from "@dldc/ts-api/transports/web/types";
+import {
+  createStandardCodec,
+  defineWireType,
+  type TWireType,
+} from "@dldc/ts-api/transports/standard/codecs";
+import type {
+  MutationResult,
+  QueryResult,
+  StreamResult,
+  TWebCodec,
+} from "@dldc/ts-api/transports/web/types";
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { resolve } from "@std/path";
+import * as v from "valibot";
 import { query, type TQuery } from "../../src/client/mod.ts";
-import { createBuiltins, createEngine, parse, resolver } from "../../src/server/mod.ts";
+import { builtin, createBuiltins, createEngine, parse, resolver } from "../../src/server/mod.ts";
 import { readSSE } from "../../src/transports/sse/client.ts";
 import { stringifyJsonURL } from "../../src/transports/web/utils.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
@@ -96,10 +107,9 @@ async function collect<T>(
   return values;
 }
 
-// A custom codec in the spirit of superjson's `{ json, meta }` wrapper: every
-// value travels inside a `{ wrapped }` object, so we can assert the client and
-// server really are applying `encode` / `decode` (on the JSON-parsed object,
-// before it is JSON-serialized).
+// A custom wrapper codec: every value travels inside a `{ wrapped }` object, so
+// we can assert the client and server really are applying `encode` / `decode`
+// (on the JSON-parsed object, before it is JSON-serialized).
 const wrappedCodec: TWebCodec = {
   encode: (value) => ({ wrapped: value }),
   decode: (value) => (value as { wrapped?: unknown }).wrapped,
@@ -674,6 +684,131 @@ test("web: handleWeb accepts the valid combinations", async () => {
   );
   assertEquals(postStream.status, 200);
   assertEquals(postStream.headers.get("content-type"), "text/event-stream");
+});
+
+test("web: handleWeb markers option enforces custom markers, overrides defaults and rejects invalid markers", async () => {
+  const customMutationBuiltin = builtin<MutationResult<boolean>>({
+    getSchema: (params) => {
+      if (params.length !== 1) {
+        throw new Error("CustomMutation expects one type argument");
+      }
+      return params[0];
+    },
+  });
+  const customGraph = parse<{ Graph: { custom: (id: string) => MutationResult<boolean> } }>(
+    `
+    export interface Graph {
+      custom: (id: string) => CustomMutation<boolean>;
+    }
+  `,
+    { builtins: createBuiltins({ CustomMutation: customMutationBuiltin }) },
+  );
+  const customEngine = createEngine({
+    graph: customGraph,
+    entries: ["Graph"],
+    resolvers: [mutationResolver(customGraph.Graph.custom, (_ctx, [id]) => id === "keep")],
+  });
+
+  const customGet = await handleWeb(
+    customEngine,
+    new Request(`http://localhost/api/Graph.custom?${stringifyJsonURL(["keep"])}`),
+    { basePath: "/api", markers: { CustomMutation: "mutation" } },
+  );
+  assertEquals(customGet.status, 405);
+  assertStringIncludes((await customGet.json()).message, "only accept POST");
+
+  const customPost = await handleWeb(
+    customEngine,
+    new Request("http://localhost/api/Graph.custom", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(["keep"]),
+    }),
+    { basePath: "/api", markers: { CustomMutation: "mutation" } },
+  );
+  assertEquals(customPost.status, 200);
+  assertEquals(await customPost.json(), true);
+
+  // An explicit marker mapping overrides the default MutationResult -> mutation.
+  const overriddenGet = await handleWeb(
+    engine,
+    new Request(`http://localhost/api/Graph.aMutation?${stringifyJsonURL(["keep"])}`),
+    { basePath: "/api", markers: { MutationResult: "query" } },
+  );
+  assertEquals(overriddenGet.status, 200);
+  assertEquals(await overriddenGet.json(), true);
+
+  const invalidKind = await assertRejects(() =>
+    handleWeb(engine, new Request("http://localhost/api/Graph.aQuery"), {
+      basePath: "/api",
+      markers: { CustomMarker: "bogus" as any },
+    }),
+  );
+  assertStringIncludes((invalidKind as Error).message, 'Invalid web marker kind "bogus"');
+
+  const invalidShape = await assertRejects(() =>
+    handleWeb(engine, new Request("http://localhost/api/Graph.aQuery"), {
+      basePath: "/api",
+      markers: null as any,
+    }),
+  );
+  assertStringIncludes((invalidShape as Error).message, "Invalid web marker kinds");
+});
+
+test("web: custom wire via createStandardCodec({ wireTypes }) round-trips values", async () => {
+  class Point {
+    constructor(
+      public x: number,
+      public y: number,
+    ) {}
+  }
+  const pointWire: TWireType<Point, [number, number]> = defineWireType<Point, [number, number]>({
+    tag: "web-point",
+    check: (value): value is Point => value instanceof Point,
+    serialize: (value) => [value.x, value.y],
+    deserialize: (value) => {
+      if (!Array.isArray(value) || value.length !== 2) {
+        throw new Error("Expected [x, y]");
+      }
+      return new Point(value[0], value[1]);
+    },
+  });
+  const pointGraph = parse<{ Graph: { echoPoint: (point: Point) => QueryResult<Point> } }>(
+    `
+    export interface Graph {
+      echoPoint: (point: Point) => QueryResult<Point>;
+    }
+  `,
+    {
+      builtins: createBuiltins({
+        ...webBuiltins,
+        Point: builtin<Point>({ getSchema: () => v.instance(Point) }),
+      }),
+    },
+  );
+  const pointEngine = createEngine({
+    graph: pointGraph,
+    entries: ["Graph"],
+    resolvers: [queryResolver(pointGraph.Graph.echoPoint, (_ctx, [point]) => point)],
+  });
+  const codec = createStandardCodec({ wireTypes: [pointWire] });
+  const server = await serve((request) =>
+    handleWeb(pointEngine, request, { basePath: "/api", codec }),
+  );
+  const base = `http://127.0.0.1:${server.port}/api`;
+  try {
+    const pointClient = query<{ Graph: { echoPoint: (point: Point) => QueryResult<Point> } }>();
+    const result = await execQuery(
+      pointClient.Graph.echoPoint(new Point(5, 6)),
+      base,
+      undefined,
+      codec,
+    );
+    assertEquals(result instanceof Point, true);
+    assertEquals([result.x, result.y], [5, 6]);
+  } finally {
+    await server.shutdown();
+  }
 });
 
 test("web: queryResolver / mutationResolver / streamResolver", async () => {

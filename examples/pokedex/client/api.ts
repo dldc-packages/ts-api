@@ -1,7 +1,7 @@
 /**
  * Thin wrappers around the web transport's `execQuery` / `execMutation` /
- * `execStream`, with the base URL and the superjson `codec` already bound — so
- * callers only pass the query (plus optional fetch options).
+ * `execStream`, with the base URL and the standard web `codec` already bound —
+ * so callers only pass the query (plus optional fetch options).
  *
  * Use {@link createClient} to bind the three functions to a server. The codec
  * comes from `../codec.ts` and is always the same on both sides.

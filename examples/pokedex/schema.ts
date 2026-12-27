@@ -8,8 +8,9 @@
  * - `MutationResult<T>` — served as POST.
  * - `StreamResult<T>` — served as Server-Sent Events (POST + SSE).
  *
- * It also uses the `Date` builtin; `caughtAt` survives the wire because both
- * the server and the client use the same superjson `codec` (see `codec.ts`).
+ * It also uses the `Date` builtin (provided by the web builtin preset registered
+ * explicitly in `server/graph.ts`); `caughtAt` survives the wire because both
+ * the server and the client use the same standard web `codec` (see `codec.ts`).
  */
 
 import type { MutationResult, QueryResult, StreamResult } from "../../src/transports/web/types.ts";
@@ -20,7 +21,7 @@ export interface Pokemon {
   id: string;
   name: string;
   types: PokemonType[];
-  /** When the pokemon was caught — a real `Date` on both sides, thanks to superjson. */
+  /** When the pokemon was caught — a real `Date` on both sides, thanks to the codec. */
   caughtAt: Date;
   shiny: boolean;
 }
@@ -28,7 +29,7 @@ export interface Pokemon {
 export interface ListPokemonParams {
   search?: string;
   types?: PokemonType[];
-  /** Only pokemon caught after this `Date` (also transported with superjson). */
+  /** Only pokemon caught after this `Date` (also transported with the codec). */
   since?: Date;
 }
 
