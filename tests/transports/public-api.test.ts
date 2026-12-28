@@ -79,7 +79,7 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(standardCodecsMod.jsonCodec.name, "json");
   assertEquals(jsonCodecsMod.jsonCodec, standardCodecsMod.jsonCodec);
   assertEquals(typeof zenjsonCodecsMod.createZenjsonCodec, "function");
-  assertEquals(zenjsonCodecsMod.zenjsonCodec.name, "zenjson");
+  assertEquals("name" in zenjsonCodecsMod.zenjsonCodec, false);
   assertEquals(zenjsonCodecsMod.createZenjsonCodec, standardCodecsMod.createZenjsonCodec);
   assertEquals(zenjsonCodecsMod.zenjsonCodec, standardCodecsMod.zenjsonCodec);
   assertEquals(Object.keys(standardCodecsMod.standardCodecs), ["web", "json"]);

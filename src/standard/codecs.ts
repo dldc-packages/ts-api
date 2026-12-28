@@ -147,11 +147,18 @@ export function createStandardCodec(
     };
   });
 
-  return createZenjsonCodec(zenTypes, {
-    name: options.name ?? "web",
+  const name = options.name ?? "web";
+  if (typeof name !== "string" || name.trim().length === 0) {
+    throw new CodecError(
+      `Invalid codec name: expected a non-empty string, received ${JSON.stringify(name)}`,
+      { code: "InvalidCodecOptions" },
+    );
+  }
+  const codec = createZenjsonCodec(zenTypes, {
     maxDepth: options.maxDepth,
     maxNodes: options.maxNodes,
   });
+  return { ...codec, name };
 }
 
 /** Default strict standard codec, advertised as `"web"`. */

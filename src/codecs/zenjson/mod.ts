@@ -18,15 +18,11 @@ export type { TCodec } from "../shared/types.ts";
 export type TZenjsonType<T = any, Encoded = any> = ICustomType<T, Encoded>;
 
 export interface TZenjsonCodec extends TCodec {
-  /** Stable codec name (defaults to `"zenjson"`). */
-  readonly name: string;
   /** Names of the zenjson custom types enabled in this codec. */
   readonly wireTypes: readonly string[];
 }
 
 export interface TZenjsonCodecOptions {
-  /** Advertised codec name. Defaults to `"zenjson"`. */
-  name?: string;
   /** Maximum nesting depth accepted by encode/decode. Defaults to 128. */
   maxDepth?: number;
   /** Maximum node count accepted by encode/decode. Defaults to 100_000. */
@@ -219,13 +215,6 @@ export function createZenjsonCodec(
   zenjsonTypes: TCustomTypes,
   options: TZenjsonCodecOptions = {},
 ): TZenjsonCodec {
-  const name = options.name ?? "zenjson";
-  if (typeof name !== "string" || name.trim().length === 0) {
-    throw new CodecError(
-      `Invalid codec name: expected a non-empty string, received ${JSON.stringify(name)}`,
-      { code: "InvalidCodecOptions" },
-    );
-  }
   const limits: TGuardLimits = resolveGuardLimits(options);
 
   if (!Array.isArray(zenjsonTypes)) {
@@ -267,7 +256,6 @@ export function createZenjsonCodec(
   };
 
   return {
-    name,
     wireTypes: Object.freeze([...registry.keys()]),
     encode,
     decode,

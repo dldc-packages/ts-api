@@ -780,7 +780,7 @@ const pointZenjsonType: TZenjsonType<Point, [number, number]> = {
 describe("generic codecs in src/codecs", () => {
   test("createZenjsonCodec accepts zenjson types directly and round-trips them", () => {
     const codec = createZenjsonCodec([pointZenjsonType]);
-    assertEquals(codec.name, "zenjson");
+    assertEquals("name" in codec, false);
     assertEquals(codec.wireTypes, ["point"]);
 
     const encoded = codec.encode(new Point(3, 4));
@@ -793,7 +793,7 @@ describe("generic codecs in src/codecs", () => {
   });
 
   test("zenjsonCodec uses zenjson's default types and is strict", () => {
-    assertEquals(zenjsonCodec.name, "zenjson");
+    assertEquals("name" in zenjsonCodec, false);
     assertEquals(zenjsonCodec.wireTypes, [
       "date",
       "undefined",
@@ -833,12 +833,6 @@ describe("generic codecs in src/codecs", () => {
       "invalid type",
     );
     assertCodecError(invalid, { code: "InvalidWireType", tag: "bad" });
-
-    const badName = expectCodecError(
-      () => createZenjsonCodec([], { name: "  " }),
-      "invalid codec name",
-    );
-    assertCodecError(badName, { code: "InvalidCodecOptions" });
 
     const failingType: TZenjsonType<unknown, unknown> = {
       name: "failing",

@@ -1457,9 +1457,8 @@ exported independently for tree shaking (they are also re-exported from
 - **`createZenjsonCodec(zenjsonTypes, options?)`** — from
   `@dldc/ts-api/codecs/zenjson` (`src/codecs/zenjson/mod.ts`): builds a strict
   zenjson-backed codec from an explicit list of zenjson custom types
-  (`{ name, check, sanitize, restore }`), with optional `name` (`"zenjson"` by
-  default) and depth/node limits. **`zenjsonCodec`** is the default instance
-  using zenjson's own types.
+  (`{ name, check, sanitize, restore }`), with optional depth/node limits.
+  **`zenjsonCodec`** is the default instance using zenjson's own types.
 
 The standard preset adds the strict **`standardCodec`** (`name: "web"`) built
 with `createZenjsonCodec`: it uses the preconfigured `standardZenjsonTypes` and
