@@ -1666,29 +1666,45 @@ descriptors are passed via `customTypes` to `createStandardCodec` /
 `handleStandard`, and `createBuiltins` also lets you remove an entry with
 `Name: null` or override it by name.
 
-Client side, `fetchDiscovery` reads and strictly validates the document, and
-`createStandardClient` can be used in two modes.
+Client side there are two options, depending on whether the API's `Graph` type
+is known ahead of time:
 
-**Static typed client** when the Graph type is known ahead of time — pass it as
-the type argument to get one fully typed method per endpoint (`Promise` for
-query/mutation, `AsyncIterable` for streams):
+**Static typed client (Graph known ahead of time)** — use the web transport's
+typed helpers with the standard preset's `standardCodec`; no discovery request is
+needed:
 
 ```ts
-import { createStandardClient } from "@dldc/ts-api/standard/client";
+import { query } from "@dldc/ts-api/client";
+import { standardCodec } from "@dldc/ts-api/standard/codecs";
+import {
+  execMutation,
+  execQuery,
+  execStream,
+} from "@dldc/ts-api/transports/web/client";
 import type { Graph } from "./schema.ts";
 
-const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
+const client = query<{ Graph: Graph }>();
+const baseUrl = "https://api.example.com/api";
 
-const result = await client.Graph.aQuery("foo", 123); // string
-const mutationResult = await client.Graph.aMutation("id"); // boolean
-for await (const value of client.Graph.aStream("topic")) {
-  console.log(value); // number
+const result = await execQuery(client.Graph.aQuery("foo", 123), baseUrl, undefined, standardCodec);
+const mutationResult = await execMutation(
+  client.Graph.aMutation("id"),
+  baseUrl,
+  undefined,
+  standardCodec,
+);
+for await (const value of execStream(client.Graph.aStream("topic"), baseUrl, undefined, standardCodec)) {
+  console.log(value);
 }
 ```
 
-**Dynamic schema-less client** when the server is only known at runtime — call
-it without the type argument to execute endpoints by raw path and args, without
-importing the API's TypeScript types:
+If the server uses a different codec, `temporal`, `customTypes` or limits, pass
+the matching codec instance as the fourth argument.
+
+**Dynamic schema-less client (server/API known at runtime)** — `fetchDiscovery`
+reads and strictly validates the document, and `createStandardClient(baseUrl)`
+executes endpoints by raw path and args without importing the API's TypeScript
+types:
 
 ```ts
 import {
@@ -1713,9 +1729,6 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 }
 ```
 
-Both modes fetch discovery and resolve the advertised codec automatically; the
-static client also keeps `discovery` and the dynamic `exec` / `stream` methods.
-
 `createStandardClient` automatically resolves the codec advertised by the
 discovery document without a codec argument:
 
@@ -1729,8 +1742,6 @@ discovery document without a codec argument:
 The dynamic client exposes `exec(path, args?, init?)` (query GET/POST or
 mutation POST, chosen from `apiEndpointKinds(discovery.api, WEB_MARKER_KINDS)`)
 and `stream(path, args?, init?)` (SSE), both using the resolved codec for
-arguments and results. The static client exposes the same methods plus typed
-methods generated from the Graph type. Both use the resolved codec for
 arguments and results. Custom type descriptors for a custom server type are
 passed via `customTypes: [pointCustomType]`; a custom codec's implementation cannot be
 serialized in discovery, so pass it by name when creating the client:
@@ -1771,10 +1782,9 @@ pnpm example:family-planner
 
 The `pokedex` example shows the **standard preset**: `handleStandard` serves
 protocol v2 discovery alongside queries, mutations and SSE streams, the derived
-strict zenjson codec keeps `Date` values intact on both sides, and the client
-uses the static typed `createStandardClient<{ Graph: Graph }>` (discovery and
-codec resolution are automatic; server and client are separate files). Run it
-with:
+strict zenjson codec keeps `Date` values intact on both sides, and the
+ahead-of-time-known Graph uses the static typed web helpers with `standardCodec`
+(server and client are separate files). Run it with:
 
 ```sh
 pnpm example:pokedex

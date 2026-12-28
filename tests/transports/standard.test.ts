@@ -31,6 +31,8 @@ import {
   parse,
   type TEngine,
 } from "../../src/server/mod.ts";
+import { query } from "../../src/client/mod.ts";
+import { execMutation, execQuery, execStream } from "../../src/transports/web/client.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import { serve } from "../utils/serve.ts";
 import type { WebTypes } from "./web.types.ts";
@@ -439,30 +441,38 @@ test("standard: client executes query, mutation and stream endpoints", async () 
   }
 });
 
-test("standard: static typed client exposes Graph endpoints as typed methods", async () => {
+test("standard: static typed client uses web transport functions with standardCodec", async () => {
   const { base, shutdown } = await startStandardServer();
   try {
-    const client = await createStandardClient<WebTypes>(base);
-    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    const client = query<WebTypes>();
 
-    const todo: { todoName: string; done: boolean } = await client.Graph.aQuery("foo", 123);
+    const todo: { todoName: string; done: boolean } = await execQuery(
+      client.Graph.aQuery("foo", 123),
+      base,
+      undefined,
+      standardCodec,
+    );
     assertEquals(todo, { todoName: "foo", done: true });
 
-    const ok: boolean = await client.Graph.aMutation("keep");
+    const ok: boolean = await execMutation(
+      client.Graph.aMutation("keep"),
+      base,
+      undefined,
+      standardCodec,
+    );
     assertEquals(ok, true);
 
-    const stream: AsyncIterable<number> = client.Graph.aStream("ab");
+    const stream: AsyncIterable<number> = execStream(
+      client.Graph.aStream("ab"),
+      base,
+      undefined,
+      standardCodec,
+    );
     const values: number[] = [];
     for await (const value of stream) {
       values.push(value);
     }
     assertEquals(values, [2, 3, 4]);
-
-    // Dynamic escape hatches remain available on the typed client.
-    assertEquals(await client.exec(["Graph", "aQuery"], ["bar", 0]), {
-      todoName: "bar",
-      done: false,
-    });
   } finally {
     await shutdown();
   }

@@ -4,12 +4,13 @@ A complete ts-api example using the **standard preset**: `handleStandard`
 serves a protocol v2 discovery document alongside queries, mutations and
 Server-Sent Events streams behind one HTTP base path, while the derived strict
 zenjson codec makes `Date` values survive serialization in both directions. The
-API's Graph type is known ahead of time, so the client uses the standard
-preset's **static typed client**: `createStandardClient<{ Graph: Graph }>`
-fetches discovery, resolves the advertised codec and returns one typed method
-per endpoint. (For servers whose API is only known at runtime, the same function
-without a type generic returns a schema-less `exec` / `stream` client.) The
-server and client are split into separate folders.
+API's Graph type is known ahead of time, so the client uses the **static typed**
+approach: `query<{ Graph: Graph }>()` plus the web transport's typed
+`execQuery` / `execMutation` / `execStream` helpers with `standardCodec`. No
+discovery request is needed for this mode; for servers whose API is only known
+at runtime, `createStandardClient(baseUrl)` from the standard preset fetches
+discovery and returns a schema-less `exec` / `stream` client. The server and
+client are split into separate folders.
 
 ## Run it
 
@@ -42,8 +43,8 @@ pokedex/
     resolvers.ts  the endpoint implementations
     database.ts   a tiny in-memory pokédex
   client/       client-side code
-    api.ts      `createClient(baseUrl)` wrapping `createStandardClient<{ Graph: Graph }>`
-    index.ts    the demo, calling typed `api.Graph.pokedex.*` endpoints
+    api.ts      `createClient(baseUrl)` binding execQuery / execMutation / execStream + standardCodec
+    index.ts    the demo, calling typed `client.Graph.pokedex.*` queries
 ```
 
 ## What it demonstrates
@@ -139,41 +140,31 @@ The server also **enforces** the declared kind instead of trusting the request:
 for example a GET sent to a `MutationResult` endpoint is rejected with `405`,
 and a stream requested without the SSE `Accept` header with `406`.
 
-### 5. Two standard client modes: static typed and dynamic schema-less
+### 5. Two ways to consume a standard server
 
-The standard preset supports two ways to consume a server:
+The standard preset supports both consumption styles:
 
-- **Static (this example):** the Graph type is known ahead of time, so pass it
-  to `createStandardClient<{ Graph: Graph }>(baseUrl, options?)`. It still
-  fetches discovery and resolves the advertised `"web"` codec, then returns a
-  fully typed client where every endpoint becomes a method:
-  `api.Graph.pokedex.list()` returns `Promise<Pokemon[]>`,
-  `api.Graph.pokedex.catch("Pikachu")` returns `Promise<Pokemon>`, and
-  `api.Graph.pokedex.search("")` returns `AsyncIterable<Pokemon>`. Arguments
-  and results are inferred from `Graph`, so wrong arguments or result types are
-  compile errors.
-- **Dynamic:** when the server (or API shape) is only known at runtime, call
-  `createStandardClient(baseUrl, options?)` without a type generic. It fetches
-  the same discovery document and returns a schema-less client with
-  `exec<T>(path, args?, init?)` and `stream<T>(path, args?, init?)` keyed by raw
-  endpoint paths. See the [standard preset README](../../src/standard/README.md#client)
+- **Static typed (this example):** when the Graph type is known ahead of time,
+  use the web transport's typed helpers (`query<{ Graph: Graph }>()` plus
+  `execQuery` / `execMutation` / `execStream`) with the preset's
+  `standardCodec`. It needs no discovery request; the endpoint markers in the
+  Graph type select the helper and its result type. `client/api.ts` binds the
+  base URL and `standardCodec` to those three helpers, so `client/index.ts` can
+  call `api.execQuery(client.Graph.pokedex.list())`,
+  `api.execMutation(client.Graph.pokedex.catch("Pikachu"))` and
+  `for await (const p of api.execStream(client.Graph.pokedex.search("")))`.
+- **Dynamic schema-less:** when the API is only known at runtime, call
+  `createStandardClient(baseUrl, options?)`. It fetches `GET /api` discovery,
+  resolves the advertised codec, and returns raw `exec<T>(path, args?)` /
+  `stream<T>(path, args?)` methods keyed by endpoint path. See the
+  [standard preset README](../../src/standard/README.md#dynamic-schema-less-client-serverapi-known-at-runtime)
   for that mode.
 
-`client/api.ts` wraps the static typed client, and `client/index.ts` logs the
-discovered protocol/codec and calls typed endpoint methods:
-
-```ts
-const api = await createStandardClient<{ Graph: Graph }>(baseUrl);
-const dex = await api.Graph.pokedex.list();
-const pikachu = await api.Graph.pokedex.catch("Pikachu");
-for await (const p of api.Graph.pokedex.search("")) {
-  console.log(p.name, p.caughtAt instanceof Date);
-}
-```
-
-Both modes still expose the resolved `discovery` (and the static client also
-keeps the dynamic `exec` / `stream` escape hatches), so callers can inspect
-`client.discovery.protocolVersion` and `client.discovery.codec`.
+The server still exposes discovery (`GET /api`) for dynamic clients, while this
+example's static client skips that request and talks to the standard server's
+endpoints directly. If the server uses custom codecs, `temporal`, `customTypes`
+or different limits, pass the matching codec instance to the web helpers (the
+default `standardCodec` matches the default derived server codec).
 
 ### 6. A note on resolvers
 
