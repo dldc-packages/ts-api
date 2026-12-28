@@ -1,4 +1,4 @@
-import { CodecError } from "./errors.ts";
+import { createCodecError } from "./errors.ts";
 
 export const DEFAULT_MAX_DEPTH = 128;
 export const DEFAULT_MAX_NODES = 100_000;
@@ -46,13 +46,13 @@ export function guardDepthAndNodes(value: unknown, limits: TGuardLimits): void {
 
     nodes += 1;
     if (nodes > maxNodes) {
-      throw new CodecError(`Maximum node count exceeded (${maxNodes}) at ${path}`, {
+      throw createCodecError(`Maximum node count exceeded (${maxNodes}) at ${path}`, {
         code: "MaxNodesExceeded",
         path,
       });
     }
     if (depth > maxDepth) {
-      throw new CodecError(`Maximum depth exceeded (${maxDepth}) at ${path}`, {
+      throw createCodecError(`Maximum depth exceeded (${maxDepth}) at ${path}`, {
         code: "MaxDepthExceeded",
         path,
       });
@@ -99,13 +99,13 @@ export function resolveGuardLimits(options: {
   const maxDepth = options.maxDepth ?? DEFAULT_MAX_DEPTH;
   const maxNodes = options.maxNodes ?? DEFAULT_MAX_NODES;
   if (!Number.isInteger(maxDepth) || maxDepth < 0) {
-    throw new CodecError(
+    throw createCodecError(
       `Invalid maxDepth option: expected a non-negative integer, received ${String(maxDepth)}`,
       { code: "InvalidCodecOptions" },
     );
   }
   if (!Number.isInteger(maxNodes) || maxNodes < 0) {
-    throw new CodecError(
+    throw createCodecError(
       `Invalid maxNodes option: expected a non-negative integer, received ${String(maxNodes)}`,
       { code: "InvalidCodecOptions" },
     );

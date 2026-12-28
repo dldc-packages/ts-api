@@ -3,7 +3,7 @@ import { Temporal } from "temporal-polyfill";
 import { jsonCodec } from "@dldc/ts-api/codecs/json";
 import { createStandardClient, fetchDiscovery } from "@dldc/ts-api/standard/client";
 import {
-  CodecError,
+  CodecErreur,
   createStandardCodec,
   dateWire,
   defineWireType,
@@ -939,13 +939,11 @@ test("standard: server maxBodyBytes/maxUrlLength limits apply and client maxDept
 
     const shallow = await createStandardClient(deepServer.base, { maxDepth: 2 });
     const depthErr = await assertRejects(() => shallow.exec(["Graph", "deep"]));
-    assertEquals(depthErr instanceof CodecError, true);
-    assertEquals((depthErr as CodecError).code, "MaxDepthExceeded");
+    assertEquals(CodecErreur.get(depthErr)?.code, "MaxDepthExceeded");
 
     const fewNodes = await createStandardClient(deepServer.base, { maxNodes: 2 });
     const nodesErr = await assertRejects(() => fewNodes.exec(["Graph", "deep"]));
-    assertEquals(nodesErr instanceof CodecError, true);
-    assertEquals((nodesErr as CodecError).code, "MaxNodesExceeded");
+    assertEquals(CodecErreur.get(nodesErr)?.code, "MaxNodesExceeded");
   } finally {
     await deepServer.shutdown();
   }
@@ -968,8 +966,7 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
       meta: { v: 1, values: ["point"] },
     });
   });
-  assertEquals(unknown instanceof CodecError, true);
-  assertEquals((unknown as CodecError).code, "CustomTypeNotFound");
+  assertEquals(CodecErreur.get(unknown)?.code, "CustomTypeNotFound");
 
   const pointDiscovery = createStandardDiscovery(pointEngine, { codec: pointCodec });
   const baseDiscoveryDoc = createStandardDiscovery(engine);

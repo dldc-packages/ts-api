@@ -79,14 +79,17 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(standardCodecsMod.jsonCodec.name, "json");
   assertEquals(jsonCodecsMod.jsonCodec, standardCodecsMod.jsonCodec);
   assertEquals(typeof zenjsonCodecsMod.createZenjsonCodec, "function");
+  assertEquals(typeof zenjsonCodecsMod.CodecErreur, "object");
+  assertEquals("CodecError" in zenjsonCodecsMod, false);
   assertEquals("name" in zenjsonCodecsMod.zenjsonCodec, false);
   assertEquals(zenjsonCodecsMod.createZenjsonCodec, standardCodecsMod.createZenjsonCodec);
   assertEquals(zenjsonCodecsMod.zenjsonCodec, standardCodecsMod.zenjsonCodec);
   assertEquals(Object.keys(standardCodecsMod.standardCodecs), ["web", "json"]);
   assertEquals(standardCodecsMod.standardCodecs.web, standardCodecsMod.standardCodec);
   assertEquals(standardCodecsMod.standardCodecs.json, standardCodecsMod.jsonCodec);
+  assertEquals("CodecError" in standardCodecsMod, false);
   for (const name of [
-    "CodecError",
+    "CodecErreur",
     "defineWireType",
     "getTemporalKind",
     "isTemporalTypeName",

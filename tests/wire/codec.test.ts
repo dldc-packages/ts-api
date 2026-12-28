@@ -8,7 +8,7 @@ import {
   type TZenjsonType,
 } from "../../src/codecs/zenjson/mod.ts";
 import {
-  CodecError,
+  CodecErreur,
   createStandardCodec,
   dateWire,
   defineWireType,
@@ -16,6 +16,7 @@ import {
   standardCodecs,
   TEMPORAL_TYPE_NAMES,
   temporalWire,
+  type TCodecErrorCode,
   type TStandardCodec,
   type TTemporalTypeName,
   type TWireType,
@@ -36,16 +37,16 @@ function withoutGlobalTemporal<T>(fn: () => T): T {
   }
 }
 
-function expectCodecError(fn: () => unknown, label: string): CodecError {
+function expectCodecError(fn: () => unknown, label: string): Error {
   try {
     fn();
   } catch (error) {
-    if (error instanceof CodecError) {
-      return error;
+    if (CodecErreur.has(error)) {
+      return error as Error;
     }
-    throw new Error(`Expected CodecError for ${label}, got ${String(error)}`);
+    throw new Error(`Expected CodecErreur for ${label}, got ${String(error)}`);
   }
-  throw new Error(`Expected CodecError for ${label}, but nothing was thrown`);
+  throw new Error(`Expected CodecErreur for ${label}, but nothing was thrown`);
 }
 
 function assertJsonSafe(value: unknown, path = "$"): void {
@@ -92,21 +93,25 @@ function wireRoundTrip<T>(codec: TStandardCodec, value: T): T {
 }
 
 function assertCodecError(
-  error: CodecError,
+  error: Error,
   expected: {
-    code: CodecError["code"];
+    code: TCodecErrorCode;
     tag?: string;
     path?: string;
     messageIncludes?: string;
     hasCause?: boolean;
   },
 ): void {
-  assertEquals(error.code, expected.code, `code (${error.message})`);
+  const data = CodecErreur.get(error);
+  if (!data) {
+    throw new Error(`Expected error tagged in CodecErreur (${error.message})`);
+  }
+  assertEquals(data.code, expected.code, `code (${error.message})`);
   if (expected.tag !== undefined) {
-    assertEquals(error.tag, expected.tag, `tag (${error.message})`);
+    assertEquals(data.tag, expected.tag, `tag (${error.message})`);
   }
   if (expected.path !== undefined) {
-    assertEquals(error.path, expected.path, `path (${error.message})`);
+    assertEquals(data.path, expected.path, `path (${error.message})`);
   }
   if (expected.hasCause) {
     assertEquals(error.cause instanceof Error, true, `cause should be an Error (${error.message})`);
@@ -401,7 +406,7 @@ describe("strict codec rejections", () => {
         messageIncludes: fragment,
         hasCause: true,
       });
-      assertEquals(error.tag, undefined);
+      assertEquals(CodecErreur.get(error)?.tag, undefined);
     }
 
     const nested = expectCodecError(() => codec.encode({ x: { y: new Map() } }), "nested Map");
@@ -428,7 +433,7 @@ describe("strict codec rejections", () => {
     cyclicObject.self = cyclicObject;
     const objectError = expectCodecError(() => codec.encode(cyclicObject), "cyclic object");
     assertCodecError(objectError, { code: "CycleDetected", hasCause: true });
-    assertEquals(objectError.tag, undefined);
+    assertEquals(CodecErreur.get(objectError)?.tag, undefined);
 
     const cyclicArray: any[] = [];
     cyclicArray.push(cyclicArray);
@@ -460,7 +465,7 @@ describe("strict codec rejections", () => {
         messageIncludes: "Expected a JSON-compatible value",
         hasCause: true,
       });
-      assertEquals(error.tag, undefined);
+      assertEquals(CodecErreur.get(error)?.tag, undefined);
     }
   });
 
@@ -580,7 +585,7 @@ describe("limits, isolation and registries", () => {
       "maxDepth decode",
     );
     assertCodecError(decodeError, { code: "MaxDepthExceeded" });
-    assertStringIncludes(decodeError.path ?? "", "$.json.a.b");
+    assertStringIncludes(CodecErreur.get(decodeError)?.path ?? "", "$.json.a.b");
 
     const deep: any = {};
     let cursor = deep;

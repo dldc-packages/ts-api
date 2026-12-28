@@ -1,5 +1,5 @@
 import type { ICustomType } from "@dldc/zenjson";
-import { CodecError } from "../codecs/shared/errors.ts";
+import { CodecErreur, createCodecError } from "../codecs/zenjson/errors.ts";
 import {
   getTemporalKind,
   isTemporalTypeName,
@@ -160,7 +160,7 @@ export function normalizeWireType(value: unknown, source: string): TNormalizedCu
           typeof (value as { tag?: unknown }).tag === "string"
         ? (value as { tag: string }).tag
         : undefined;
-  throw new CodecError(`Invalid wire type in ${source}`, {
+  throw createCodecError(`Invalid wire type in ${source}`, {
     code: "InvalidWireType",
     tag,
   });
@@ -177,8 +177,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
-function invalidWire(tag: string, message: string, cause?: unknown): CodecError {
-  return new CodecError(message, { code: "InvalidWireValue", tag, cause });
+function invalidWire(tag: string, message: string, cause?: unknown): Error {
+  return createCodecError(message, { code: "InvalidWireValue", tag, cause });
 }
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -242,7 +242,7 @@ export const dateWire: TStandardWireType<Date, string> = defineWireType({
       }
       return value.toISOString();
     } catch (error) {
-      if (error instanceof CodecError) throw error;
+      if (CodecErreur.has(error)) throw error;
       throw invalidWire("date", "Cannot serialize an invalid Date", error);
     }
   },
@@ -412,7 +412,7 @@ export function createTemporalWire(
             : getGlobalTemporal();
       const ctor = namespace?.[kind];
       if (!ctor || typeof ctor.from !== "function") {
-        throw new CodecError(
+        throw createCodecError(
           `Cannot restore Temporal.${kind}: Temporal constructor is not available`,
           {
             code: "TemporalUnavailable",

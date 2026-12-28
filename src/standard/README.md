@@ -186,7 +186,8 @@ The generic codec layer lives in one folder per codec under `src/codecs`
 `@dldc/ts-api/codecs/zenjson` (`src/codecs/zenjson/mod.ts`) exports
 `createZenjsonCodec(zenjsonTypes, options?)` (strict zenjson codec from an
 explicit list of zenjson custom types: `{ name, check, sanitize, restore }`),
-its default `zenjsonCodec` using zenjson's own types, and `CodecError`. Both
+its default `zenjsonCodec` using zenjson's own types, and the `CodecErreur`
+`@dldc/erreur` store. Both
 are also re-exported from `@dldc/ts-api/standard/codecs` for
 compatibility with the standard preset subpath; there is no root
 `src/codecs/mod.ts` barrel.
@@ -215,8 +216,9 @@ Everything is exported from `@dldc/ts-api/standard/codecs`:
   numbers (`"NaN" | "Infinity" | "-Infinity" | "NegZero"`; restore also accepts
   `"-0"`), `undefined` (`null`) and all eight `Temporal.*` types (shared
   `{ kind, value }` payload). `Map`, `Set`, `Error`, unknown tags and other
-  non-JSON values are rejected with a `CodecError` carrying stable
-  `code`/`tag`/`path`/`cause`.
+  non-JSON values are rejected with errors tagged in `CodecErreur` carrying
+  stable `code`/`tag`/`path` data (and the standard Error `cause` when
+  applicable).
 - **`jsonCodec`** (`name: "json"`) — permissive identity (`encode`/`decode`
   return their input untouched, `wireTypes: []`). Only safe for plain JSON.
 - **`standardCodecs`** — the built-ins keyed by name: `{ web, json }`.
@@ -236,7 +238,7 @@ Everything is exported from `@dldc/ts-api/standard/codecs`:
 - Wire helpers and types: `TWireType`, `defineWireType`, `TWireContext`,
   `TStandardCodec`, `TStandardCodecOptions`, `TTemporalNamespace`,
   `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName`, `getTemporalKind`,
-  `isTemporalTypeName`, `CodecError`, and the standard wire descriptors
+  `isTemporalTypeName`, `CodecErreur`, and the standard wire descriptors
   (`dateWire`, `bigintWire`, `urlWire`, `regexpWire`, `numberWire`,
   `temporalWire`, `undefinedWire`). These are exported from
   `@dldc/ts-api/standard/codecs`, not from `@dldc/ts-api/server`.
@@ -263,7 +265,7 @@ const result = await client.exec<typeof value>(["Graph", "echo"], [value]);
 
 Temporal values are restored with the codec's injected `temporal` namespace. If
 no namespace is passed, restore looks up `globalThis.Temporal` lazily and throws
-a clear `CodecError` (`TemporalUnavailable`) when absent; ts-api never imports a
+a clear `CodecErreur` error with code `TemporalUnavailable` when absent; ts-api never imports a
 Temporal polyfill at runtime. Wire descriptors are tag-based and work across
 native/polyfill realms.
 
@@ -446,8 +448,8 @@ errors are `error` events decoded with the codec).
 | Subpath | Exports |
 | ------- | ------- |
 | `@dldc/ts-api/codecs/json` | `jsonCodec`, `TJsonCodec`, `TCodec` |
-| `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecError`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
+| `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecErreur`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
 | `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
 | `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
-| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecError`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
+| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |

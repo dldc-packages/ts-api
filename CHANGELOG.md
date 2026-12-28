@@ -85,7 +85,9 @@ and this project adheres to
   (`json/mod.ts`, `zenjson/mod.ts`, shared internals; no root barrel) with
   independent package subpaths for tree shaking: `@dldc/ts-api/codecs/json`
   (`jsonCodec`, identity) and `@dldc/ts-api/codecs/zenjson`
-  (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`, `CodecError`). The
+  (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`, `CodecErreur`). Codec
+  failures are plain `Error`s tagged in the readonly `CodecErreur` store from
+  `@dldc/erreur` (no custom error class). The
   standard `@dldc/ts-api/standard/codecs` subpath re-exports them alongside the
   standard preset (`src/standard`).
   The `http`, `sse` and `web` transports take a codec and define their own wire

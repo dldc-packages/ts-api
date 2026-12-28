@@ -1,6 +1,6 @@
 import type { ICustomType } from "@dldc/zenjson";
 import { jsonCodec } from "../codecs/json/mod.ts";
-import { CodecError } from "../codecs/shared/errors.ts";
+import { createCodecError } from "../codecs/zenjson/errors.ts";
 import type { TCodec } from "../codecs/shared/types.ts";
 import { createZenjsonCodec, type TZenjsonCodec } from "../codecs/zenjson/mod.ts";
 import {
@@ -74,7 +74,7 @@ function addType(
     // The exact same descriptor may be listed several times.
     return;
   }
-  throw new CodecError(
+  throw createCodecError(
     `Duplicate wire type tag "${name}": descriptors must be the same object when sharing a tag`,
     { code: "DuplicateWireType", tag: name },
   );
@@ -116,7 +116,7 @@ export function createStandardCodec(
     const allowSet = new Set<string>();
     for (const tag of options.allowTags) {
       if (typeof tag !== "string" || tag.trim().length === 0) {
-        throw new CodecError(`Invalid wire tag in allowTags: ${JSON.stringify(tag)}`, {
+        throw createCodecError(`Invalid wire tag in allowTags: ${JSON.stringify(tag)}`, {
           code: "InvalidCodecOptions",
         });
       }
@@ -124,7 +124,7 @@ export function createStandardCodec(
     }
     for (const tag of allowSet) {
       if (!registry.has(tag)) {
-        throw new CodecError(`Unsupported wire type "${tag}"`, {
+        throw createCodecError(`Unsupported wire type "${tag}"`, {
           code: "UnsupportedWireType",
           tag,
         });
@@ -149,7 +149,7 @@ export function createStandardCodec(
 
   const name = options.name ?? "web";
   if (typeof name !== "string" || name.trim().length === 0) {
-    throw new CodecError(
+    throw createCodecError(
       `Invalid codec name: expected a non-empty string, received ${JSON.stringify(name)}`,
       { code: "InvalidCodecOptions" },
     );
@@ -189,10 +189,14 @@ export {
   undefinedWire,
   urlWire,
 } from "./zenjson.ts";
-export { CodecError } from "../codecs/shared/errors.ts";
+export { CodecErreur } from "../codecs/zenjson/errors.ts";
 export { jsonCodec } from "../codecs/json/mod.ts";
 export { createZenjsonCodec, zenjsonCodec } from "../codecs/zenjson/mod.ts";
-export type { TCodecErrorCode, TCodecErrorInit } from "../codecs/shared/errors.ts";
+export type {
+  TCodecErreurData,
+  TCodecErrorCode,
+  TCodecErrorInit,
+} from "../codecs/zenjson/errors.ts";
 export type { TCodec } from "../codecs/shared/types.ts";
 export type { TJsonCodec } from "../codecs/json/mod.ts";
 export type { TZenjsonCodec, TZenjsonCodecOptions, TZenjsonType } from "../codecs/zenjson/mod.ts";

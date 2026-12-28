@@ -1137,6 +1137,9 @@ ts-api uses `@dldc/erreur` for error handling. Errors are categorized:
   should be logged:
   - `InvalidResolvedValue` — a resolver returned a value that didn't match the
     return type.
+- **Codec errors** (`CodecErreur`) — caused by encoding/decoding or codec
+  configuration; the store data carries `code` plus optional `tag`/`path`
+  fields:
 
 To inspect an error's data:
 
@@ -1151,6 +1154,20 @@ try {
     // data.issues — valibot issues
     // data.kind === "InvalidEntry" → data.entries, data.requested
   }
+}
+```
+
+Codec errors use the same pattern with `CodecErreur` from
+`@dldc/ts-api/standard/codecs` (or `@dldc/ts-api/codecs/zenjson`):
+
+```ts
+import { CodecErreur } from "@dldc/ts-api/codecs/zenjson";
+
+try {
+  codec.decode(value);
+} catch (err) {
+  const data = CodecErreur.get(err);
+  // data = { code, tag?, path? }
 }
 ```
 
@@ -1466,7 +1483,8 @@ handles plain JSON plus `Date` (canonical ISO), `BigInt`
 (`{ negative, digits }`, GET-safe), `URL`, `RegExp`, special numbers (`NaN`,
 `Infinity`, `-Infinity` and `"NegZero"` for `-0`), `undefined` and all eight
 `Temporal.*` types. `Map`, `Set`, `Error`, unknown tags and other non-JSON
-values are rejected with a `CodecError` carrying `code`/`tag`/`path`/`cause`.
+values are rejected with errors tagged in `CodecErreur` carrying
+`code`/`tag`/`path` data (and the standard Error `cause` when applicable).
 Use `createStandardCodec(options)` to build an isolated standard codec with
 custom `wireTypes`, `temporal`, tag allowlists and depth/node limits (there is
 no `builtins` codec option: builtins are validation-only and zenjson types are
@@ -1501,7 +1519,7 @@ upstream JsonURL negative-string bug, so strings like `"-1"` stay strings.
 
 Temporal values are restored with the codec's injected `temporal` namespace; if
 none is passed, the codec looks up `globalThis.Temporal` lazily and throws a
-clear `CodecError` (`TemporalUnavailable`) when absent. ts-api never imports a
+clear `CodecErreur` error with code `TemporalUnavailable` when absent. ts-api never imports a
 Temporal polyfill at runtime. Wire descriptors are tag-based and work across
 native/polyfill realms.
 
@@ -1707,11 +1725,11 @@ description is not meant to be public.
 
 Package subpaths: `@dldc/ts-api/codecs/json` (`jsonCodec`),
 `@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec`, `zenjsonCodec`,
-`CodecError`), `@dldc/ts-api/standard/server` (`handleStandard`,
+`CodecErreur`), `@dldc/ts-api/standard/server` (`handleStandard`,
 `createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
 `/codecs` (`standardCodec`, `standardCodecs`, `standardBuiltins`,
 `standardZenjsonTypes`, `createStandardCodec`, generic codec re-exports,
-`CodecError`, wire helpers/types) and `/types` (`STANDARD_PROTOCOL_VERSION`,
+`CodecErreur`, wire helpers/types) and `/types` (`STANDARD_PROTOCOL_VERSION`,
 `TStandardCodec`, `TStandardDiscovery`). Each codec is implemented in its own
 folder (`src/codecs/json`, `src/codecs/zenjson`) with independent public
 exports for tree shaking; there is no root `src/codecs/mod.ts` barrel.

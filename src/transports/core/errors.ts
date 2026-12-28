@@ -1,3 +1,5 @@
+import { CodecErreur } from "../../codecs/zenjson/errors.ts";
+
 /**
  * Transport-level error carrying the HTTP status, server error body and stable
  * error code when available. Shared by all transport clients and by server
@@ -35,6 +37,10 @@ export function errorMessage(error: unknown): string {
 }
 
 export function errorCode(error: unknown): string | undefined {
+  const codecCode = CodecErreur.get(error)?.code;
+  if (codecCode !== undefined) {
+    return codecCode;
+  }
   if (error !== null && typeof error === "object") {
     const code = (error as { code?: unknown }).code;
     if (typeof code === "string" && code.length > 0) {
