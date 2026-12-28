@@ -354,8 +354,7 @@ back to minimal safe JSON.
 
 ## Client
 
-Two functions are exported from
-`@dldc/ts-api/standard/client`:
+`@dldc/ts-api/standard/client` exports:
 
 - **`fetchDiscovery(baseUrl, init?)`** — performs `GET baseUrl` and strictly
   validates the document (`protocolVersion === 2`, non-empty codec string, and
@@ -363,8 +362,47 @@ Two functions are exported from
   Non-2xx/network failures throw a `TransportError` with
   `status`/`body`/`code`/`message`.
 - **`createStandardClient(baseUrl, options?)`** — fetches discovery, resolves
-  the advertised codec and returns a schema-less client with raw `exec` /
-  `stream` methods:
+  the advertised codec and returns a client. There are two consumption modes,
+  both using the same discovery document and codec resolution:
+
+### Static typed client (Graph known ahead of time)
+
+When the API's Graph type is known at compile time, pass it as the type argument
+(`createStandardClient<{ Graph: Graph }>`). Every endpoint becomes a fully typed
+method: query and mutation endpoints return `Promise<Result>`, stream endpoints
+return `AsyncIterable<Result>`, and arguments/results are inferred from the
+schema.
+
+```ts
+import { createStandardClient } from "@dldc/ts-api/standard/client";
+import type { Graph } from "./schema.ts";
+
+const baseUrl = "https://api.example.com/api";
+const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
+
+// Query / mutation endpoints return Promise<Result>.
+const result = await client.Graph.aQuery("foo", 123); // string
+const changed = await client.Graph.aMutation("id"); // boolean
+
+// Stream endpoints return AsyncIterable<Result>.
+for await (const value of client.Graph.aStream("topic")) {
+  console.log(value); // number
+}
+```
+
+The static client also keeps `client.baseUrl`, `client.discovery`, and the
+dynamic `client.exec` / `client.stream` escape hatches. The `Graph` type can be
+the same schema interface used on the server (for example imported from
+`./schema.ts`); endpoint markers (`QueryResult`, `MutationResult`,
+`StreamResult`) determine whether a method returns a `Promise` or an
+`AsyncIterable`.
+
+### Dynamic schema-less client (server/API known at runtime)
+
+When the server is only known at runtime (or the client should not import the
+API types), call `createStandardClient(baseUrl, options?)` without a type
+argument. It returns a schema-less client with raw `exec` / `stream` methods
+keyed by endpoint path:
 
 ```ts
 import {
@@ -415,12 +453,14 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 - any other name → requires `options.codecs[name]`, else
   `Unsupported codec "<name>"`.
 
-Endpoint kinds are resolved from `apiEndpointKinds(discovery.api, WEB_MARKER_KINDS)` —
-the standard marker mapping, not discovery metadata or builtin metadata:
+Endpoint kinds are resolved from the fixed `WEB_MARKER_KINDS` mapping (and from
+the Graph type at compile time in static mode), not discovery metadata or
+builtin metadata:
 
-- query (`QueryResult`) → `exec` uses GET with defensive AQF self-check and POST fallback.
-- mutation (`MutationResult`) → `exec` uses POST.
-- stream (`StreamResult`) → `exec` rejects with a hint to use `stream()`; `stream` uses SSE.
+- query (`QueryResult`) → GET with defensive AQF self-check and POST fallback.
+- mutation (`MutationResult`) → POST.
+- stream (`StreamResult`) → SSE; the dynamic `exec` rejects with a hint to use
+  `stream()`, while the static client exposes an `AsyncIterable` method directly.
 - marker kinds are fixed by the web transport and standard preset; custom
   markers are not configurable.
 
@@ -450,6 +490,6 @@ errors are `error` events decoded with the codec).
 | `@dldc/ts-api/codecs/json` | `jsonCodec`, `TJsonCodec`, `TCodec` |
 | `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecErreur`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
 | `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
-| `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
+| `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardTypedClient`, `TStandardTypedClientOf`, `TStandardClientOptions` |
 | `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |

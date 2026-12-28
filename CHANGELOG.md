@@ -73,9 +73,13 @@ and this project adheres to
   `customTypes` on codecs / standard server, fixed `WEB_MARKER_KINDS` shared by
   web and standard transports, strict duplicate/invalid custom-type-tag validation at
   codec construction, and per-codec/per-`customTypes` caching and isolation.
-- **Schema-less standard client** with strict discovery validation, automatic
-  codec resolution, standard-marker endpoint kind detection, and depth/node
-  limit enforcement.
+- **Standard client in dynamic and static modes** with strict discovery
+  validation, automatic codec resolution, standard-marker endpoint kind
+  detection, and depth/node limit enforcement. `createStandardClient(baseUrl)`
+  returns the schema-less dynamic `exec` / `stream` client;
+  `createStandardClient<{ Graph: Graph }>(baseUrl)` returns a fully typed client
+  with one method per endpoint (`Promise` for queries/mutations,
+  `AsyncIterable` for streams).
 
 ### Changed
 

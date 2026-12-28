@@ -1667,8 +1667,28 @@ descriptors are passed via `customTypes` to `createStandardCodec` /
 `Name: null` or override it by name.
 
 Client side, `fetchDiscovery` reads and strictly validates the document, and
-`createStandardClient` returns a schema-less client that executes endpoints by
-raw path and args — no need to import the API's TypeScript types:
+`createStandardClient` can be used in two modes.
+
+**Static typed client** when the Graph type is known ahead of time — pass it as
+the type argument to get one fully typed method per endpoint (`Promise` for
+query/mutation, `AsyncIterable` for streams):
+
+```ts
+import { createStandardClient } from "@dldc/ts-api/standard/client";
+import type { Graph } from "./schema.ts";
+
+const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
+
+const result = await client.Graph.aQuery("foo", 123); // string
+const mutationResult = await client.Graph.aMutation("id"); // boolean
+for await (const value of client.Graph.aStream("topic")) {
+  console.log(value); // number
+}
+```
+
+**Dynamic schema-less client** when the server is only known at runtime — call
+it without the type argument to execute endpoints by raw path and args, without
+importing the API's TypeScript types:
 
 ```ts
 import {
@@ -1693,6 +1713,9 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 }
 ```
 
+Both modes fetch discovery and resolve the advertised codec automatically; the
+static client also keeps `discovery` and the dynamic `exec` / `stream` methods.
+
 `createStandardClient` automatically resolves the codec advertised by the
 discovery document without a codec argument:
 
@@ -1703,9 +1726,11 @@ discovery document without a codec argument:
 - `"json"` maps to `jsonCodec`.
 - any other name requires `options.codecs[name]`, else `Unsupported codec "<name>"`.
 
-The returned client exposes `exec(path, args?, init?)` (query GET/POST or
+The dynamic client exposes `exec(path, args?, init?)` (query GET/POST or
 mutation POST, chosen from `apiEndpointKinds(discovery.api, WEB_MARKER_KINDS)`)
 and `stream(path, args?, init?)` (SSE), both using the resolved codec for
+arguments and results. The static client exposes the same methods plus typed
+methods generated from the Graph type. Both use the resolved codec for
 arguments and results. Custom type descriptors for a custom server type are
 passed via `customTypes: [pointCustomType]`; a custom codec's implementation cannot be
 serialized in discovery, so pass it by name when creating the client:
@@ -1746,9 +1771,10 @@ pnpm example:family-planner
 
 The `pokedex` example shows the **standard preset**: `handleStandard` serves
 protocol v2 discovery alongside queries, mutations and SSE streams, the derived
-strict zenjson codec keeps `Date` values intact on both sides, and
-`createStandardClient` discovers the API and resolves its codec automatically
-(server and client are separate files). Run it with:
+strict zenjson codec keeps `Date` values intact on both sides, and the client
+uses the static typed `createStandardClient<{ Graph: Graph }>` (discovery and
+codec resolution are automatic; server and client are separate files). Run it
+with:
 
 ```sh
 pnpm example:pokedex

@@ -439,6 +439,35 @@ test("standard: client executes query, mutation and stream endpoints", async () 
   }
 });
 
+test("standard: static typed client exposes Graph endpoints as typed methods", async () => {
+  const { base, shutdown } = await startStandardServer();
+  try {
+    const client = await createStandardClient<WebTypes>(base);
+    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+
+    const todo: { todoName: string; done: boolean } = await client.Graph.aQuery("foo", 123);
+    assertEquals(todo, { todoName: "foo", done: true });
+
+    const ok: boolean = await client.Graph.aMutation("keep");
+    assertEquals(ok, true);
+
+    const stream: AsyncIterable<number> = client.Graph.aStream("ab");
+    const values: number[] = [];
+    for await (const value of stream) {
+      values.push(value);
+    }
+    assertEquals(values, [2, 3, 4]);
+
+    // Dynamic escape hatches remain available on the typed client.
+    assertEquals(await client.exec(["Graph", "aQuery"], ["bar", 0]), {
+      todoName: "bar",
+      done: false,
+    });
+  } finally {
+    await shutdown();
+  }
+});
+
 // ---------------------------------------------------------------------------
 // Web codec round-trips, GET encoding and POST fallback
 // ---------------------------------------------------------------------------

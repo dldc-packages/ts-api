@@ -4,9 +4,12 @@ A complete ts-api example using the **standard preset**: `handleStandard`
 serves a protocol v2 discovery document alongside queries, mutations and
 Server-Sent Events streams behind one HTTP base path, while the derived strict
 zenjson codec makes `Date` values survive serialization in both directions. The
-client uses `createStandardClient`, which fetches discovery and resolves the
-advertised codec automatically. The server and client are split into separate
-folders.
+API's Graph type is known ahead of time, so the client uses the standard
+preset's **static typed client**: `createStandardClient<{ Graph: Graph }>`
+fetches discovery, resolves the advertised codec and returns one typed method
+per endpoint. (For servers whose API is only known at runtime, the same function
+without a type generic returns a schema-less `exec` / `stream` client.) The
+server and client are split into separate folders.
 
 ## Run it
 
@@ -39,8 +42,8 @@ pokedex/
     resolvers.ts  the endpoint implementations
     database.ts   a tiny in-memory pokédex
   client/       client-side code
-    api.ts      `createClient(baseUrl)` wrapping `createStandardClient` (discovery + codec resolution)
-    index.ts    the demo, calling `api.exec` / `api.stream` by endpoint path
+    api.ts      `createClient(baseUrl)` wrapping `createStandardClient<{ Graph: Graph }>`
+    index.ts    the demo, calling typed `api.Graph.pokedex.*` endpoints
 ```
 
 ## What it demonstrates
@@ -136,26 +139,41 @@ The server also **enforces** the declared kind instead of trusting the request:
 for example a GET sent to a `MutationResult` endpoint is rejected with `405`,
 and a stream requested without the SSE `Accept` header with `406`.
 
-### 5. The standard client discovers and calls the API
+### 5. Two standard client modes: static typed and dynamic schema-less
 
-`client/api.ts` wraps `createStandardClient(baseUrl)`. It fetches discovery,
-resolves the advertised `"web"` codec automatically, and returns a schema-less
-client with `exec(path, args?, init?)` and `stream(path, args?, init?)`.
-`client/index.ts` logs the discovered protocol/codec and calls `api.exec` for
-queries and mutations and `for await`s over `api.stream` for streams:
+The standard preset supports two ways to consume a server:
+
+- **Static (this example):** the Graph type is known ahead of time, so pass it
+  to `createStandardClient<{ Graph: Graph }>(baseUrl, options?)`. It still
+  fetches discovery and resolves the advertised `"web"` codec, then returns a
+  fully typed client where every endpoint becomes a method:
+  `api.Graph.pokedex.list()` returns `Promise<Pokemon[]>`,
+  `api.Graph.pokedex.catch("Pikachu")` returns `Promise<Pokemon>`, and
+  `api.Graph.pokedex.search("")` returns `AsyncIterable<Pokemon>`. Arguments
+  and results are inferred from `Graph`, so wrong arguments or result types are
+  compile errors.
+- **Dynamic:** when the server (or API shape) is only known at runtime, call
+  `createStandardClient(baseUrl, options?)` without a type generic. It fetches
+  the same discovery document and returns a schema-less client with
+  `exec<T>(path, args?, init?)` and `stream<T>(path, args?, init?)` keyed by raw
+  endpoint paths. See the [standard preset README](../../src/standard/README.md#client)
+  for that mode.
+
+`client/api.ts` wraps the static typed client, and `client/index.ts` logs the
+discovered protocol/codec and calls typed endpoint methods:
 
 ```ts
-const api = await createStandardClient(baseUrl);
-const dex = await api.exec<Pokemon[]>(["Graph", "pokedex", "list"]);
-const pikachu = await api.exec<Pokemon>(["Graph", "pokedex", "catch"], ["Pikachu"]);
-for await (const p of api.stream<Pokemon>(["Graph", "pokedex", "search"], [""])) {
-  console.log(p.name);
+const api = await createStandardClient<{ Graph: Graph }>(baseUrl);
+const dex = await api.Graph.pokedex.list();
+const pikachu = await api.Graph.pokedex.catch("Pikachu");
+for await (const p of api.Graph.pokedex.search("")) {
+  console.log(p.name, p.caughtAt instanceof Date);
 }
 ```
 
-Because the client is schema-less, callers pass endpoint path arrays and type
-results via generics; the same client can talk to any server exposing this
-standard discovery document.
+Both modes still expose the resolved `discovery` (and the static client also
+keeps the dynamic `exec` / `stream` escape hatches), so callers can inspect
+`client.discovery.protocolVersion` and `client.discovery.codec`.
 
 ### 6. A note on resolvers
 
