@@ -1,5 +1,4 @@
 import * as v from "valibot";
-import type { TCodec } from "../../codecs/shared/types.ts";
 import { TransportError } from "./errors.ts";
 
 const envelopeSchema = v.object({
@@ -13,15 +12,6 @@ export function payloadTooLarge(maxBodyBytes: number): TransportError {
     status: 413,
     code: "PayloadTooLarge",
     body: { message, code: "PayloadTooLarge" },
-  });
-}
-
-export function urlTooLong(maxUrlLength: number): TransportError {
-  const message = `Request URL exceeds the maximum length of ${maxUrlLength}`;
-  return new TransportError(message, {
-    status: 414,
-    code: "UriTooLong",
-    body: { message, code: "UriTooLong" },
   });
 }
 
@@ -106,8 +96,4 @@ export function parseJsonText(text: string): unknown {
       cause,
     });
   }
-}
-
-export function encodeJsonText(codec: TCodec, value: unknown): string {
-  return JSON.stringify(codec.encode(value)) ?? "null";
 }

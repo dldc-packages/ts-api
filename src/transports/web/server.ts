@@ -3,18 +3,13 @@ import type { TEngine, TExtendsContext } from "../../server/engine.ts";
 import { GraphClientErreur } from "../../server/erreur.ts";
 import { getEndpointResponseStructure } from "../../server/graph.ts";
 import { resolveCodec } from "../core/codec.ts";
-import { DEFAULT_MAX_BODY_BYTES, DEFAULT_WEB_MAX_URL_LENGTH } from "../core/constants.ts";
-import {
-  acceptsEventStream,
-  checkTransport,
-  transportKindFromStructure,
-} from "../core/endpoint.ts";
 import { TransportError, jsonErrorResponse } from "../core/errors.ts";
-import { encodeJsonText, parseJsonText, readBodyText, urlTooLong } from "../core/http.ts";
-import { decodePath } from "../core/json.ts";
+import { parseJsonText, readBodyText } from "../core/http.ts";
 import { createSseErrorResponse, createSseResponse } from "../core/sse.ts";
+import { DEFAULT_MAX_BODY_BYTES, DEFAULT_WEB_MAX_URL_LENGTH } from "./constants.ts";
 import { parseJsonURL } from "./helpers/jsonurl.ts";
-import { WEB_MARKER_KINDS, type TWebCodec } from "./types.ts";
+import { decodePath } from "./helpers/path.ts";
+import { webKindFromStructure, type TWebCodec, type TWebEndpointKind } from "./types.ts";
 
 /** Options for {@link handleWeb}. */
 export interface TWebHandleOptions {
@@ -75,10 +70,7 @@ export async function handleWeb(
   // Enforce the transport kind declared by the endpoint's response marker
   // (QueryResult / MutationResult / StreamResult) instead of trusting the
   // request.
-  const kind = transportKindFromStructure(
-    getEndpointResponseStructure(engine.graph, path),
-    WEB_MARKER_KINDS,
-  );
+  const kind = webKindFromStructure(getEndpointResponseStructure(engine.graph, path));
   const violation = checkTransport(kind, request.method, streaming);
   if (violation) {
     return jsonErrorResponse(new Error(violation.message), violation.status, codec);
@@ -109,6 +101,90 @@ export async function handleWeb(
     return streamResponse(engine, query, options, codec);
   }
   return jsonResponse(engine, query, options, codec);
+}
+
+function urlTooLong(maxUrlLength: number): TransportError {
+  const message = `Request URL exceeds the maximum length of ${maxUrlLength}`;
+  return new TransportError(message, {
+    status: 414,
+    code: "UriTooLong",
+    body: { message, code: "UriTooLong" },
+  });
+}
+
+function encodeJsonText(codec: TWebCodec, value: unknown): string {
+  return JSON.stringify(codec.encode(value)) ?? "null";
+}
+
+/** Whether the client requested Server-Sent Events via `Accept`. */
+function acceptsEventStream(request: Request): boolean {
+  const accept = request.headers.get("accept") ?? "";
+  return accept.includes("text/event-stream");
+}
+
+interface TTransportViolation {
+  status: number;
+  message: string;
+}
+
+/**
+ * Check a request against an endpoint's declared transport kind:
+ * - query: GET or POST, non-streaming
+ * - mutation: POST only, non-streaming
+ * - stream: POST only, `Accept: text/event-stream`
+ */
+function checkTransport(
+  kind: TWebEndpointKind | undefined,
+  method: string,
+  streaming: boolean,
+): TTransportViolation | undefined {
+  if (kind === undefined) {
+    return undefined;
+  }
+  switch (kind) {
+    case "query":
+      if (streaming) {
+        return {
+          status: 406,
+          message: "Only StreamResult endpoints can be streamed",
+        };
+      }
+      if (method !== "GET" && method !== "POST") {
+        return {
+          status: 405,
+          message: "QueryResult endpoints only accept GET or POST requests",
+        };
+      }
+      return undefined;
+    case "mutation":
+      if (method !== "POST") {
+        return {
+          status: 405,
+          message: "MutationResult endpoints only accept POST requests",
+        };
+      }
+      if (streaming) {
+        return {
+          status: 406,
+          message: "Only StreamResult endpoints can be streamed",
+        };
+      }
+      return undefined;
+    case "stream":
+      if (method !== "POST") {
+        return {
+          status: 405,
+          message: "StreamResult endpoints only accept POST requests",
+        };
+      }
+      if (!streaming) {
+        return {
+          status: 406,
+          message: "StreamResult endpoints must be called with Accept: text/event-stream",
+        };
+      }
+      return undefined;
+  }
 }
 
 /** Decode the endpoint path from the request pathname, stripping `basePath`. */

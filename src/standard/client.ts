@@ -1,7 +1,6 @@
 import { ARGS, PATH } from "../client/constants.ts";
 import type { TQuery } from "../client/query.types.ts";
-import type { ApiTree } from "../server/extract.ts";
-import { apiEndpointKinds, endpointPathKey } from "../transports/core/endpoint.ts";
+import type { ApiNode, ApiTree, ApiType } from "../server/extract.ts";
 import { checkResponse } from "../transports/core/errors.ts";
 import { execMutation, execQuery, execStream } from "../transports/web/client.ts";
 import {
@@ -10,6 +9,8 @@ import {
   type QueryResult,
   type StreamResult,
   type TWebCodec,
+  type TWebEndpointKind,
+  type TWebMarkerKinds,
 } from "../transports/web/types.ts";
 import {
   createStandardCodec,
@@ -198,4 +199,34 @@ function resolveClientCodec(
 
 function toQuery<R>(path: string[], args: unknown[]): TQuery<R> {
   return { [PATH]: path, [ARGS]: args } as unknown as TQuery<R>;
+}
+
+function endpointKindFromApiType(
+  type: ApiType,
+  markers: TWebMarkerKinds,
+): TWebEndpointKind | undefined {
+  if (type.kind !== "builtin") {
+    return undefined;
+  }
+  return markers[type.name];
+}
+
+function endpointPathKey(path: readonly string[]): string {
+  return JSON.stringify(path);
+}
+
+function apiEndpointKinds(
+  api: ApiTree,
+  markers: TWebMarkerKinds,
+): Map<string, TWebEndpointKind | undefined> {
+  const kinds = new Map<string, TWebEndpointKind | undefined>();
+  const visit = (node: ApiNode) => {
+    if (node.kind === "endpoint") {
+      kinds.set(endpointPathKey(node.path), endpointKindFromApiType(node.returns, markers));
+    } else {
+      node.children.forEach(visit);
+    }
+  };
+  api.entries.forEach(visit);
+  return kinds;
 }

@@ -1,6 +1,6 @@
-import { DEFAULT_MAX_URL_LENGTH } from "../../core/constants.ts";
-import { buildEndpointUrl } from "../../core/json.ts";
+import { DEFAULT_MAX_URL_LENGTH } from "../constants.ts";
 import { parseJsonURL as parseAQF, stringifyJsonURL as stringifyAQF } from "./jsonurl.ts";
+import { buildEndpointUrl } from "./path.ts";
 
 /** Deep-compare JSON-compatible trees, distinguishing `-0` from `0`. */
 export function jsonDeepEqual(a: unknown, b: unknown): boolean {

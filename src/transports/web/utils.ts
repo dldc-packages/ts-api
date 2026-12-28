@@ -15,4 +15,4 @@ export function parseJsonURL(str: string): any {
   return parseAQF(str);
 }
 
-export { decodePath, encodePath } from "../core/json.ts";
+export { decodePath, encodePath } from "./helpers/path.ts";

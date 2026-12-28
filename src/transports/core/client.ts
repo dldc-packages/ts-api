@@ -1,7 +1,6 @@
 import type { TCodec } from "../../codecs/shared/types.ts";
 import { resolveCodec } from "./codec.ts";
 import { checkResponse } from "./errors.ts";
-import { readSse } from "./sse.ts";
 
 export function buildTransportHeaders(
   init: RequestInit | undefined,
@@ -31,7 +30,7 @@ export interface TEnvelopeRequest {
   codec?: TCodec;
 }
 
-async function postEnvelope(
+export async function postEnvelope(
   { input, path, args, init, codec }: TEnvelopeRequest,
   accept?: string,
 ): Promise<{ response: Response; codec: TCodec }> {
@@ -50,17 +49,4 @@ async function postEnvelope(
     headers: buildTransportHeaders(init, defaults),
   });
   return { response, codec: resolvedCodec };
-}
-
-/** Core implementation of the HTTP transport client: plain POST envelope. */
-export async function execHttpEnvelopeQuery<T>(request: TEnvelopeRequest): Promise<T> {
-  const { response, codec } = await postEnvelope(request);
-  return decodeJsonResponse<T>(response, codec);
-}
-
-/** Core implementation of the SSE transport client: POST envelope + SSE read. */
-export async function* execSseEnvelopeQuery<T>(request: TEnvelopeRequest): AsyncIterable<T> {
-  const { response, codec } = await postEnvelope(request, "text/event-stream");
-  await checkResponse(response, (value) => codec.decode(value));
-  yield* readSse<T>(response, (value) => codec.decode(value));
 }

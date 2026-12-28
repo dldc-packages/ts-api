@@ -1,7 +1,8 @@
 import { queryToObject } from "../../client/query.ts";
 import type { TQuery } from "../../client/query.types.ts";
 import type { TCodec } from "../../codecs/shared/types.ts";
-import { execSseEnvelopeQuery } from "../core/client.ts";
+import { postEnvelope } from "../core/client.ts";
+import { checkResponse } from "../core/errors.ts";
 import { readSse } from "../core/sse.ts";
 
 export { TransportError } from "../core/errors.ts";
@@ -27,7 +28,12 @@ export async function* execQuery<T>(
   codec?: TCodec,
 ): AsyncIterable<T> {
   const { args, path } = queryToObject(query);
-  yield* execSseEnvelopeQuery<T>({ input, path, args, init, codec });
+  const { response, codec: resolvedCodec } = await postEnvelope(
+    { input, path, args, init, codec },
+    "text/event-stream",
+  );
+  await checkResponse(response, (value) => resolvedCodec.decode(value));
+  yield* readSse<T>(response, (value) => resolvedCodec.decode(value));
 }
 
 /**
