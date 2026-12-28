@@ -37,7 +37,7 @@ and this project adheres to
   web/standard schemas. Custom builtins compose in the same call, override by
   name, or remove an entry via `createBuiltins({ Name: null })`. Declared
   schema/builtin name collisions fail at parse time.
-- **Wire descriptors and endpoint marker kinds are explicit transport APIs.**
+- **Wire descriptors are explicit; endpoint marker kinds are fixed.**
   `TWireType`, `defineWireType`, `TWireContext`, `TTemporalNamespace` and the
   standard `dateWire`/`bigintWire`/`urlWire`/`regexpWire`/`numberWire`/
   `temporalWire`/`undefinedWire` descriptors are exported from
@@ -45,10 +45,11 @@ and this project adheres to
   `@dldc/ts-api/server`). `createStandardCodec({ wireTypes })` accepts custom
   wire descriptors (there is no `builtins` codec option); the standard server
   accepts `wireTypes` to extend its derived `"web"` codec, but they are not
-  advertised in discovery. Endpoint marker kinds are owned by the web transport
-  (`WEB_MARKER_KINDS`, `resolveWebMarkerKinds`, `webKindFromStructure` in
-  `@dldc/ts-api/transports/web/types`) and configured via the `markers` option
-  on `handleWeb`; the standard preset uses the fixed standard marker kinds.
+  advertised in discovery. Endpoint marker kinds are fixed by the web transport
+  (`WEB_MARKER_KINDS`, `webKindFromStructure` in
+  `@dldc/ts-api/transports/web/types`) to `QueryResult` / `MutationResult` /
+  `StreamResult`; `handleWeb`, `handleStandard` and `createStandardDiscovery`
+  have no marker override option.
 - **Standard preset moved out of transports.** The preset now lives in
   `src/standard` with public subpaths `@dldc/ts-api/standard/{client,codecs,server,types}`
   (replacing `@dldc/ts-api/transports/standard/*`). It is not a transport:
@@ -68,10 +69,10 @@ and this project adheres to
 - **Optional codec support across http, sse and web transports**, including
   codec-encoded error payloads, typed `TransportError` status/body/code/message
   surfacing, and configurable body/URL limits (413/414).
-- **Independent wire descriptor and marker APIs**: explicit `wireTypes` on
-  codecs / standard server, `markers` overrides on the web server, strict
-  duplicate/invalid wire-tag validation at codec construction, and
-  per-codec/per-`wireTypes` caching and isolation.
+- **Independent wire descriptor APIs and fixed endpoint markers**: explicit
+  `wireTypes` on codecs / standard server, fixed `WEB_MARKER_KINDS` shared by
+  web and standard transports, strict duplicate/invalid wire-tag validation at
+  codec construction, and per-codec/per-`wireTypes` caching and isolation.
 - **Schema-less standard client** with strict discovery validation, automatic
   codec resolution, standard-marker endpoint kind detection, and depth/node
   limit enforcement.

@@ -104,7 +104,7 @@ test("public API: expected runtime exports exist on public subpaths", () => {
 
   assertEquals(typeof webBuiltinsMod.webBuiltins, "object");
   assertEquals(typeof webTypesMod.WEB_MARKER_KINDS, "object");
-  assertEquals(typeof webTypesMod.resolveWebMarkerKinds, "function");
+  assertEquals("resolveWebMarkerKinds" in webTypesMod, false);
   assertEquals(webTypesMod.WEB_MARKER_KINDS, {
     QueryResult: "query",
     MutationResult: "mutation",
@@ -212,12 +212,12 @@ test("public API: userland custom builtin + explicit wireTypes + custom marker k
   assertEquals(decoded instanceof RpcPoint, true);
   assertEquals([decoded.x, decoded.y], [1, 2]);
 
-  // The custom endpoint marker kind is supplied explicitly, not by the builtin.
-  assertEquals(webTypesMod.resolveWebMarkerKinds({ RpcResult: "query" }), {
+  // Endpoint marker kinds are fixed by the web transport, not by builtins or
+  // custom options.
+  assertEquals(webTypesMod.WEB_MARKER_KINDS, {
     QueryResult: "query",
     MutationResult: "mutation",
     StreamResult: "stream",
-    RpcResult: "query",
   });
 });
 

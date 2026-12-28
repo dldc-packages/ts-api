@@ -51,8 +51,8 @@ export type TWebBuiltins = {
  *
  * Builtins are validation-only: they carry no encoding descriptors or
  * transport metadata. Codecs (`standardCodec` / `createStandardCodec`) own
- * value serialization and endpoint marker kinds live in `WEB_MARKER_KINDS` /
- * `resolveWebMarkerKinds`.
+ * value serialization and endpoint marker kinds live in the fixed
+ * `WEB_MARKER_KINDS` mapping.
  *
  * - The three `QueryResult` / `MutationResult` / `StreamResult` markers are
  *   phantom validation-only builtins.

@@ -36,8 +36,8 @@ The web transport owns the full web builtin preset (`QueryResult`,
 `MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`, `RegExp` and the
 eight `Temporal.*` types with validation-only schemas) in
 `@dldc/ts-api/transports/web/builtins`. Builtins validate only; wire encoding
-is handled separately by a codec and endpoint marker kinds by the web
-transport's markers API. Register the preset explicitly with
+is handled separately by a codec and endpoint marker kinds are fixed by the web
+transport's `WEB_MARKER_KINDS` mapping. Register the preset explicitly with
 `createBuiltins`:
 
 ```ts
@@ -152,23 +152,10 @@ mutation (a CSRF vector: browsers trigger GETs cross-origin without CORS
 preflights) can never run. Endpoints not matched by the marker mapping are left
 untouched.
 
-Marker kinds are owned by the web transport (`WEB_MARKER_KINDS`,
-`resolveWebMarkerKinds` and `webKindFromStructure` in
-`@dldc/ts-api/transports/web/types`) and are not stored on builtins. To support
-a custom marker builtin, register it as a plain validation-only builtin and
-pass an explicit mapping:
-
-```ts
-// Builtin is builtin({ getSchema }) only: no transport metadata.
-await handleWeb(engine, request, {
-  basePath: "/api",
-  markers: { CustomMutation: "mutation" },
-});
-```
-
-The `markers` option is merged with the default mapping and validated; invalid
-shapes or kinds throw. Passing `{ MutationResult: "query" }` overrides a default
-marker's kind.
+Marker kinds are fixed by the web transport (`WEB_MARKER_KINDS` and
+`webKindFromStructure` in `@dldc/ts-api/transports/web/types`) and are not
+stored on builtins. There is no marker override option: only `QueryResult`,
+`MutationResult` and `StreamResult` govern web transport endpoint kinds.
 
 Extra options are available on `handleWeb`:
 
@@ -182,7 +169,6 @@ Extra options are available on `handleWeb`:
   under `src/codecs`; use `standardCodec` (or `createStandardCodec(...)`) from
   `@dldc/ts-api/standard/codecs` for `Date`, `BigInt`, `URL`,
   `RegExp`, special numbers, `undefined` and `Temporal.*` values.
-- `markers` overrides/extends the endpoint marker kind mapping (see above).
 - `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).
   Defaults are 1 MiB and 8192 characters.
 

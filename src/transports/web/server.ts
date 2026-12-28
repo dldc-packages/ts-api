@@ -14,7 +14,7 @@ import { encodeJsonText, parseJsonText, readBodyText, urlTooLong } from "../core
 import { decodePath } from "../core/json.ts";
 import { createSseErrorResponse, createSseResponse } from "../core/sse.ts";
 import { parseJsonURL } from "./helpers/jsonurl.ts";
-import { resolveWebMarkerKinds, type TWebCodec, type TWebMarkerKinds } from "./types.ts";
+import { WEB_MARKER_KINDS, type TWebCodec } from "./types.ts";
 
 /** Options for {@link handleWeb}. */
 export interface TWebHandleOptions {
@@ -39,12 +39,6 @@ export interface TWebHandleOptions {
   maxBodyBytes?: number;
   /** Maximum accepted URL length (GET); defaults to 8192 (414). */
   maxUrlLength?: number;
-  /**
-   * Optional endpoint marker overrides mapping response marker builtin names
-   * to `"query"`, `"mutation"` or `"stream"`. Merged with the web transport's
-   * defaults (`QueryResult`, `MutationResult`, `StreamResult`).
-   */
-  markers?: TWebMarkerKinds;
 }
 
 /**
@@ -53,11 +47,10 @@ export interface TWebHandleOptions {
  * The endpoint path is decoded from the URL (after stripping `basePath`) and
  * the args come from the JsonURL query string (GET requests, parsed with the
  * internal AQF implementation) or the JSON request body (POST requests) — in
- * both cases `codec.decode`d (default identity). Endpoints wrapped in a
- * configured marker (by default `QueryResult`) accept GET or POST;
- * `MutationResult` endpoints only POST; `StreamResult` endpoints only POST
- * with `Accept: text/event-stream`. Marker overrides can be supplied through
- * `markers`. Violations return 405/406, size limits 413 (body) / 414 (URL),
+ * both cases `codec.decode`d (default identity). Endpoints wrapped in
+ * `QueryResult` accept GET or POST; `MutationResult` endpoints only POST;
+ * `StreamResult` endpoints only POST with `Accept: text/event-stream`.
+ * Violations return 405/406, size limits 413 (body) / 414 (URL),
  * malformed/decode errors 400, resolver and encode failures 500. Error bodies
  * use the same codec when encodable with a plain JSON fallback. Streaming
  * errors are SSE `error` events encoded with the codec.
@@ -80,12 +73,11 @@ export async function handleWeb(
   const maxUrlLength = options.maxUrlLength ?? DEFAULT_WEB_MAX_URL_LENGTH;
 
   // Enforce the transport kind declared by the endpoint's response marker
-  // (by default QueryResult / MutationResult / StreamResult) instead of
-  // trusting the request.
-  const markers = resolveWebMarkerKinds(options.markers);
+  // (QueryResult / MutationResult / StreamResult) instead of trusting the
+  // request.
   const kind = transportKindFromStructure(
     getEndpointResponseStructure(engine.graph, path),
-    markers,
+    WEB_MARKER_KINDS,
   );
   const violation = checkTransport(kind, request.method, streaming);
   if (violation) {

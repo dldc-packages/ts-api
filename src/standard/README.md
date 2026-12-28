@@ -77,9 +77,9 @@ resolver helpers, so the schema, parse and resolver setup is identical to the
   `createBuiltins({ ...standardBuiltins, Name: null })`.
 - Resolve with `queryResolver`, `mutationResolver`, `streamResolver` from
   `@dldc/ts-api/transports/web/resolvers`.
-- Endpoint marker kinds in the standard preset are fixed to the standard three
-  markers below. Custom marker kinds are a web-transport feature configured via
-  `handleWeb`'s `markers` option, not part of the standard preset contract.
+- Endpoint marker kinds are fixed to the standard three markers below on both
+  the web transport and the standard preset; there is no marker override
+  option.
 
 ```ts
 // schema.ts
@@ -157,10 +157,9 @@ async function handler(request: Request): Promise<Response> {
 - **`temporal`** — optional `TTemporalNamespace` passed to the derived codec so
   `Temporal.*` values can be restored without `globalThis.Temporal`.
 
-The standard preset uses the fixed standard endpoint marker kinds
-(`QueryResult`, `MutationResult`, `StreamResult`); `markers` overrides are
-available on `handleWeb` for the raw web transport but are not accepted by
-`handleStandard`.
+The web transport and standard preset both use the fixed endpoint marker kinds
+(`QueryResult`, `MutationResult`, `StreamResult`); no marker override option is
+available.
 
 `createStandardDiscovery(engine, options?)` returns the v2 discovery document
 directly (cached per engine and codec identity). `options.codec` overrides the
@@ -420,8 +419,8 @@ the standard marker mapping, not discovery metadata or builtin metadata:
 - query (`QueryResult`) → `exec` uses GET with defensive AQF self-check and POST fallback.
 - mutation (`MutationResult`) → `exec` uses POST.
 - stream (`StreamResult`) → `exec` rejects with a hint to use `stream()`; `stream` uses SSE.
-- custom markers are a web-transport feature and are not part of the standard
-  preset.
+- marker kinds are fixed by the web transport and standard preset; custom
+  markers are not configurable.
 
 Schema-less decode is strict codec decode: unknown/invalid tags, non-JSON
 payloads, malformed envelopes and exceeded depth/node limits are rejected

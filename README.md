@@ -1436,9 +1436,10 @@ for await (const value of stream) {
 
 `handleWeb(engine, request, options)` takes `basePath` (the URL prefix to strip;
 omit it when mounted at the root), `extendsCtx` (forwarded to `engine.run` /
-`engine.runIterable`), `codec` (see below), `markers` (optional endpoint marker
-kind overrides, see below) and optional `maxBodyBytes` / `maxUrlLength` limits
-(413/414; defaults 1 MiB and 8192 characters).
+`engine.runIterable`), `codec` (see below) and optional `maxBodyBytes` /
+`maxUrlLength` limits (413/414; defaults 1 MiB and 8192 characters). Endpoint
+marker kinds are fixed by the web transport to `QueryResult` → query,
+`MutationResult` → mutation and `StreamResult` → stream.
 
 ### Encoding non-JSON values (Date, Temporal, etc.)
 
@@ -1597,9 +1598,8 @@ named `codec`) plus `temporal` (an optional `TTemporalNamespace` for restoring
 `TWireType` descriptors added to the derived default `"web"` codec) and adds no
 extra routing: `GET /api` or `GET /api/` returns discovery, every other request
 goes to `handleWeb`. A non-`GET` request on the discovery URL is rejected with
-`405` and `Allow: GET`. The standard preset always uses the standard endpoint
-marker kinds; marker overrides are a web-transport option and are not part of
-the standard discovery contract. `createStandardDiscovery(engine, options?)` is
+`405` and `Allow: GET`. Endpoint marker kinds are fixed by the protocol version
+and shared by the web transport and standard preset. `createStandardDiscovery(engine, options?)` is
 also exported if you want to serve the document yourself; `options.codec`
 overrides the advertised codec.
 

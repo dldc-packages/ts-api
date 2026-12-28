@@ -13,7 +13,7 @@ import {
 } from "./types.ts";
 
 /** Options for {@link handleStandard}. */
-export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec" | "markers"> {
+export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec"> {
   /**
    * The codec used to encode/decode endpoint calls. Its `name` is advertised
    * as `codec` in the discovery document.
@@ -205,13 +205,7 @@ export async function handleStandard(
     return Response.json(getCachedDiscovery(engine, codec));
   }
 
-  const {
-    codec: _codec,
-    temporal: _temporal,
-    wireTypes: _wireTypes,
-    markers: _markers,
-    ...webOptions
-  } = options as TStandardHandleOptions & { markers?: unknown };
+  const { codec: _codec, temporal: _temporal, wireTypes: _wireTypes, ...webOptions } = options;
   return handleWeb(engine, request, { ...webOptions, codec });
 }
 

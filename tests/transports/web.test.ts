@@ -9,12 +9,7 @@ import {
 } from "@dldc/ts-api/transports/web/resolvers";
 import { handleWeb } from "@dldc/ts-api/transports/web/server";
 import { createStandardCodec, defineWireType, type TWireType } from "@dldc/ts-api/standard/codecs";
-import type {
-  MutationResult,
-  QueryResult,
-  StreamResult,
-  TWebCodec,
-} from "@dldc/ts-api/transports/web/types";
+import type { QueryResult, StreamResult, TWebCodec } from "@dldc/ts-api/transports/web/types";
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
@@ -680,75 +675,6 @@ test("web: handleWeb accepts the valid combinations", async () => {
   );
   assertEquals(postStream.status, 200);
   assertEquals(postStream.headers.get("content-type"), "text/event-stream");
-});
-
-test("web: handleWeb markers option enforces custom markers, overrides defaults and rejects invalid markers", async () => {
-  const customMutationBuiltin = builtin<MutationResult<boolean>>({
-    getSchema: (params) => {
-      if (params.length !== 1) {
-        throw new Error("CustomMutation expects one type argument");
-      }
-      return params[0];
-    },
-  });
-  const customGraph = parse<{ Graph: { custom: (id: string) => MutationResult<boolean> } }>(
-    `
-    export interface Graph {
-      custom: (id: string) => CustomMutation<boolean>;
-    }
-  `,
-    { builtins: createBuiltins({ CustomMutation: customMutationBuiltin }) },
-  );
-  const customEngine = createEngine({
-    graph: customGraph,
-    entries: ["Graph"],
-    resolvers: [mutationResolver(customGraph.Graph.custom, (_ctx, [id]) => id === "keep")],
-  });
-
-  const customGet = await handleWeb(
-    customEngine,
-    new Request(`http://localhost/api/Graph.custom?${stringifyJsonURL(["keep"])}`),
-    { basePath: "/api", markers: { CustomMutation: "mutation" } },
-  );
-  assertEquals(customGet.status, 405);
-  assertStringIncludes((await customGet.json()).message, "only accept POST");
-
-  const customPost = await handleWeb(
-    customEngine,
-    new Request("http://localhost/api/Graph.custom", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(["keep"]),
-    }),
-    { basePath: "/api", markers: { CustomMutation: "mutation" } },
-  );
-  assertEquals(customPost.status, 200);
-  assertEquals(await customPost.json(), true);
-
-  // An explicit marker mapping overrides the default MutationResult -> mutation.
-  const overriddenGet = await handleWeb(
-    engine,
-    new Request(`http://localhost/api/Graph.aMutation?${stringifyJsonURL(["keep"])}`),
-    { basePath: "/api", markers: { MutationResult: "query" } },
-  );
-  assertEquals(overriddenGet.status, 200);
-  assertEquals(await overriddenGet.json(), true);
-
-  const invalidKind = await assertRejects(() =>
-    handleWeb(engine, new Request("http://localhost/api/Graph.aQuery"), {
-      basePath: "/api",
-      markers: { CustomMarker: "bogus" as any },
-    }),
-  );
-  assertStringIncludes((invalidKind as Error).message, 'Invalid web marker kind "bogus"');
-
-  const invalidShape = await assertRejects(() =>
-    handleWeb(engine, new Request("http://localhost/api/Graph.aQuery"), {
-      basePath: "/api",
-      markers: null as any,
-    }),
-  );
-  assertStringIncludes((invalidShape as Error).message, "Invalid web marker kinds");
 });
 
 test("web: custom wire via createStandardCodec({ wireTypes }) round-trips values", async () => {
