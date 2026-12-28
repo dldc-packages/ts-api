@@ -18,5 +18,5 @@ jobs:
       - run: vp check
       - run: vp test run
       - run: vp pack
-      - name: Example smoke test (web transport over HTTP + standard web codec)
+      - name: Example smoke test (web transport over HTTP + zenjson codec)
         run: pnpm example:pokedex

@@ -2,9 +2,9 @@
  * The pokedex client.
  *
  * It uses {@link createClient} (`api.ts`) to build the three `exec` functions
- * bound to a server — the standard web `codec` is injected too, so each call
- * is just `api.execQuery(client.Graph.pokedex...)`. `Date` values survive the
- * wire in both directions thanks to the shared codec.
+ * bound to a server — `standardCodec` is injected too, so each call is just
+ * `api.execQuery(client.Graph.pokedex...)`. `Date` values survive the wire in
+ * both directions thanks to the shared codec.
  */
 import { query } from "../../../src/client/mod.ts";
 import { createClient } from "./api.ts";
@@ -16,7 +16,7 @@ export async function main(baseUrl: string): Promise<void> {
   // Bind execQuery / execMutation / execStream to this server (and the codec).
   const api = createClient(baseUrl);
 
-  console.log("Pokedex — web transport + standard web codec\n");
+  console.log("Pokedex — web transport + zenjson codec\n");
 
   console.log("0. The dex starts empty");
   let dex = await api.execQuery(client.Graph.pokedex.list());

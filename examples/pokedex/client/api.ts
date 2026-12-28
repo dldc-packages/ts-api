@@ -4,7 +4,7 @@
  * so callers only pass the query (plus optional fetch options).
  *
  * Use {@link createClient} to bind the three functions to a server. The
- * standard web codec is always the same on both sides.
+ * zenjson codec (`standardCodec`) is always the same on both sides.
  */
 import type { TQuery } from "../../../src/client/mod.ts";
 import { standardCodec } from "../../../src/standard/codecs.ts";

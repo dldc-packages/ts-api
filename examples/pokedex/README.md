@@ -1,10 +1,12 @@
-# Pokedex — web transport + standard web codec
+# Pokedex — web transport + zenjson codec
 
 A complete ts-api example using the **web transport** (queries + mutations +
-Server-Sent Events streams behind a single HTTP endpoint) combined with the
-strict **standard web codec** (`standardCodec`, zenjson-backed), so `Date`
-values survive the wire in both directions. The server and the client are split
-into separate folders.
+Server-Sent Events streams behind a single HTTP endpoint) combined with
+`standardCodec`, the strict zenjson-backed codec from the **standard preset**,
+so `Date` values survive the wire in both directions. The standard preset
+bundles the web transport, strict zenjson codec, validation-only builtins and
+discovery; this example wires the web transport explicitly and passes its codec
+on both sides. The server and the client are split into separate folders.
 
 ## Run it
 
@@ -85,14 +87,15 @@ Because the builtins graph is userland-composable, you can add extra builtins in
 the same `createBuiltins` call, override a web preset entry by name, or remove
 one with `createBuiltins({ ...webBuiltins, Name: null })`.
 
-### 3. The same standard web codec goes on both sides
+### 3. The same zenjson codec goes on both sides
 
 The transport always sends JSON on the wire; the codec bridges a value and the
-JSON-compatible object it is serialized as. `standardCodec` is the strict
-zenjson-backed "web" codec: it encodes a `Date` as its canonical ISO string, so
-`caughtAt: Date` comes back as a real `Date`. Because it is applied to args,
-results _and_ streamed values, the **same** codec must be passed to `handleWeb`
-(server) and to `execQuery` / `execMutation` / `execStream` (client):
+JSON-compatible object it is serialized as. `standardCodec` (the strict
+zenjson-backed codec from the standard preset) encodes a `Date` as its
+canonical ISO string, so `caughtAt: Date` comes back as a real `Date`. Because
+it is applied to args, results _and_ streamed values, the **same** codec must
+be passed to `handleWeb` (server) and to `execQuery` / `execMutation` /
+`execStream` (client):
 
 ```ts
 import { standardCodec } from "@dldc/ts-api/standard/codecs";
@@ -104,9 +107,9 @@ handleWeb(engine, request, { basePath: "/api", codec: standardCodec });
 execQuery(query, baseUrl, init, standardCodec);
 ```
 
-(The `standard` transport derives this codec from the standard wire types plus
-any explicit `wireTypes` option passed to `handleStandard`; this example uses
-the explicit `web` transport, so it passes `standardCodec` on both sides.)
+(The standard preset bundles this web transport with `standardCodec` and exposes
+`handleStandard`; this example wires `handleWeb` explicitly and passes
+`standardCodec` on both sides.)
 
 ### 4. One route serves everything
 
@@ -122,7 +125,10 @@ export async function handler(request: Request): Promise<Response> {
   if (!url.pathname.startsWith("/api/")) {
     return new Response("Not found", { status: 404 });
   }
-  return await handleWeb(engine, request, { basePath: "/api", codec });
+  return await handleWeb(engine, request, {
+    basePath: "/api",
+    codec: standardCodec,
+  });
 }
 ```
 
@@ -133,7 +139,7 @@ and a stream requested without the SSE `Accept` header with `406`.
 ### 5. The client picks one function per kind
 
 `client/api.ts` exposes `createClient(baseUrl)`, which returns the three `exec`
-functions **bound to that server** (with the standard web codec injected), so
+functions **bound to that server** (with `standardCodec` injected), so
 callers only pass the query — plus optional fetch options. `client/index.ts`
 builds `const api = createClient(baseUrl)` and then calls `api.execQuery` for
 queries, `api.execMutation` for mutations and `for await`s over `api.execStream`

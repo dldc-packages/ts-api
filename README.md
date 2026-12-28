@@ -1727,8 +1727,9 @@ The `family-planner` example shows the core client/server loop. Run it with:
 pnpm example:family-planner
 ```
 
-The `pokedex` example shows the web transport with the strict standard web codec
-(`standardCodec`): queries, mutations and SSE streams behind a single endpoint,
+The `pokedex` example shows the web transport with the strict zenjson codec from
+the standard preset (`standardCodec`): queries, mutations and SSE streams behind
+a single endpoint,
 with `Date` values surviving the wire on both sides (server and client are
 separate files). Run it with:
 
