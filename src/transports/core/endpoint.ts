@@ -107,8 +107,8 @@ export function endpointPathKey(path: readonly string[]): string {
 }
 
 /**
- * Index endpoint transport kinds from a discovery-style API tree using the
- * advertised marker mapping.
+ * Index endpoint transport kinds from an API tree using the given marker
+ * mapping.
  */
 export function apiEndpointKinds(
   api: ApiTree,

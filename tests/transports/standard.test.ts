@@ -20,7 +20,7 @@ import {
   queryResolver,
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
-import type { MutationResult, QueryResult, StreamResult } from "@dldc/ts-api/transports/web/types";
+import type { QueryResult, StreamResult } from "@dldc/ts-api/transports/web/types";
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
@@ -99,13 +99,6 @@ function baseDiscovery(overrides: Record<string, unknown> = {}) {
   return {
     protocolVersion: STANDARD_PROTOCOL_VERSION,
     codec: "web",
-    wireTypes: [] as string[] | null,
-    builtins: [] as string[],
-    markers: {
-      QueryResult: "query",
-      MutationResult: "mutation",
-      StreamResult: "stream",
-    } as Record<string, "query" | "mutation" | "stream">,
     api: emptyApi(),
     ...overrides,
   };
@@ -330,25 +323,6 @@ const deepEngine = createEngine({
 // Discovery v2
 // ---------------------------------------------------------------------------
 
-// `createBuiltins({ ...webBuiltins })` merges over DEFAULT_BUILTINS, so the
-// default `Date` entry keeps its first position before the other web entries.
-const EXPECTED_BUILTINS: string[] = [
-  "Date",
-  "QueryResult",
-  "MutationResult",
-  "StreamResult",
-  "BigInt",
-  "URL",
-  "RegExp",
-  "Temporal.Instant",
-  "Temporal.ZonedDateTime",
-  "Temporal.PlainDateTime",
-  "Temporal.PlainDate",
-  "Temporal.PlainTime",
-  "Temporal.PlainYearMonth",
-  "Temporal.PlainMonthDay",
-  "Temporal.Duration",
-];
 const EXPECTED_DEFAULT_WIRE_TYPES = [
   "date",
   "bigint",
@@ -358,11 +332,6 @@ const EXPECTED_DEFAULT_WIRE_TYPES = [
   "temporal",
   "undefined",
 ];
-const EXPECTED_MARKERS = {
-  QueryResult: "query",
-  MutationResult: "mutation",
-  StreamResult: "stream",
-} as const;
 
 test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl and caches per engine", async () => {
   const { base, shutdown } = await startStandardServer();
@@ -375,17 +344,10 @@ test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl an
     assertEquals(discovery.protocolVersion, 2);
     assertEquals(STANDARD_PROTOCOL_VERSION, 2);
     assertEquals(discovery.codec, "web");
-    assertEquals(discovery.wireTypes, EXPECTED_DEFAULT_WIRE_TYPES);
-    assertEquals(discovery.builtins, EXPECTED_BUILTINS);
-    assertEquals(discovery.markers, EXPECTED_MARKERS);
-    assertEquals(Object.keys(discovery).sort(), [
-      "api",
-      "builtins",
-      "codec",
-      "markers",
-      "protocolVersion",
-      "wireTypes",
-    ]);
+    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
+    assertEquals("wireTypes" in discovery, false);
+    assertEquals("builtins" in discovery, false);
+    assertEquals("markers" in discovery, false);
     // Plain JSON, never wrapped by the endpoint codec.
     assertEquals(discovery.json, undefined);
     assertEquals(discovery.meta, undefined);
@@ -438,31 +400,15 @@ test("standard: discovery supports trailing slash, root mount and rejects non-GE
   }
 });
 
-test("standard: createStandardDiscovery supports codec, wireTypes and markers options", () => {
+test("standard: createStandardDiscovery supports codec override", () => {
   const jsonDiscovery = createStandardDiscovery(engine, { codec: jsonCodec });
   assertEquals(jsonDiscovery.codec, "json");
-  assertEquals(jsonDiscovery.wireTypes, []);
-  assertEquals(jsonDiscovery.builtins, EXPECTED_BUILTINS);
-  assertEquals(jsonDiscovery.markers, EXPECTED_MARKERS);
-
-  const opaque = createStandardDiscovery(engine, { wireTypes: null });
-  assertEquals(opaque.wireTypes, null);
-  const custom = createStandardDiscovery(engine, { wireTypes: ["custom"] });
-  assertEquals(custom.wireTypes, ["custom"]);
+  assertEquals(Object.keys(jsonDiscovery).sort(), ["api", "codec", "protocolVersion"]);
 
   const explicitCodec = createStandardCodec({ name: "custom-web", wireTypes: [pointWire] });
   const explicitDiscovery = createStandardDiscovery(engine, { codec: explicitCodec });
   assertEquals(explicitDiscovery.codec, "custom-web");
-  assertEquals(explicitDiscovery.wireTypes, [...EXPECTED_DEFAULT_WIRE_TYPES, "point"]);
-  assertEquals(explicitDiscovery.builtins, EXPECTED_BUILTINS);
-
-  const markerDiscovery = createStandardDiscovery(engine, {
-    markers: { CustomMarker: "mutation" },
-  });
-  assertEquals(markerDiscovery.markers, {
-    ...EXPECTED_MARKERS,
-    CustomMarker: "mutation",
-  });
+  assertEquals(Object.keys(explicitDiscovery).sort(), ["api", "codec", "protocolVersion"]);
 });
 
 test("standard: client executes query, mutation and stream endpoints", async () => {
@@ -518,15 +464,7 @@ test("standard: default web codec round-trips rich values over GET without globa
       const discovery = await fetchDiscovery(base);
       assertEquals(discovery.protocolVersion, 2);
       assertEquals(discovery.codec, "web");
-      assertEquals(discovery.wireTypes, [
-        "date",
-        "bigint",
-        "url",
-        "regexp",
-        "number",
-        "temporal",
-        "undefined",
-      ]);
+      assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
       const client = await createStandardClient(base, { temporal: Temporal as any });
       methods.length = 0;
@@ -644,7 +582,7 @@ test("standard: mutation uses POST and stream uses SSE", async () => {
 // Custom wire builtins and schema-less client resolution
 // ---------------------------------------------------------------------------
 
-test("standard: derived wireTypes option propagates custom wire descriptors through discovery and client", async () => {
+test("standard: derived wireTypes option works with explicit client wire descriptors without discovery metadata", async () => {
   const { base, shutdown } = await startStandardServer(
     { basePath: "/api", wireTypes: [pointWire] },
     pointEngine,
@@ -652,13 +590,12 @@ test("standard: derived wireTypes option propagates custom wire descriptors thro
   try {
     const discovery = await fetchDiscovery(base);
     assertEquals(discovery.codec, "web");
-    assertEquals(discovery.wireTypes, [...EXPECTED_DEFAULT_WIRE_TYPES, "point"]);
-    assertEquals(discovery.builtins, [...EXPECTED_BUILTINS, "Point"]);
-    assertEquals(discovery.markers, EXPECTED_MARKERS);
+    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    // Without the client-side wire descriptor the advertised tag is rejected.
-    const unsupported = await assertRejects(() => createStandardClient(base));
-    assertStringIncludes((unsupported as Error).message, 'Unsupported wire type "point"');
+    // Custom wire descriptors are not advertised; a client without the matching
+    // descriptor cannot encode the custom value.
+    const unsupported = await createStandardClient(base);
+    await assertRejects(() => unsupported.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]));
 
     // A matching custom codec override also works.
     const explicitCodec = createStandardCodec({ wireTypes: [pointWire] });
@@ -679,57 +616,6 @@ test("standard: derived wireTypes option propagates custom wire descriptors thro
   }
 });
 
-test("standard: custom endpoint marker kind is supplied explicitly via markers option", async () => {
-  const customMutationBuiltin = builtin<MutationResult<boolean>>({
-    getSchema: (params) => {
-      if (params.length !== 1) {
-        throw new Error("CustomMutation expects one type argument");
-      }
-      return params[0];
-    },
-  });
-  const customGraph = parse<{ Graph: { custom: (id: string) => MutationResult<boolean> } }>(
-    `
-    export interface Graph {
-      custom: (id: string) => CustomMutation<boolean>;
-    }
-  `,
-    { builtins: createBuiltins({ CustomMutation: customMutationBuiltin }) },
-  );
-  const customEngine = createEngine({
-    graph: customGraph,
-    entries: ["Graph"],
-    resolvers: [mutationResolver(customGraph.Graph.custom, (_ctx, [id]) => id === "ok")],
-  });
-  const methods: string[] = [];
-  const { base, shutdown } = await startStandardServer(
-    { basePath: "/api", markers: { CustomMutation: "mutation" } },
-    customEngine,
-    (request) => methods.push(request.method),
-  );
-  try {
-    const discovery = await fetchDiscovery(base);
-    assertEquals(discovery.builtins, ["Date", "CustomMutation"]);
-    assertEquals(discovery.markers, {
-      ...EXPECTED_MARKERS,
-      CustomMutation: "mutation",
-    });
-
-    // The server enforces the explicitly supplied custom marker kind too.
-    const getResponse = await fetch(`${base}/Graph.custom`);
-    assertEquals(getResponse.status, 405);
-
-    const client = await createStandardClient(base);
-    methods.length = 0;
-    assertEquals(await client.exec<boolean>(["Graph", "custom"], ["ok"]), true);
-    // The custom marker kind comes from the discovery markers map and makes
-    // the schema-less client use POST.
-    assertEquals(methods, ["POST"]);
-  } finally {
-    await shutdown();
-  }
-});
-
 test("standard: custom codec advertised by name works with client codecs override", async () => {
   const wrappedCodec = {
     name: "wrapped",
@@ -743,8 +629,7 @@ test("standard: custom codec advertised by name works with client codecs overrid
   try {
     const discovery = await fetchDiscovery(base);
     assertEquals(discovery.codec, "wrapped");
-    // An opaque codec without wireTypes metadata advertises null.
-    assertEquals(discovery.wireTypes, null);
+    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
     const err = await assertRejects(() => createStandardClient(base));
     assertStringIncludes((err as Error).message, 'Unsupported codec "wrapped"');
@@ -779,21 +664,23 @@ test("standard: fetchDiscovery validates protocol version and document structure
 
   const invalidDocs: [string, Record<string, unknown>][] = [
     ["empty codec", baseDiscovery({ codec: "" })],
-    ["string wireTypes", baseDiscovery({ wireTypes: "date" })],
-    ["number wireType", baseDiscovery({ wireTypes: [1] })],
-    ["empty wireType", baseDiscovery({ wireTypes: [""] })],
-    ["string builtins", baseDiscovery({ builtins: "nope" })],
-    ["old builtins object shape", baseDiscovery({ builtins: [{ name: "Date" }] })],
-    ["number builtin", baseDiscovery({ builtins: [1] })],
-    ["empty builtin name", baseDiscovery({ builtins: [""] })],
-    ["duplicate builtin name", baseDiscovery({ builtins: ["Date", "Date"] })],
-    ["array markers", baseDiscovery({ markers: [] })],
-    ["null markers", baseDiscovery({ markers: null })],
-    ["string markers", baseDiscovery({ markers: "query" })],
-    ["invalid marker kind", baseDiscovery({ markers: { QueryResult: "bogus" } })],
-    ["non-string marker kind", baseDiscovery({ markers: { QueryResult: 1 } })],
-    ["empty marker name", baseDiscovery({ markers: { "": "query" } })],
+    [
+      "missing codec",
+      (() => {
+        const doc = baseDiscovery();
+        delete (doc as Record<string, unknown>).codec;
+        return doc;
+      })(),
+    ],
     ["missing api types", baseDiscovery({ api: { entries: [] } })],
+    [
+      "missing api",
+      (() => {
+        const doc = baseDiscovery();
+        delete (doc as Record<string, unknown>).api;
+        return doc;
+      })(),
+    ],
   ];
   for (const [label, doc] of invalidDocs) {
     const server = await startDocServer(doc);
@@ -808,92 +695,36 @@ test("standard: fetchDiscovery validates protocol version and document structure
       await server.shutdown();
     }
   }
-
-  const missingWireTypes = baseDiscovery();
-  delete (missingWireTypes as Record<string, unknown>).wireTypes;
-  const missingServer = await startDocServer(missingWireTypes);
-  try {
-    const err = await assertRejects(() => fetchDiscovery(missingServer.base));
-    assertStringIncludes((err as Error).message, "missing wireTypes");
-  } finally {
-    await missingServer.shutdown();
-  }
-
-  const missingMarkers = baseDiscovery();
-  delete (missingMarkers as Record<string, unknown>).markers;
-  const missingMarkersServer = await startDocServer(missingMarkers);
-  try {
-    const err = await assertRejects(() => fetchDiscovery(missingMarkersServer.base));
-    assertStringIncludes((err as Error).message, "missing markers");
-  } finally {
-    await missingMarkersServer.shutdown();
-  }
 });
 
 test("standard: discovery accepts unknown extra fields for forward compatibility", async () => {
   const server = await startDocServer({
     ...baseDiscovery(),
     futureField: { nested: true },
-    builtins: ["QueryResult", "Date", "ExtraBuiltin"],
-    markers: { ...EXPECTED_MARKERS, CustomMarker: "stream" },
   });
   try {
     const client = await createStandardClient(server.base);
     assertEquals((client.discovery as unknown as { futureField?: unknown }).futureField, {
       nested: true,
     });
-    assertEquals(client.discovery.builtins, ["QueryResult", "Date", "ExtraBuiltin"]);
-    assertEquals(client.discovery.markers, {
-      ...EXPECTED_MARKERS,
-      CustomMarker: "stream",
-    });
+    assertEquals(Object.keys(client.discovery).sort(), [
+      "api",
+      "codec",
+      "futureField",
+      "protocolVersion",
+    ]);
   } finally {
     await server.shutdown();
   }
 });
 
-test("standard: client rejects unsupported codecs, non-empty json wire types and unsupported wire tags", async () => {
-  const unsupportedCodec = await startDocServer(
-    baseDiscovery({ codec: "custom-unknown", wireTypes: null }),
-  );
+test("standard: client rejects unsupported codecs", async () => {
+  const unsupportedCodec = await startDocServer(baseDiscovery({ codec: "custom-unknown" }));
   try {
     const err = await assertRejects(() => createStandardClient(unsupportedCodec.base));
     assertStringIncludes((err as Error).message, 'Unsupported codec "custom-unknown"');
   } finally {
     await unsupportedCodec.shutdown();
-  }
-
-  const jsonWithTags = await startDocServer(baseDiscovery({ codec: "json", wireTypes: ["date"] }));
-  try {
-    const err = await assertRejects(() => createStandardClient(jsonWithTags.base));
-    assertStringIncludes((err as Error).message, 'Unsupported wire type "date"');
-  } finally {
-    await jsonWithTags.shutdown();
-  }
-
-  const webWithUnknownTag = await startDocServer(
-    baseDiscovery({ codec: "web", wireTypes: ["bogus"] }),
-  );
-  try {
-    const err = await assertRejects(() => createStandardClient(webWithUnknownTag.base));
-    assertStringIncludes((err as Error).message, 'Unsupported wire type "bogus"');
-  } finally {
-    await webWithUnknownTag.shutdown();
-  }
-
-  const numberAdvertised = await startDocServer(
-    baseDiscovery({ codec: "web", wireTypes: ["number"] }),
-  );
-  try {
-    const identity = { encode: (value: unknown) => value, decode: (value: unknown) => value };
-    const err = await assertRejects(() =>
-      createStandardClient(numberAdvertised.base, {
-        codecs: { web: { ...identity, wireTypes: [] } },
-      }),
-    );
-    assertStringIncludes((err as Error).message, 'Unsupported wire type "number"');
-  } finally {
-    await numberAdvertised.shutdown();
   }
 });
 
@@ -960,7 +791,7 @@ test("standard: malformed requests and invalid raw tags return 400 with codec-en
   }
 });
 
-test("standard: json codec is permissive identity and discovery advertises no wire types", async () => {
+test("standard: json codec is permissive identity", async () => {
   const { base, shutdown } = await startStandardServer({
     basePath: "/api",
     codec: jsonCodec,
@@ -968,7 +799,7 @@ test("standard: json codec is permissive identity and discovery advertises no wi
   try {
     const discovery = await fetchDiscovery(base);
     assertEquals(discovery.codec, "json");
-    assertEquals(discovery.wireTypes, []);
+    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
     const client = await createStandardClient(base);
     assertEquals(await client.exec(["Graph", "aQuery"], ["foo", 1]), {
@@ -1007,7 +838,7 @@ test("standard: json codec is permissive identity and discovery advertises no wi
   }
 });
 
-test("standard: explicit codec advertises its own wireTypes without graph coverage checks", async () => {
+test("standard: explicit codec is advertised by name without graph coverage checks", async () => {
   const limitedCodec = createStandardCodec({
     name: "limited",
     includeDefaults: false,
@@ -1020,9 +851,7 @@ test("standard: explicit codec advertises its own wireTypes without graph covera
   try {
     const discovery = await fetchDiscovery(base);
     assertEquals(discovery.codec, "limited");
-    assertEquals(discovery.wireTypes, ["date"]);
-    assertEquals(discovery.builtins, EXPECTED_BUILTINS);
-    assertEquals(discovery.markers, EXPECTED_MARKERS);
+    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
     const unknownCodec = await assertRejects(() => createStandardClient(base));
     assertStringIncludes((unknownCodec as Error).message, 'Unsupported codec "limited"');
@@ -1144,20 +973,19 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
 
   const pointDiscovery = createStandardDiscovery(pointEngine, { codec: pointCodec });
   const baseDiscoveryDoc = createStandardDiscovery(engine);
-  assertEquals(pointDiscovery.wireTypes, [...EXPECTED_DEFAULT_WIRE_TYPES, "point"]);
-  assertEquals(baseDiscoveryDoc.wireTypes, EXPECTED_DEFAULT_WIRE_TYPES);
-  assertEquals(baseDiscoveryDoc.builtins, EXPECTED_BUILTINS);
-  assertEquals(pointDiscovery.builtins, [...EXPECTED_BUILTINS, "Point"]);
+  assertEquals(Object.keys(pointDiscovery).sort(), ["api", "codec", "protocolVersion"]);
+  assertEquals(Object.keys(baseDiscoveryDoc).sort(), ["api", "codec", "protocolVersion"]);
+  assertEquals(pointDiscovery.codec, "web");
+  assertEquals(baseDiscoveryDoc.codec, "web");
   assertEquals(pointDiscovery === baseDiscoveryDoc, false);
   // Discovery caching is keyed by engine and codec identity.
   assertEquals(
     createStandardDiscovery(pointEngine, { codec: pointCodec }) === pointDiscovery,
     true,
   );
-  const overrideDiscovery = createStandardDiscovery(pointEngine, {
-    codec: pointCodec,
-    wireTypes: ["point"],
-  });
-  assertEquals(overrideDiscovery.wireTypes, ["point"]);
-  assertEquals(overrideDiscovery === pointDiscovery, false);
+  const sameNameOtherCodec = createStandardCodec({ wireTypes: [pointWire] });
+  assertEquals(
+    createStandardDiscovery(pointEngine, { codec: sameNameOtherCodec }) === pointDiscovery,
+    false,
+  );
 });

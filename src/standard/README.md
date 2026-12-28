@@ -11,8 +11,8 @@ the [web transport](../transports/web/README.md), the strict
 > discovery document describing the API.
 
 A client that knows nothing about the API can fetch that document, discover the
-endpoint paths, argument/return types, codec, advertised wire tags, builtin
-names and endpoint marker kinds, and call the API using raw paths and arguments.
+codec and API graph (endpoint paths, argument/return types and type
+declarations), and call the API using raw paths and arguments.
 
 ## Discovery document (protocol v2)
 
@@ -22,21 +22,6 @@ With the transport mounted at `/api`, `GET /api` (or `GET /api/`) returns:
 {
   "protocolVersion": 2,
   "codec": "web",
-  "wireTypes": [
-    "date",
-    "bigint",
-    "url",
-    "regexp",
-    "number",
-    "temporal",
-    "undefined"
-  ],
-  "builtins": ["Date", "QueryResult", "MutationResult", "StreamResult"],
-  "markers": {
-    "QueryResult": "query",
-    "MutationResult": "mutation",
-    "StreamResult": "stream"
-  },
   "api": {
     "entries": [],
     "types": []
@@ -47,35 +32,25 @@ With the transport mounted at `/api`, `GET /api` (or `GET /api/`) returns:
 - **`protocolVersion`** versions the discovery protocol itself. It is `2` and
   exported as `STANDARD_PROTOCOL_VERSION` from
   `@dldc/ts-api/standard/types`. Clients reject versions they do not
-  know with `Unsupported standard protocol version ...`.
+  know with `Unsupported standard protocol version ...`. The standard wire
+  types and endpoint marker kinds are fixed by the protocol version and are not
+  repeated in the document.
 - **`codec`** is the name of the codec used for endpoint calls (not for the
   discovery document itself). It is `"web"` by default (the strict zenjson
-  codec using the standard wire types plus any explicit `wireTypes` option),
-  and can be `"json"` or a custom named codec.
-- **`wireTypes`** is the full wire-tag list advertised by the server codec:
-  `["date", "bigint", "url", "regexp", "number", "temporal", "undefined"]` plus
-  any custom `wireTypes` for the derived `"web"` codec, `[]` for `"json"`, or
-  `null` for an opaque custom codec that does not expose a wire-tag registry.
-  `createStandardDiscovery` can override it explicitly.
-- **`builtins`** lists the names of every builtin registered in the parsed graph
-  as a `string[]` (unique, non-empty names, in registration order). Builtins are
-  validation-only and carry no wire or transport metadata.
-- **`markers`** maps endpoint marker builtin names to `"query"`, `"mutation"` or
-  `"stream"`. It defaults to `QueryResult` → `"query"`, `MutationResult` →
-  `"mutation"`, `StreamResult` → `"stream"`, merged with any server `markers`
-  override.
+  codec using the standard wire types), and can be `"json"` or a custom named
+  codec.
 - **`api`** is the serializable `ApiTree` produced by
   `extractApi(graph, engine.entries)`: one entry namespace per configured
   entry, with all nested endpoints, arguments, return types, doc comments and
   top-level type declarations. Generic type arguments are preserved in
   `params`, including on builtins such as `QueryResult<Todo>`, `Page<T>` or
-  `Date`.
+  `Date`. Builtins are part of the graph as `{ kind: "builtin", name, params }`
+  nodes, not separate discovery metadata.
 
 The discovery document is **always plain JSON**, independent of the endpoint
 codec, so a client can read it before it knows which codec the API uses. A
 non-`GET` request on the discovery URL is rejected with `405` and an
-`Allow: GET` header. Discovery is cached per engine (and per codec/`wireTypes`
-configuration).
+`Allow: GET` header. Discovery is cached per engine and codec identity.
 
 Every other path is handled by the web transport's `handleWeb` exactly as usual
 (GET/POST/SSE rules, GET self-check + POST fallback, codec decoding/encoding,
@@ -102,10 +77,9 @@ resolver helpers, so the schema, parse and resolver setup is identical to the
   `createBuiltins({ ...standardBuiltins, Name: null })`.
 - Resolve with `queryResolver`, `mutationResolver`, `streamResolver` from
   `@dldc/ts-api/transports/web/resolvers`.
-- Custom endpoint marker kinds are passed explicitly to `handleWeb` /
-  `handleStandard` / `createStandardDiscovery` via the `markers` option. For
-  example, register a plain validation-only `CustomMutation` builtin and pass
-  `markers: { CustomMutation: "mutation" }`.
+- Endpoint marker kinds in the standard preset are fixed to the standard three
+  markers below. Custom marker kinds are a web-transport feature configured via
+  `handleWeb`'s `markers` option, not part of the standard preset contract.
 
 ```ts
 // schema.ts
@@ -122,10 +96,10 @@ export interface Graph {
 }
 ```
 
-Each endpoint's return wrapper is matched against the discovery `markers`
-mapping; schema-less clients use that mapping to choose GET/POST query, POST
-mutation or SSE stream handling. Marker kinds default to the three marker names
-above and can be overridden or extended via `markers`.
+Each endpoint's return wrapper is matched against the standard marker kinds
+(`QueryResult` → `"query"`, `MutationResult` → `"mutation"`, `StreamResult` →
+`"stream"`); the standard server and schema-less clients both use those fixed
+markers to choose GET/POST query, POST mutation or SSE stream handling.
 
 ## Server
 
@@ -159,7 +133,6 @@ async function handler(request: Request): Promise<Response> {
     // `codec` is optional: the default "web" codec uses the strict standard
     // wire types plus any explicit `wireTypes` option below.
     // wireTypes: [pointWire],
-    // markers: { CustomMutation: "mutation" },
   });
 }
 ```
@@ -171,25 +144,27 @@ async function handler(request: Request): Promise<Response> {
 - **`extendsCtx`** — forwarded to `engine.run` / `engine.runIterable` to inject
   request-scoped data (e.g. the authenticated user).
 - **`maxBodyBytes`** / **`maxUrlLength`** — forwarded to `handleWeb` (413/414).
-- **`markers`** — optional endpoint marker overrides mapping marker builtin
-  names to `"query"`, `"mutation"` or `"stream"`, merged with the web defaults;
-  used for both discovery and endpoint enforcement.
 - **`codec`** — a named `TStandardCodec` used for endpoint calls. Its `name` is
   advertised in the discovery document. If omitted, `handleStandard` derives
   `createStandardCodec({ temporal: options.temporal, wireTypes: options.wireTypes })`,
   which has the strict standard wire types plus any explicit custom wire
   descriptors. There is no graph introspection or fail-fast graph tag coverage
-  check: an explicit codec simply advertises its own `wireTypes` list.
+  check.
 - **`wireTypes`** — extra custom `TWireType` descriptors enabled by the derived
-  `"web"` codec. Only used when no explicit `codec` is provided.
+  `"web"` codec. Only used when no explicit `codec` is provided. Custom wire
+  descriptors are not advertised in discovery; clients must supply matching
+  descriptors or a custom codec.
 - **`temporal`** — optional `TTemporalNamespace` passed to the derived codec so
   `Temporal.*` values can be restored without `globalThis.Temporal`.
 
+The standard preset uses the fixed standard endpoint marker kinds
+(`QueryResult`, `MutationResult`, `StreamResult`); `markers` overrides are
+available on `handleWeb` for the raw web transport but are not accepted by
+`handleStandard`.
+
 `createStandardDiscovery(engine, options?)` returns the v2 discovery document
-directly (cached per engine for the default codec/no overrides).
-`options.codec` overrides the codec whose name/capabilities are advertised;
-`options.wireTypes` (`readonly string[] | null`) overrides the advertised
-`wireTypes` list; `options.markers` overrides the endpoint marker mapping.
+directly (cached per engine and codec identity). `options.codec` overrides the
+advertised codec.
 
 With a Hono-style router, mount a single route for the base URL and all
 endpoint paths:
@@ -272,7 +247,7 @@ Everything is exported from `@dldc/ts-api/standard/codecs`:
 No codec configuration is needed for `Date`, `Temporal`, `BigInt`, `URL`,
 `RegExp`, `-0`, `undefined` and friends; the standard server derives the
 `"web"` codec from the standard wire types (plus explicit `wireTypes`) and the
-client auto-builds it from discovery:
+client auto-builds it from the advertised codec name:
 
 ```ts
 const value = {
@@ -329,18 +304,18 @@ const graph = parse(source, {
 // Server: derived "web" codec has standard defaults + "point".
 return handleStandard(engine, request, { basePath: "/api", wireTypes: [pointWire] });
 
-// Client: supply the same descriptor when auto-building "web" from discovery.
+// Client: supply the same descriptor when auto-building the advertised "web" codec.
 const client = await createStandardClient(baseUrl, { wireTypes: [pointWire] });
 ```
 
-`handleStandard` advertises the derived codec's full `wireTypes` list (standard
-defaults plus `point`). If discovery advertises a tag the client codec does not
-support, client creation fails fast with `Unsupported wire type "<tag>"`.
-Web/http/sse codecs are explicit on both sides: pass the same
-`createStandardCodec({ wireTypes: [pointWire] })` instance (or equivalent) to
-the client and server. The standard server's derived codec is cached per engine
-and `wireTypes` array identity, so repeated requests with the same array reuse
-the same codec/discovery while distinct arrays stay isolated.
+Custom wire descriptors are not included in the discovery document: the
+standard wire types are fixed by the protocol version, so a client without the
+matching descriptor cannot encode/decode custom values. Web/http/sse codecs are
+explicit on both sides: pass the same `createStandardCodec({ wireTypes:
+[pointWire] })` instance (or equivalent) to the client and server. The standard
+server's derived codec is cached per engine and `wireTypes` array identity, so
+repeated requests with the same array reuse the same codec while distinct
+arrays stay isolated.
 
 ### Explicit codecs
 
@@ -355,14 +330,14 @@ import {
 // Same as omitting `codec` (derived from standard wire types + options.wireTypes).
 return handleStandard(engine, request, { basePath: "/api" });
 
-// Plain JSON only. Discovery advertises codec "json" and wireTypes [].
+// Plain JSON only. Discovery advertises codec "json".
 return handleStandard(engine, request, { basePath: "/api", codec: jsonCodec });
 
 // Custom strict codec with extra wire descriptors.
 const custom = createStandardCodec({ wireTypes: [pointWire] });
 return handleStandard(engine, request, { basePath: "/api", codec: custom });
 
-// Opaque custom codec advertised as "wrapped" (wireTypes discover as null).
+// Custom codec advertised by name as "wrapped"; clients supply it via codecs.
 const wrappedCodec = {
   name: "wrapped",
   encode: (value: unknown) => ({ wrapped: value }),
@@ -382,12 +357,10 @@ Two functions are exported from
 `@dldc/ts-api/standard/client`:
 
 - **`fetchDiscovery(baseUrl, init?)`** — performs `GET baseUrl` and strictly
-  validates the document (`protocolVersion === 2`, non-empty codec string,
-  `wireTypes` array of non-empty strings or `null`, `builtins` array of unique
-  non-empty strings, required plain-object `markers` mapping marker names to
-  `"query" | "mutation" | "stream"`, and `api` tree). Unknown extra fields are
-  accepted for forward compatibility. Non-2xx/network failures throw a
-  `TransportError` with `status`/`body`/`code`/`message`.
+  validates the document (`protocolVersion === 2`, non-empty codec string, and
+  `api` tree). Unknown extra fields are accepted for forward compatibility.
+  Non-2xx/network failures throw a `TransportError` with
+  `status`/`body`/`code`/`message`.
 - **`createStandardClient(baseUrl, options?)`** — fetches discovery, resolves
   the advertised codec and returns a schema-less client with raw `exec` /
   `stream` methods:
@@ -401,7 +374,7 @@ import {
 const baseUrl = "https://api.example.com/api";
 
 const discovery = await fetchDiscovery(baseUrl);
-console.log(discovery.protocolVersion, discovery.codec, discovery.wireTypes);
+console.log(discovery.protocolVersion, discovery.codec);
 
 const client = await createStandardClient(baseUrl);
 
@@ -434,22 +407,21 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 ### Automatic codec resolution
 
 - `"web"` → `options.codecs.web` if supplied, otherwise
-  `createStandardCodec({ temporal, wireTypes, allowTags: discovery.wireTypes ?? undefined, maxDepth, maxNodes })`.
-  Advertised wire tags not supported by the resolved codec fail fast with
-  `Unsupported wire type "<tag>"`.
-- `"json"` → `jsonCodec` (or `options.codecs.json`); rejects non-empty
-  `wireTypes` with `Unsupported wire type "<tag>"`.
+  `createStandardCodec({ temporal, wireTypes, maxDepth, maxNodes })`. Wire
+  types are standard for the protocol version, so they are not read from
+  discovery; supply custom `wireTypes` (or a custom codec) when needed.
+- `"json"` → `jsonCodec` (or `options.codecs.json`).
 - any other name → requires `options.codecs[name]`, else
   `Unsupported codec "<name>"`.
 
-Endpoint kinds are resolved from `apiEndpointKinds(discovery.api, discovery.markers)` —
-the discovery `markers` mapping, not builtin metadata:
+Endpoint kinds are resolved from `apiEndpointKinds(discovery.api, WEB_MARKER_KINDS)` —
+the standard marker mapping, not discovery metadata or builtin metadata:
 
-- query → `exec` uses GET with defensive AQF self-check and POST fallback.
-- mutation → `exec` uses POST.
-- stream → `exec` rejects with a hint to use `stream()`; `stream` uses SSE.
-- custom markers work automatically as long as the server advertised them in
-  `discovery.markers` (maintained via the server's `markers` option).
+- query (`QueryResult`) → `exec` uses GET with defensive AQF self-check and POST fallback.
+- mutation (`MutationResult`) → `exec` uses POST.
+- stream (`StreamResult`) → `exec` rejects with a hint to use `stream()`; `stream` uses SSE.
+- custom markers are a web-transport feature and are not part of the standard
+  preset.
 
 Schema-less decode is strict codec decode: unknown/invalid tags, non-JSON
 payloads, malformed envelopes and exceeded depth/node limits are rejected
@@ -464,6 +436,8 @@ errors are `error` events decoded with the codec).
 - `fetchDiscovery` rejects unknown protocol versions with
   `Unsupported standard protocol version ...`; protocol v1 clients fail
   clearly against v2 servers.
+- The protocol version fixes the standard wire types and endpoint marker kinds;
+  the document only advertises the codec name and API graph.
 - The document deliberately does not include the ts-api package version; the
   protocol version describes the stable discovery/transport contract clients
   rely on.

@@ -1,18 +1,17 @@
 import { ARGS, PATH } from "../client/constants.ts";
 import type { TQuery } from "../client/query.types.ts";
 import type { ApiTree } from "../server/extract.ts";
-import { apiEndpointKinds, endpointPathKey, isTransportKind } from "../transports/core/endpoint.ts";
+import { apiEndpointKinds, endpointPathKey } from "../transports/core/endpoint.ts";
 import { checkResponse } from "../transports/core/errors.ts";
 import { execMutation, execQuery, execStream } from "../transports/web/client.ts";
-import type {
-  MutationResult,
-  QueryResult,
-  StreamResult,
-  TWebCodec,
-  TWebEndpointKind,
+import {
+  WEB_MARKER_KINDS,
+  type MutationResult,
+  type QueryResult,
+  type StreamResult,
+  type TWebCodec,
 } from "../transports/web/types.ts";
 import {
-  CodecError,
   createStandardCodec,
   jsonCodec,
   type TStandardCodec,
@@ -70,52 +69,6 @@ function parseDiscovery(value: unknown): TStandardDiscovery {
   if (typeof value.codec !== "string" || value.codec.trim().length === 0) {
     throw new Error("Invalid standard discovery document: codec must be a non-empty string");
   }
-  if (!("wireTypes" in value) || value.wireTypes === undefined) {
-    throw new Error("Invalid standard discovery document: missing wireTypes");
-  }
-  const wireTypes = parseWireTypes(value.wireTypes, "wireTypes");
-  if (!Array.isArray(value.builtins)) {
-    throw new Error(
-      "Invalid standard discovery document: builtins must be an array of unique non-empty strings",
-    );
-  }
-  const builtins: string[] = value.builtins.map((item, index) => {
-    if (typeof item !== "string" || item.trim().length === 0) {
-      throw new Error(
-        `Invalid standard discovery document: builtins[${index}] must be a non-empty string`,
-      );
-    }
-    return item;
-  });
-  const seenBuiltins = new Set<string>();
-  for (const builtin of builtins) {
-    if (seenBuiltins.has(builtin)) {
-      throw new Error(`Invalid standard discovery document: duplicate builtin name "${builtin}"`);
-    }
-    seenBuiltins.add(builtin);
-  }
-  if (!("markers" in value) || value.markers === undefined) {
-    throw new Error("Invalid standard discovery document: missing markers");
-  }
-  if (!isPlainObject(value.markers)) {
-    throw new Error(
-      'Invalid standard discovery document: markers must be a plain object mapping marker names to "query", "mutation" or "stream"',
-    );
-  }
-  const markers: Record<string, TWebEndpointKind> = {};
-  for (const [name, kind] of Object.entries(value.markers)) {
-    if (name.trim().length === 0) {
-      throw new Error(
-        "Invalid standard discovery document: marker names must be non-empty strings",
-      );
-    }
-    if (!isTransportKind(kind)) {
-      throw new Error(
-        `Invalid standard discovery document: marker "${name}" must be "query", "mutation" or "stream"`,
-      );
-    }
-    markers[name] = kind;
-  }
   if (
     !isRecord(value.api) ||
     !Array.isArray(value.api.entries) ||
@@ -127,42 +80,12 @@ function parseDiscovery(value: unknown): TStandardDiscovery {
     ...value,
     protocolVersion: STANDARD_PROTOCOL_VERSION,
     codec: value.codec,
-    wireTypes,
-    builtins,
-    markers,
     api: value.api as unknown as ApiTree,
   } as TStandardDiscovery;
 }
 
-function parseWireTypes(value: unknown, field: string): string[] | null {
-  if (value === null) {
-    return null;
-  }
-  if (!Array.isArray(value)) {
-    throw new Error(
-      `Invalid standard discovery document: ${field} must be an array of strings or null`,
-    );
-  }
-  return value.map((tag, index) => {
-    if (typeof tag !== "string" || tag.trim().length === 0) {
-      throw new Error(
-        `Invalid standard discovery document: ${field}[${index}] must be a non-empty string`,
-      );
-    }
-    return tag;
-  });
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  if (!isRecord(value)) {
-    return false;
-  }
-  const proto = Object.getPrototypeOf(value);
-  return proto === Object.prototype || proto === null;
 }
 
 /** Options for {@link createStandardClient}. */
@@ -195,8 +118,8 @@ export interface TStandardClient {
   readonly discovery: TStandardDiscovery;
   /**
    * Execute a query or mutation endpoint by path, returning its decoded
-   * result. Uses the discovery document and its `markers` mapping to choose
-   * GET/URL-encoded args (query) or POST (mutation).
+   * result. Uses the standard endpoint markers to choose GET/URL-encoded args
+   * (query) or POST (mutation).
    */
   exec<T = unknown>(path: string[], args?: unknown[], init?: RequestInit): Promise<T>;
   /**
@@ -217,7 +140,7 @@ export async function createStandardClient(
 ): Promise<TStandardClient> {
   const discovery = await fetchDiscovery(baseUrl, options.init);
   const codec = resolveClientCodec(discovery, options);
-  const endpointKinds = apiEndpointKinds(discovery.api, discovery.markers);
+  const endpointKinds = apiEndpointKinds(discovery.api, WEB_MARKER_KINDS);
 
   return {
     baseUrl,
@@ -250,33 +173,18 @@ function resolveClientCodec(
   if (advertised === "web") {
     const override = options.codecs?.web;
     if (override) {
-      assertSupportsWireTypes(override, discovery.wireTypes);
       return override;
     }
     return createStandardCodec({
       temporal: options.temporal,
       wireTypes: options.wireTypes,
-      allowTags: discovery.wireTypes ?? undefined,
       maxDepth: options.maxDepth,
       maxNodes: options.maxNodes,
     });
   }
   if (advertised === "json") {
-    if (discovery.wireTypes === null) {
-      throw new CodecError('Codec "json" requires an empty wireTypes list, received null', {
-        code: "UnsupportedWireType",
-      });
-    }
-    if (discovery.wireTypes.length > 0) {
-      const tag = discovery.wireTypes[0];
-      throw new CodecError(`Unsupported wire type "${tag}" for codec "json"`, {
-        code: "UnsupportedWireType",
-        tag,
-      });
-    }
     const override = options.codecs?.json;
     if (override) {
-      assertSupportsWireTypes(override, discovery.wireTypes);
       return override;
     }
     return jsonCodec;
@@ -285,31 +193,7 @@ function resolveClientCodec(
   if (!custom) {
     throw new Error(`Unsupported codec "${advertised}"`);
   }
-  assertSupportsWireTypes(custom, discovery.wireTypes);
   return custom;
-}
-
-function assertSupportsWireTypes(
-  codec: TStandardCodec | TWebCodec,
-  advertised: string[] | null,
-): void {
-  if (advertised === null) {
-    return;
-  }
-  const declared = (codec as TStandardCodec).wireTypes;
-  if (declared === null || declared === undefined) {
-    // Opaque custom codec: it does not expose a wire-tag registry.
-    return;
-  }
-  const supported = new Set(declared);
-  for (const tag of advertised) {
-    if (!supported.has(tag)) {
-      throw new CodecError(`Unsupported wire type "${tag}"`, {
-        code: "UnsupportedWireType",
-        tag,
-      });
-    }
-  }
 }
 
 function toQuery<R>(path: string[], args: unknown[]): TQuery<R> {

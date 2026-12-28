@@ -1,7 +1,5 @@
-import { ROOT } from "../server/constants.ts";
 import type { TEngine } from "../server/engine.ts";
 import { extractApi, type ApiTree } from "../server/extract.ts";
-import { resolveWebMarkerKinds, type TWebMarkerKinds } from "../transports/web/types.ts";
 import { handleWeb, type TWebHandleOptions } from "../transports/web/server.ts";
 import {
   createStandardCodec,
@@ -15,7 +13,7 @@ import {
 } from "./types.ts";
 
 /** Options for {@link handleStandard}. */
-export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec"> {
+export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec" | "markers"> {
   /**
    * The codec used to encode/decode endpoint calls. Its `name` is advertised
    * as `codec` in the discovery document.
@@ -123,30 +121,10 @@ function getDerivedCodec(
   return createStandardCodec({ temporal });
 }
 
-interface TDiscoveryOptions {
-  wireTypes?: readonly string[] | null;
-  markers?: TWebMarkerKinds;
-}
-
-function buildDiscovery(
-  engine: TEngine,
-  codec: TStandardCodec,
-  options: TDiscoveryOptions = {},
-): TStandardDiscovery {
-  const wireTypes =
-    options.wireTypes !== undefined
-      ? options.wireTypes === null
-        ? null
-        : [...options.wireTypes]
-      : codec.wireTypes === null || codec.wireTypes === undefined
-        ? null
-        : [...codec.wireTypes];
+function buildDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDiscovery {
   return {
     protocolVersion: STANDARD_PROTOCOL_VERSION,
     codec: codec.name,
-    wireTypes,
-    builtins: engine.graph[ROOT].builtins.map((builtin) => builtin.name),
-    markers: { ...resolveWebMarkerKinds(options.markers) },
     api: getApiTree(engine),
   };
 }
@@ -169,31 +147,21 @@ function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDi
  * engine.
  *
  * The document is always plain JSON, independent of the codec used for
- * endpoint calls. `codec` advertises the codec name, `wireTypes` lists the
- * wire tags enabled by the codec (or `null` for opaque codecs), `builtins`
- * lists registered builtin names and `markers` maps endpoint marker builtins
- * to their transport kinds.
+ * endpoint calls. It contains only the protocol version, the codec name and
+ * the API tree. The standard wire types and endpoint marker kinds are fixed by
+ * the protocol version, and builtins are represented in the API tree.
  *
  * @param engine The engine to describe.
  * @param options Optional codec override (defaults to the derived `"web"`
- *   codec), an optional explicit `wireTypes` metadata override, and optional
- *   endpoint marker overrides.
+ *   codec).
  */
 export function createStandardDiscovery(
   engine: TEngine,
   options: {
     codec?: TStandardCodec;
-    wireTypes?: readonly string[] | null;
-    markers?: TWebMarkerKinds;
   } = {},
 ): TStandardDiscovery {
   const codec = options.codec ?? getDerivedCodec(engine);
-  if (options.wireTypes !== undefined || options.markers !== undefined) {
-    return buildDiscovery(engine, codec, {
-      wireTypes: options.wireTypes,
-      markers: options.markers,
-    });
-  }
   return getCachedDiscovery(engine, codec);
 }
 
@@ -207,17 +175,14 @@ export function createStandardDiscovery(
  * {
  *   "protocolVersion": 2,
  *   "codec": "web",
- *   "wireTypes": ["date", "bigint", "url", "regexp", "number", "temporal", "undefined"],
- *   "builtins": ["Date", "QueryResult", "MutationResult", "StreamResult"],
- *   "markers": { "QueryResult": "query", "MutationResult": "mutation", "StreamResult": "stream" },
  *   "api": { "entries": [], "types": [] }
  * }
  * ```
  *
  * Every other request is delegated to the web transport's {@link handleWeb},
  * so endpoints are called exactly as with the web transport (including its
- * GET/POST/SSE rules, GET self-check/POST fallback, codec handling, limits and
- * status mapping).
+ * GET/POST/SSE rules, GET self-check/POST fallback, standard marker kinds,
+ * codec handling, limits and status mapping).
  *
  * @param engine The engine instance used to run the query.
  * @param request The request to handle.
@@ -237,21 +202,17 @@ export async function handleStandard(
         { status: 405, headers: { Allow: "GET" } },
       );
     }
-    const discovery =
-      options.markers !== undefined
-        ? buildDiscovery(engine, codec, { markers: options.markers })
-        : getCachedDiscovery(engine, codec);
-    return Response.json(discovery);
+    return Response.json(getCachedDiscovery(engine, codec));
   }
 
   const {
     codec: _codec,
     temporal: _temporal,
     wireTypes: _wireTypes,
-    markers,
+    markers: _markers,
     ...webOptions
-  } = options;
-  return handleWeb(engine, request, { ...webOptions, markers, codec });
+  } = options as TStandardHandleOptions & { markers?: unknown };
+  return handleWeb(engine, request, { ...webOptions, codec });
 }
 
 function normalizeBasePath(basePath?: string): string {

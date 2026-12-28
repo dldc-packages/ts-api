@@ -15,14 +15,15 @@ and this project adheres to
   `@jsonurl/jsonurl` dependencies are gone. `standardCodecs` is now
   `{ web, json }`.
 - **Standard discovery protocol v2.** `STANDARD_PROTOCOL_VERSION` is `2` and
-  discovery documents are now
-  `{ protocolVersion, codec, wireTypes, builtins, markers, api }`. Protocol v1
+  discovery documents are now `{ protocolVersion, codec, api }`. Protocol v1
   clients fail with a clear unsupported-version error against v2 servers. The
-  new `"web"` codec's wire format is not SuperJSON-compatible.
-  `wireTypes` is the server codec's full advertised tag list (`string[] | null`),
-  `builtins` is a `string[]` of registered builtin names (the previous
-  structured builtin-info type is removed), and `markers` maps endpoint marker
-  names to `"query" | "mutation" | "stream"`.
+  new `"web"` codec's wire format is not SuperJSON-compatible. Standard wire
+  types and endpoint marker kinds (`QueryResult` → `"query"`, `MutationResult`
+  → `"mutation"`, `StreamResult` → `"stream"`) are fixed by the protocol
+  version and are not sent in discovery. Builtins are part of the API graph as
+  `{ kind: "builtin", name, params }` nodes rather than separate discovery
+  metadata. Custom wire descriptors remain explicit codec configuration on
+  both server and client.
 - **Builtins are validation-only and web builtins require explicit
   registration.** `builtin({ getSchema })`, `TBuiltinConfig` and
   `TBuiltinStructure` carry only validation schema data — no wire descriptors or
@@ -43,11 +44,11 @@ and this project adheres to
   `@dldc/ts-api/standard/codecs` (not from
   `@dldc/ts-api/server`). `createStandardCodec({ wireTypes })` accepts custom
   wire descriptors (there is no `builtins` codec option); the standard server
-  accepts `wireTypes` to extend its derived `"web"` codec. Endpoint marker kinds
-  are owned by the web transport (`WEB_MARKER_KINDS`,
-  `resolveWebMarkerKinds`, `webKindFromStructure` in
+  accepts `wireTypes` to extend its derived `"web"` codec, but they are not
+  advertised in discovery. Endpoint marker kinds are owned by the web transport
+  (`WEB_MARKER_KINDS`, `resolveWebMarkerKinds`, `webKindFromStructure` in
   `@dldc/ts-api/transports/web/types`) and configured via the `markers` option
-  on `handleWeb`, `handleStandard` and `createStandardDiscovery`.
+  on `handleWeb`; the standard preset uses the fixed standard marker kinds.
 - **Standard preset moved out of transports.** The preset now lives in
   `src/standard` with public subpaths `@dldc/ts-api/standard/{client,codecs,server,types}`
   (replacing `@dldc/ts-api/transports/standard/*`). It is not a transport:
@@ -68,12 +69,12 @@ and this project adheres to
   codec-encoded error payloads, typed `TransportError` status/body/code/message
   surfacing, and configurable body/URL limits (413/414).
 - **Independent wire descriptor and marker APIs**: explicit `wireTypes` on
-  codecs / standard server, `markers` overrides on web/standard servers and
-  discovery, strict duplicate/invalid wire-tag validation at codec construction,
-  and per-codec/per-`wireTypes` caching and isolation.
+  codecs / standard server, `markers` overrides on the web server, strict
+  duplicate/invalid wire-tag validation at codec construction, and
+  per-codec/per-`wireTypes` caching and isolation.
 - **Schema-less standard client** with strict discovery validation, automatic
-  codec/allowlist resolution, discovery-marker endpoint kind detection (including
-  custom marker mappings), and depth/node limit enforcement.
+  codec resolution, standard-marker endpoint kind detection, and depth/node
+  limit enforcement.
 
 ### Changed
 

@@ -17,7 +17,8 @@ import {
 
 /**
  * A web-transport codec with a stable name and optional wire-type capability
- * list advertised by the standard discovery document.
+ * list. The standard `"web"` codec's wire types are fixed by the protocol
+ * version; custom wire types are configured explicitly on both sides.
  */
 export interface TStandardCodec extends TCodec {
   readonly name: string;
