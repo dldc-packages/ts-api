@@ -2,16 +2,16 @@
  * The pokedex server.
  *
  * It builds the engine (see `graph.ts`, `resolvers.ts`, `database.ts`) and
- * serves the web transport over HTTP: a single `handleWeb` route for `/api/*`
- * handles GET queries, POST mutations and SSE streams. Every value is
- * encoded/decoded with `standardCodec`.
+ * serves the API with the standard preset: `handleStandard` serves discovery
+ * on `GET /api` and delegates `/api/*` to the web transport for GET queries,
+ * POST mutations and SSE streams. The derived default `"web"` codec encodes
+ * and decodes every value with the strict standard zenjson custom types.
  */
 import { createServer, type Server } from "node:http";
 import { type AddressInfo } from "node:net";
 import { pathToFileURL } from "node:url";
 import { createEngine } from "../../../src/server/mod.ts";
-import { standardCodec } from "../../../src/standard/codecs.ts";
-import { handleWeb } from "../../../src/transports/web/server.ts";
+import { handleStandard } from "../../../src/standard/server.ts";
 import { graph } from "./graph.ts";
 import { resolvers } from "./resolvers.ts";
 
@@ -22,20 +22,19 @@ const engine = createEngine({
 });
 
 /**
- * Handle any request targeting `/api/*`. `handleWeb` picks the right behaviour
- * from the request: the endpoint path travels in the URL, the args come from
- * the JsonURL query string (GET) or the JSON body (POST), and streams are
- * selected by `Accept: text/event-stream` — all `codec.decode`'d first.
+ * Handle any request targeting `/api` or `/api/*`. `handleStandard` serves
+ * the protocol v2 discovery document on `GET /api`; every other request is
+ * delegated to the web transport, which picks the right behaviour from the
+ * request: the endpoint path travels in the URL, the args come from the JsonURL
+ * query string (GET) or the JSON body (POST), and streams are selected by
+ * `Accept: text/event-stream` — all decoded with the derived standard codec.
  */
 export async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) {
+  if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
     return new Response("Not found", { status: 404 });
   }
-  return await handleWeb(engine, request, {
-    basePath: "/api",
-    codec: standardCodec,
-  });
+  return await handleStandard(engine, request, { basePath: "/api" });
 }
 
 export interface TPokedexServer {

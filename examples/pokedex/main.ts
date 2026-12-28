@@ -1,7 +1,6 @@
 /**
- * Run the whole pokedex example end-to-end: boot the server on port 8000,
- * run the web-transport + zenjson codec client against it over HTTP, then
- * stop.
+ * Run the whole pokedex example end-to-end: boot the standard preset server on
+ * port 8000, let the discovery client connect over HTTP, then stop.
  *
  *   pnpm example:pokedex
  */

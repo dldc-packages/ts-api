@@ -43,7 +43,7 @@ and this project adheres to
   `temporalCustomType`/`undefinedCustomType` descriptors are exported from
   `@dldc/ts-api/standard/codecs` (not from
   `@dldc/ts-api/server`). `createStandardCodec({ customTypes })` accepts custom
-  custom type descriptors (there is no `builtins` codec option); the standard server
+  type descriptors (there is no `builtins` codec option); the standard server
   accepts `customTypes` to extend its derived `"web"` codec, but they are not
   advertised in discovery. Endpoint marker kinds are fixed by the web transport
   (`WEB_MARKER_KINDS`, `webKindFromStructure` in

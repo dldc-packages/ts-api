@@ -1,16 +1,17 @@
 /**
  * The pokedex schema.
  *
- * This example uses the **web transport**, so every endpoint must be wrapped in
- * one of the three marker types it exposes:
+ * This example uses the **standard preset**, which builds on the web transport,
+ * so every endpoint is wrapped in one of the three standard marker types:
  *
  * - `QueryResult<T>` — served as GET (or POST when the URL would be too long).
  * - `MutationResult<T>` — served as POST.
  * - `StreamResult<T>` — served as Server-Sent Events (POST + SSE).
  *
- * It also uses the `Date` builtin (provided by the web builtin preset registered
- * explicitly in `server/graph.ts`); `caughtAt` survives serialization because both
- * the server and the client use `standardCodec`.
+ * It also uses the `Date` builtin (provided by `standardBuiltins`, registered
+ * explicitly in `server/graph.ts`); `caughtAt` survives serialization because
+ * the server derives its default strict zenjson codec and the client resolves
+ * the same `"web"` codec from discovery.
  */
 
 import type { MutationResult, QueryResult, StreamResult } from "../../src/transports/web/types.ts";

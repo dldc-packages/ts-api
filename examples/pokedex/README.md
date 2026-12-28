@@ -1,17 +1,17 @@
-# Pokedex — web transport + zenjson codec
+# Pokedex — standard preset
 
-A complete ts-api example using the **web transport** (queries + mutations +
-Server-Sent Events streams behind a single HTTP endpoint) combined with
-`standardCodec`, the strict zenjson-backed codec from the **standard preset**,
-so `Date` values survive serialization in both directions. The standard preset
-bundles the web transport, strict zenjson codec, validation-only builtins and
-discovery; this example connects the web transport explicitly and passes its codec
-on both sides. The server and the client are split into separate folders.
+A complete ts-api example using the **standard preset**: `handleStandard`
+serves a protocol v2 discovery document alongside queries, mutations and
+Server-Sent Events streams behind one HTTP base path, while the derived strict
+zenjson codec makes `Date` values survive serialization in both directions. The
+client uses `createStandardClient`, which fetches discovery and resolves the
+advertised codec automatically. The server and client are split into separate
+folders.
 
 ## Run it
 
-Boot the server on `http://localhost:8000/api`, run the client against it, then
-stop:
+Boot the server on `http://localhost:8000/api`, fetch discovery and run the
+client against it, then stop:
 
 ```sh
 pnpm example:pokedex
@@ -23,6 +23,9 @@ Or start just the server (keep it running):
 pnpm example:pokedex:server
 ```
 
+With the server running, `GET http://localhost:8000/api` returns the protocol v2
+discovery document.
+
 ## Folder layout
 
 ```
@@ -31,28 +34,27 @@ pokedex/
   schema.ts     shared: the Graph type — the API contract both sides type-check against
   main.ts       entry point: boots the server, runs the client, shuts down
   server/       server-side code
-    index.ts    engine + a single `handleWeb` route for /api/*
-    graph.ts    parses the schema with the web builtins registered
+    index.ts    engine + a single `handleStandard` route for /api (discovery + API)
+    graph.ts    parses the schema with `standardBuiltins` registered
     resolvers.ts  the endpoint implementations
     database.ts   a tiny in-memory pokédex
   client/       client-side code
-    api.ts      `createClient(baseUrl)` returning `execQuery` / `execMutation` / `execStream` bound to a server (codec injected)
-    index.ts    the demo, calling those wrappers
+    api.ts      `createClient(baseUrl)` wrapping `createStandardClient` (discovery + codec resolution)
+    index.ts    the demo, calling `api.exec` / `api.stream` by endpoint path
 ```
 
 ## What it demonstrates
 
-### 1. The schema wraps every endpoint in a transport kind
+### 1. The schema wraps every endpoint in a standard transport kind
 
-The web transport is **opinionated**: your schema declares how each endpoint is
-served by wrapping it in one of three marker types:
+The standard preset builds on the **web transport** and reuses its three
+endpoint marker types:
 
 - `QueryResult<T>` — served as **GET** (a POST is used when the args make the
   URL too long).
 - `MutationResult<T>` — served as **POST**.
 - `StreamResult<T>` — served as **Server-Sent Events** (POST +
-  `Accept:
-  text/event-stream`).
+  `Accept: text/event-stream`).
 
 ```ts
 export interface PokedexNamespace {
@@ -64,71 +66,69 @@ export interface PokedexNamespace {
 }
 ```
 
-### 2. Register the web builtins explicitly
+### 2. Register the standard builtins explicitly
 
 `schema.ts` uses `QueryResult` / `MutationResult` / `StreamResult` and `Date`.
 Core `parseFromFile` stays transport-agnostic: it only includes the default
-`Date` builtin and does not auto-inject transport presets. The web transport
-owns the full preset (`QueryResult`, `MutationResult`, `StreamResult`, `Date`,
-`BigInt`, `URL`, `RegExp` and the eight `Temporal.*` types with validation-only
-schemas), which `server/graph.ts` registers explicitly. Serialization is
-separate from builtins and handled by the codec below:
+`Date` builtin and does not auto-inject transport presets. The standard preset
+ships `standardBuiltins` (the same 15 validation-only entries as
+`webBuiltins`: `QueryResult`, `MutationResult`, `StreamResult`, `Date`,
+`BigInt`, `URL`, `RegExp` and the eight `Temporal.*` types), which
+`server/graph.ts` registers explicitly. Serialization is separate from builtins
+and handled by the standard codec derived by `handleStandard`:
 
 ```ts
 import { createBuiltins } from "@dldc/ts-api/server";
-import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
+import { standardBuiltins } from "@dldc/ts-api/standard/codecs";
 
 export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
-  builtins: createBuiltins({ ...webBuiltins }),
+  builtins: createBuiltins({ ...standardBuiltins }),
 });
 ```
 
 Because the builtins graph is userland-composable, you can add extra builtins in
-the same `createBuiltins` call, override a web preset entry by name, or remove
-one with `createBuiltins({ ...webBuiltins, Name: null })`.
+the same `createBuiltins` call, override a standard preset entry by name, or
+remove one with `createBuiltins({ ...standardBuiltins, Name: null })`.
 
-### 3. The same zenjson codec goes on both sides
+### 3. The standard server derives the strict codec and serves discovery
 
-The transport always sends JSON on serialization; the codec bridges a value and the
-JSON-compatible object it is serialized as. `standardCodec` (the strict
-zenjson-backed codec from the standard preset) encodes a `Date` as its
-canonical ISO string, so `caughtAt: Date` comes back as a real `Date`. Because
-it is applied to args, results _and_ streamed values, the **same** codec must
-be passed to `handleWeb` (server) and to `execQuery` / `execMutation` /
-`execStream` (client):
+`handleStandard(engine, request, { basePath: "/api" })` serves discovery on
+`GET /api` and delegates every other request to the web transport. When no
+explicit `codec` is passed, it derives the default `"web"` codec from the strict
+standard zenjson custom types, so `Date` is encoded as its canonical ISO string
+and restored as a real `Date` on both args and results (including streamed
+values). Builtins only validate; the codec owns serialization.
 
-```ts
-import { standardCodec } from "@dldc/ts-api/standard/codecs";
+`GET /api` returns the protocol v2 discovery document:
 
-// server
-handleWeb(engine, request, { basePath: "/api", codec: standardCodec });
-
-// client
-execQuery(query, baseUrl, init, standardCodec);
+```json
+{
+  "protocolVersion": 2,
+  "codec": "web",
+  "api": { "entries": [], "types": [] }
+}
 ```
 
-(The standard preset bundles this web transport with `standardCodec` and exposes
-`handleStandard`; this example connects `handleWeb` explicitly and passes
-`standardCodec` on both sides.)
+The document advertises only the protocol version, codec name and API tree.
+Standard custom types and endpoint marker kinds are fixed by the protocol
+version and are not repeated in discovery. If you add custom values, pass the
+same `customTypes` descriptors to `handleStandard` and the client (or a custom
+codec); this example only uses the standard types.
 
-### 4. One route serves everything
+### 4. One route serves discovery and everything else
 
-`server/index.ts` routes `/api/*` to `handleWeb`; it picks the behaviour from
-the request (JsonURL query string for GET, JSON body for POST,
-`Accept:
-text/event-stream` for streams) and `codec.decode`s the args either
-way:
+`server/index.ts` routes `/api` and `/api/*` to `handleStandard`; discovery is
+returned for a bare `GET /api`, while endpoint calls are picked from the
+request (JsonURL query string for GET, JSON body for POST,
+`Accept: text/event-stream` for streams):
 
 ```ts
 export async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) {
+  if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
     return new Response("Not found", { status: 404 });
   }
-  return await handleWeb(engine, request, {
-    basePath: "/api",
-    codec: standardCodec,
-  });
+  return await handleStandard(engine, request, { basePath: "/api" });
 }
 ```
 
@@ -136,21 +136,33 @@ The server also **enforces** the declared kind instead of trusting the request:
 for example a GET sent to a `MutationResult` endpoint is rejected with `405`,
 and a stream requested without the SSE `Accept` header with `406`.
 
-### 5. The client picks one function per kind
+### 5. The standard client discovers and calls the API
 
-`client/api.ts` exposes `createClient(baseUrl)`, which returns the three `exec`
-functions **bound to that server** (with `standardCodec` injected), so
-callers only pass the query — plus optional fetch options. `client/index.ts`
-builds `const api = createClient(baseUrl)` and then calls `api.execQuery` for
-queries, `api.execMutation` for mutations and `for await`s over `api.execStream`
-for streams — no repeated `baseUrl` / `codec` arguments, and always the same
-codec as the server.
+`client/api.ts` wraps `createStandardClient(baseUrl)`. It fetches discovery,
+resolves the advertised `"web"` codec automatically, and returns a schema-less
+client with `exec(path, args?, init?)` and `stream(path, args?, init?)`.
+`client/index.ts` logs the discovered protocol/codec and calls `api.exec` for
+queries and mutations and `for await`s over `api.stream` for streams:
+
+```ts
+const api = await createStandardClient(baseUrl);
+const dex = await api.exec<Pokemon[]>(["Graph", "pokedex", "list"]);
+const pikachu = await api.exec<Pokemon>(["Graph", "pokedex", "catch"], ["Pikachu"]);
+for await (const p of api.stream<Pokemon>(["Graph", "pokedex", "search"], [""])) {
+  console.log(p.name);
+}
+```
+
+Because the client is schema-less, callers pass endpoint path arrays and type
+results via generics; the same client can talk to any server exposing this
+standard discovery document.
 
 ### 6. A note on resolvers
 
-The web transport's `QueryResult` / `MutationResult` / `StreamResult` are
-_phantom_ types — they only exist at the type level. Resolvers therefore use the
-typed helpers `queryResolver` / `mutationResolver` / `streamResolver` (from
+The standard preset reuses the web transport's `QueryResult` /
+`MutationResult` / `StreamResult` markers, which are _phantom_ types — they only
+exist at the type level. Resolvers therefore use the typed helpers
+`queryResolver` / `mutationResolver` / `streamResolver` (from
 `@dldc/ts-api/transports/web/resolvers`) instead of `fn`: they're `fn`
 underneath, with the phantom wrapper unwrapped and the typed args passed as the
 second argument:

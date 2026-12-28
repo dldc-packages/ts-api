@@ -1,47 +1,26 @@
 /**
- * Thin wrappers around the web transport's `execQuery` / `execMutation` /
- * `execStream`, with the base URL and the standard web `codec` already bound —
- * so callers only pass the query (plus optional fetch options).
+ * Client factory for the pokedex example.
  *
- * Use {@link createClient} to bind the three functions to a server. The
- * zenjson codec (`standardCodec`) is always the same on both sides.
+ * Uses the standard preset's schema-less discovery client:
+ * `createStandardClient` fetches the protocol v2 discovery document, resolves
+ * the advertised `"web"` codec automatically, and exposes `exec` / `stream`
+ * calls keyed by endpoint path.
  */
-import type { TQuery } from "../../../src/client/mod.ts";
-import { standardCodec } from "../../../src/standard/codecs.ts";
 import {
-  execMutation as webExecMutation,
-  execQuery as webExecQuery,
-  execStream as webExecStream,
-} from "../../../src/transports/web/client.ts";
-import type {
-  MutationResult,
-  QueryResult,
-  StreamResult,
-} from "../../../src/transports/web/types.ts";
+  createStandardClient,
+  type TStandardClient,
+  type TStandardClientOptions,
+} from "../../../src/standard/client.ts";
 
-/** The three exec functions bound to one server (see {@link createClient}). */
-export interface TPokedexClient {
-  /** Execute a `QueryResult` endpoint (GET, or POST when the URL is too long). */
-  execQuery<T>(query: TQuery<QueryResult<T>>, init?: RequestInit): Promise<T>;
-  /** Execute a `MutationResult` endpoint (POST). */
-  execMutation<T>(query: TQuery<MutationResult<T>>, init?: RequestInit): Promise<T>;
-  /** Consume a `StreamResult` endpoint over Server-Sent Events. */
-  execStream<T>(query: TQuery<StreamResult<T>>, init?: RequestInit): AsyncIterable<T>;
-}
+/** The standard discovery client bound to one server. */
+export type TPokedexClient = TStandardClient;
 
 /**
- * Build a client for the given `baseUrl`, injecting it (and the shared codec)
- * into the three `exec` functions.
+ * Fetch discovery from `baseUrl` and return a client for the pokedex API.
  */
-export function createClient(baseUrl: string): TPokedexClient {
-  const execQuery = <T>(query: TQuery<QueryResult<T>>, init?: RequestInit): Promise<T> =>
-    webExecQuery(query, baseUrl, init, standardCodec);
-
-  const execMutation = <T>(query: TQuery<MutationResult<T>>, init?: RequestInit): Promise<T> =>
-    webExecMutation(query, baseUrl, init, standardCodec);
-
-  const execStream = <T>(query: TQuery<StreamResult<T>>, init?: RequestInit): AsyncIterable<T> =>
-    webExecStream(query, baseUrl, init, standardCodec);
-
-  return { execQuery, execMutation, execStream };
+export function createClient(
+  baseUrl: string,
+  options?: TStandardClientOptions,
+): Promise<TPokedexClient> {
+  return createStandardClient(baseUrl, options);
 }

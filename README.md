@@ -1744,11 +1744,11 @@ The `family-planner` example shows the core client/server loop. Run it with:
 pnpm example:family-planner
 ```
 
-The `pokedex` example shows the web transport with the strict zenjson codec from
-the standard preset (`standardCodec`): queries, mutations and SSE streams behind
-a single endpoint,
-with `Date` values surviving serialization on both sides (server and client are
-separate files). Run it with:
+The `pokedex` example shows the **standard preset**: `handleStandard` serves
+protocol v2 discovery alongside queries, mutations and SSE streams, the derived
+strict zenjson codec keeps `Date` values intact on both sides, and
+`createStandardClient` discovers the API and resolves its codec automatically
+(server and client are separate files). Run it with:
 
 ```sh
 pnpm example:pokedex
