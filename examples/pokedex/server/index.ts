@@ -9,6 +9,8 @@
  */
 import { createServer, type Server } from "node:http";
 import { type AddressInfo } from "node:net";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
 import { createEngine } from "../../../src/server/mod.ts";
 import { handleStandard } from "../../../src/standard/server.ts";
@@ -45,40 +47,38 @@ export interface TPokedexServer {
 
 /**
  * Serve the pokedex API on a real HTTP server (`node:http`), adapting
- * IncomingMessage/ServerResponse to the Web-standard handler shape.
+ * IncomingMessage/ServerResponse to the Web-standard handler shape and piping
+ * response bodies so SSE streams stay live.
  */
 export function startServer(port = 8000): TPokedexServer {
   const server = createServer(async (req, res) => {
     try {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) {
-        chunks.push(chunk as Buffer);
-      }
-      const body = Buffer.concat(chunks);
-      const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-      const headers = new Headers();
-      for (const [key, value] of Object.entries(req.headers)) {
-        if (value === undefined) {
-          continue;
-        }
-        if (Array.isArray(value)) {
-          for (const v of value) {
-            headers.append(key, v);
-          }
-        } else {
-          headers.set(key, value);
-        }
-      }
-      const request = new Request(url, {
-        method: req.method,
-        headers,
-        body: body.length > 0 ? (body as unknown as BodyInit) : undefined,
-      });
+      const request = new Request(
+        new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`),
+        {
+          method: req.method,
+          headers: req.headers as HeadersInit,
+          body:
+            req.method === "GET" || req.method === "HEAD"
+              ? undefined
+              : (Readable.toWeb(req) as unknown as BodyInit),
+          duplex: "half",
+        } as RequestInit,
+      );
       const response = await handler(request);
       res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(await response.text());
+      if (response.body) {
+        await pipeline(
+          Readable.fromWeb(response.body as unknown as import("node:stream/web").ReadableStream),
+          res,
+        );
+      } else {
+        res.end();
+      }
     } catch (error) {
-      res.writeHead(500);
+      if (!res.headersSent) {
+        res.writeHead(500);
+      }
       res.end(String(error));
     }
   });
