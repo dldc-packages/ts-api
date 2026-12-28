@@ -10,7 +10,7 @@
  *
  * It also uses the `Date` builtin (provided by the web builtin preset registered
  * explicitly in `server/graph.ts`); `caughtAt` survives the wire because both
- * the server and the client use the same standard web `codec` (see `codec.ts`).
+ * the server and the client use `standardCodec`.
  */
 
 import type { MutationResult, QueryResult, StreamResult } from "../../src/transports/web/types.ts";

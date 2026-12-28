@@ -27,7 +27,6 @@ pnpm example:pokedex:server
 pokedex/
   README.md     this file
   schema.ts     shared: the Graph type — the API contract both sides type-check against
-  codec.ts      shared: the standard web codec, passed to the server AND the client
   main.ts       entry point: boots the server, runs the client, shuts down
   server/       server-side code
     index.ts    engine + a single `handleWeb` route for /api/*
@@ -96,7 +95,13 @@ results _and_ streamed values, the **same** codec must be passed to `handleWeb`
 (server) and to `execQuery` / `execMutation` / `execStream` (client):
 
 ```ts
-export const codec: TWebCodec = standardCodec;
+import { standardCodec } from "@dldc/ts-api/standard/codecs";
+
+// server
+handleWeb(engine, request, { basePath: "/api", codec: standardCodec });
+
+// client
+execQuery(query, baseUrl, init, standardCodec);
 ```
 
 (The `standard` transport derives this codec from the standard wire types plus

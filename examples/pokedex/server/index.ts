@@ -4,14 +4,14 @@
  * It builds the engine (see `graph.ts`, `resolvers.ts`, `database.ts`) and
  * serves the web transport over HTTP: a single `handleWeb` route for `/api/*`
  * handles GET queries, POST mutations and SSE streams. Every value is
- * encoded/decoded with the standard web `codec` (see `../codec.ts`).
+ * encoded/decoded with `standardCodec`.
  */
 import { createServer, type Server } from "node:http";
 import { type AddressInfo } from "node:net";
 import { pathToFileURL } from "node:url";
 import { createEngine } from "../../../src/server/mod.ts";
+import { standardCodec } from "../../../src/standard/codecs.ts";
 import { handleWeb } from "../../../src/transports/web/server.ts";
-import { codec } from "../codec.ts";
 import { graph } from "./graph.ts";
 import { resolvers } from "./resolvers.ts";
 
@@ -34,7 +34,7 @@ export async function handler(request: Request): Promise<Response> {
   }
   return await handleWeb(engine, request, {
     basePath: "/api",
-    codec,
+    codec: standardCodec,
   });
 }
 
