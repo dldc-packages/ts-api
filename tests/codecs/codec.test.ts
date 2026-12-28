@@ -10,16 +10,16 @@ import {
 import {
   CodecErreur,
   createStandardCodec,
-  dateWire,
-  defineWireType,
+  dateCustomType,
+  defineCustomType,
   standardCodec,
   standardCodecs,
   TEMPORAL_TYPE_NAMES,
-  temporalWire,
+  temporalCustomType,
   type TCodecErrorCode,
   type TStandardCodec,
   type TTemporalTypeName,
-  type TWireType,
+  type TCustomTypeDescriptor,
 } from "../../src/standard/codecs.ts";
 
 function withoutGlobalTemporal<T>(fn: () => T): T {
@@ -84,11 +84,11 @@ function assertJsonSafe(value: unknown, path = "$"): void {
   throw new Error(`${path} has non-JSON type ${type}`);
 }
 
-function wireRoundTrip<T>(codec: TStandardCodec, value: T): T {
+function codecRoundTrip<T>(codec: TStandardCodec, value: T): T {
   const encoded = codec.encode(value);
   assertJsonSafe(encoded);
-  const wire = JSON.stringify(encoded);
-  const parsed = JSON.parse(wire);
+  const text = JSON.stringify(encoded);
+  const parsed = JSON.parse(text);
   return codec.decode(parsed) as T;
 }
 
@@ -134,7 +134,10 @@ function makeSparseArray(): unknown[] {
   return sparse;
 }
 
-const pointWire: TWireType<Point, [number, number]> = defineWireType<Point, [number, number]>({
+const pointCustomType: TCustomTypeDescriptor<Point, [number, number]> = defineCustomType<
+  Point,
+  [number, number]
+>({
   tag: "point",
   check: (value): value is Point => value instanceof Point,
   serialize: (value) => [value.x, value.y],
@@ -152,7 +155,7 @@ const pointWire: TWireType<Point, [number, number]> = defineWireType<Point, [num
 describe("codec metadata", () => {
   test("standardCodec is the strict web codec", () => {
     assertEquals(standardCodec.name, "web");
-    assertEquals(standardCodec.wireTypes, [
+    assertEquals(standardCodec.customTypes, [
       "date",
       "bigint",
       "url",
@@ -167,7 +170,7 @@ describe("codec metadata", () => {
 
   test("jsonCodec is permissive identity with no traversal", () => {
     assertEquals(jsonCodec.name, "json");
-    assertEquals(jsonCodec.wireTypes, []);
+    assertEquals(jsonCodec.customTypes, []);
     const map = new Map([["a", 1]]);
     assertEquals(jsonCodec.encode(map), map);
     const cyclic: any = { name: "cycle" };
@@ -182,41 +185,41 @@ describe("strict codec round-trips", () => {
   test("Date, BigInt, URL, RegExp, special numbers and undefined", () => {
     const codec = createStandardCodec();
     const date = new Date("2024-01-15T12:34:56.789Z");
-    const validDate = wireRoundTrip(codec, date);
+    const validDate = codecRoundTrip(codec, date);
     assertEquals(validDate instanceof Date, true);
     assertEquals(validDate.toISOString(), date.toISOString());
 
     for (const bigint of [0n, 1n, -1n, 123456789012345678901234567890n, -98765432109876543210n]) {
-      assertEquals(wireRoundTrip(codec, bigint), bigint);
+      assertEquals(codecRoundTrip(codec, bigint), bigint);
     }
 
     const url = new URL("https://example.com/a/b?x=1&y=two#frag");
-    const restoredUrl = wireRoundTrip(codec, url);
+    const restoredUrl = codecRoundTrip(codec, url);
     assertEquals(restoredUrl instanceof URL, true);
     assertEquals(restoredUrl.href, url.href);
 
     const regexp = /ab+c/gi;
-    const restoredRegExp = wireRoundTrip(codec, regexp);
+    const restoredRegExp = codecRoundTrip(codec, regexp);
     assertEquals(restoredRegExp instanceof RegExp, true);
     assertEquals(restoredRegExp.source, regexp.source);
     assertEquals(restoredRegExp.flags, regexp.flags);
 
-    assertEquals(wireRoundTrip(codec, Infinity), Infinity);
-    assertEquals(wireRoundTrip(codec, -Infinity), -Infinity);
-    assertEquals(Number.isNaN(wireRoundTrip(codec, NaN)), true);
-    assertEquals(Object.is(wireRoundTrip(codec, -0), -0), true);
-    assertEquals(Object.is(wireRoundTrip(codec, 0), 0), true);
-    assertEquals(wireRoundTrip(codec, 42), 42);
+    assertEquals(codecRoundTrip(codec, Infinity), Infinity);
+    assertEquals(codecRoundTrip(codec, -Infinity), -Infinity);
+    assertEquals(Number.isNaN(codecRoundTrip(codec, NaN)), true);
+    assertEquals(Object.is(codecRoundTrip(codec, -0), -0), true);
+    assertEquals(Object.is(codecRoundTrip(codec, 0), 0), true);
+    assertEquals(codecRoundTrip(codec, 42), 42);
 
-    assertEquals(wireRoundTrip(codec, undefined), undefined);
-    const withUndefined = wireRoundTrip(codec, { a: undefined, b: 1 });
+    assertEquals(codecRoundTrip(codec, undefined), undefined);
+    const withUndefined = codecRoundTrip(codec, { a: undefined, b: 1 });
     assertEquals(Object.hasOwn(withUndefined, "a"), true);
     assertEquals(withUndefined.a, undefined);
     assertEquals(withUndefined.b, 1);
-    assertEquals(wireRoundTrip(codec, [1, undefined, 2]), [1, undefined, 2]);
+    assertEquals(codecRoundTrip(codec, [1, undefined, 2]), [1, undefined, 2]);
   });
 
-  test("wire payloads match the documented shapes", () => {
+  test("encoded payloads match the documented shapes", () => {
     const codec = createStandardCodec();
     assertEquals(codec.encode(123n), {
       json: { negative: false, digits: "123" },
@@ -268,7 +271,7 @@ describe("strict codec round-trips", () => {
         list: [NaN, -0, Infinity, { "x.y": /foo/g }],
       },
     };
-    const decoded = wireRoundTrip(codec, input);
+    const decoded = codecRoundTrip(codec, input);
     assertEquals(decoded.constructor, "own-constructor-string");
     assertEquals(Object.getPrototypeOf(decoded), Object.prototype);
     assertEquals(decoded["a.b"] instanceof Date, true);
@@ -371,12 +374,12 @@ describe("strict codec round-trips", () => {
   test("shared references are duplicated, not preserved", () => {
     const codec = createStandardCodec();
     const shared = { x: 1 };
-    const decoded = wireRoundTrip(codec, [shared, shared]);
+    const decoded = codecRoundTrip(codec, [shared, shared]);
     assertEquals(decoded, [{ x: 1 }, { x: 1 }]);
     assertEquals(decoded[0] === decoded[1], false);
 
     const sharedDate = new Date("2024-01-15T00:00:00.000Z");
-    const decodedDates = wireRoundTrip(codec, { a: sharedDate, b: sharedDate });
+    const decodedDates = codecRoundTrip(codec, { a: sharedDate, b: sharedDate });
     assertEquals(decodedDates.a instanceof Date, true);
     assertEquals(decodedDates.b instanceof Date, true);
     assertEquals(decodedDates.a === decodedDates.b, false);
@@ -421,7 +424,7 @@ describe("strict codec rejections", () => {
     const codec = createStandardCodec();
     const error = expectCodecError(() => codec.encode(new Date("invalid")), "invalid Date");
     assertCodecError(error, {
-      code: "InvalidWireValue",
+      code: "InvalidCustomTypeValue",
       tag: "date",
       messageIncludes: "invalid Date",
     });
@@ -508,7 +511,7 @@ describe("strict codec rejections", () => {
     assertCodecError(nested, { code: "CustomTypeNotFound", tag: "bogus" });
   });
 
-  test("decode rejects bad payloads for every standard wire type", () => {
+  test("decode rejects bad payloads for every standard custom type", () => {
     withoutGlobalTemporal(() => {
       const codec = createStandardCodec({ temporal: Temporal as any });
       const badPayloads: [string, string, unknown][] = [
@@ -550,7 +553,7 @@ describe("strict codec rejections", () => {
           label,
         );
         assertCodecError(error, {
-          code: "InvalidWireValue",
+          code: "InvalidCustomTypeValue",
           tag,
           hasCause: tag === "temporal" && label === "temporal invalid value",
         });
@@ -624,8 +627,8 @@ describe("limits, isolation and registries", () => {
     );
   });
 
-  test("per-codec wire registry and Temporal namespace isolation", () => {
-    const codecA = createStandardCodec({ wireTypes: [pointWire] });
+  test("per-codec custom type registry and Temporal namespace isolation", () => {
+    const codecA = createStandardCodec({ customTypes: [pointCustomType] });
     const codecB = createStandardCodec();
 
     const encodedA = codecA.encode(new Point(3, 4));
@@ -633,8 +636,8 @@ describe("limits, isolation and registries", () => {
     const decodedA = codecA.decode(JSON.parse(JSON.stringify(encodedA)));
     assertEquals(decodedA instanceof Point, true);
     assertEquals([(decodedA as Point).x, (decodedA as Point).y], [3, 4]);
-    assertEquals(codecA.wireTypes?.includes("point"), true);
-    assertEquals(codecB.wireTypes?.includes("point"), false);
+    assertEquals(codecA.customTypes?.includes("point"), true);
+    assertEquals(codecB.customTypes?.includes("point"), false);
 
     const encodeError = expectCodecError(
       () => codecB.encode(new Point(3, 4)),
@@ -657,19 +660,19 @@ describe("limits, isolation and registries", () => {
       "bad point payload",
     );
     assertCodecError(badPoint, {
-      code: "InvalidWireValue",
+      code: "InvalidCustomTypeValue",
       tag: "point",
       hasCause: true,
     });
   });
 
-  test("duplicate wire tags fail fast unless the exact descriptor object is shared", () => {
+  test("duplicate custom type tags fail fast unless the exact descriptor object is shared", () => {
     const duplicate = expectCodecError(
       () =>
         createStandardCodec({
-          wireTypes: [
-            pointWire,
-            defineWireType<Point, [number, number]>({
+          customTypes: [
+            pointCustomType,
+            defineCustomType<Point, [number, number]>({
               tag: "point",
               check: (value): value is Point => value instanceof Point,
               serialize: (value) => [value.x, value.y] as [number, number],
@@ -680,44 +683,44 @@ describe("limits, isolation and registries", () => {
       "duplicate descriptor",
     );
     assertCodecError(duplicate, {
-      code: "DuplicateWireType",
+      code: "DuplicateCustomType",
       tag: "point",
-      messageIncludes: 'Duplicate wire type tag "point"',
+      messageIncludes: 'Duplicate custom type tag "point"',
     });
 
     const defaultConflict = expectCodecError(
       () =>
         createStandardCodec({
-          wireTypes: [
-            defineWireType<Date, string>({
+          customTypes: [
+            defineCustomType<Date, string>({
               tag: "date",
               check: (value): value is Date => value instanceof Date,
               serialize: (value) => value.toISOString(),
-              deserialize: (value, ctx) => dateWire.deserialize(value, ctx),
+              deserialize: (value, ctx) => dateCustomType.deserialize(value, ctx),
             }),
           ],
         }),
       "duplicate default tag",
     );
     assertCodecError(defaultConflict, {
-      code: "DuplicateWireType",
+      code: "DuplicateCustomType",
       tag: "date",
     });
 
-    // Sharing the exact TWireType object is allowed when listed several times.
+    // Sharing the exact TCustomTypeDescriptor object is allowed when listed several times.
     const shared = createStandardCodec({
-      wireTypes: [temporalWire, temporalWire, dateWire, dateWire],
+      customTypes: [temporalCustomType, temporalCustomType, dateCustomType, dateCustomType],
     });
-    assertEquals(shared.wireTypes?.filter((tag) => tag === "temporal").length, 1);
-    assertEquals(shared.wireTypes?.filter((tag) => tag === "date").length, 1);
+    assertEquals(shared.customTypes?.filter((tag) => tag === "temporal").length, 1);
+    assertEquals(shared.customTypes?.filter((tag) => tag === "date").length, 1);
   });
 
-  test("allowTags restricts enabled wire types and rejects unknown tags", () => {
+  test("allowTags restricts enabled custom types and rejects unknown tags", () => {
     const codec = createStandardCodec({ allowTags: ["date", "undefined"] });
-    assertEquals(codec.wireTypes, ["date", "undefined"]);
-    const date = wireRoundTrip(codec, new Date("2024-01-01T00:00:00.000Z"));
+    assertEquals(codec.customTypes, ["date", "undefined"]);
+    const date = codecRoundTrip(codec, new Date("2024-01-01T00:00:00.000Z"));
     assertEquals(date instanceof Date, true);
-    assertEquals(wireRoundTrip(codec, undefined), undefined);
+    assertEquals(codecRoundTrip(codec, undefined), undefined);
 
     const urlError = expectCodecError(
       () => codec.encode(new URL("https://example.com")),
@@ -740,28 +743,28 @@ describe("limits, isolation and registries", () => {
       "unsupported allowTag",
     );
     assertCodecError(unsupported, {
-      code: "UnsupportedWireType",
+      code: "UnsupportedCustomType",
       tag: "bogus",
-      messageIncludes: 'Unsupported wire type "bogus"',
+      messageIncludes: 'Unsupported custom type "bogus"',
     });
   });
 
-  test("includeDefaults: false only enables explicitly supplied wire types", () => {
-    const codec = createStandardCodec({ includeDefaults: false, wireTypes: [pointWire] });
-    assertEquals(codec.wireTypes, ["point"]);
-    const point = wireRoundTrip(codec, new Point(1, 2));
+  test("includeDefaults: false only enables explicitly supplied custom types", () => {
+    const codec = createStandardCodec({ includeDefaults: false, customTypes: [pointCustomType] });
+    assertEquals(codec.customTypes, ["point"]);
+    const point = codecRoundTrip(codec, new Point(1, 2));
     assertEquals(point instanceof Point, true);
-    assertEquals(wireRoundTrip(codec, { plain: [1, "a"] }), { plain: [1, "a"] });
+    assertEquals(codecRoundTrip(codec, { plain: [1, "a"] }), { plain: [1, "a"] });
     const dateError = expectCodecError(() => codec.encode(new Date()), "date disabled");
     assertCodecError(dateError, { code: "InvalidJsonValue" });
   });
 
-  test("invalid wire descriptors fail fast", () => {
+  test("invalid custom type descriptors fail fast", () => {
     const invalid = expectCodecError(
       () =>
         createStandardCodec({
-          wireTypes: [
-            defineWireType<unknown, null>({
+          customTypes: [
+            defineCustomType<unknown, null>({
               tag: "",
               check: (_value): _value is never => false,
               serialize: () => null,
@@ -769,9 +772,9 @@ describe("limits, isolation and registries", () => {
             }),
           ],
         }),
-      "empty wire tag",
+      "empty custom type tag",
     );
-    assertCodecError(invalid, { code: "InvalidWireType" });
+    assertCodecError(invalid, { code: "InvalidCustomType" });
   });
 });
 
@@ -786,7 +789,7 @@ describe("generic codecs in src/codecs", () => {
   test("createZenjsonCodec accepts zenjson types directly and round-trips them", () => {
     const codec = createZenjsonCodec([pointZenjsonType]);
     assertEquals("name" in codec, false);
-    assertEquals(codec.wireTypes, ["point"]);
+    assertEquals(codec.customTypes, ["point"]);
 
     const encoded = codec.encode(new Point(3, 4));
     assertJsonSafe(encoded);
@@ -799,7 +802,7 @@ describe("generic codecs in src/codecs", () => {
 
   test("zenjsonCodec uses zenjson's default types and is strict", () => {
     assertEquals("name" in zenjsonCodec, false);
-    assertEquals(zenjsonCodec.wireTypes, [
+    assertEquals(zenjsonCodec.customTypes, [
       "date",
       "undefined",
       "number",
@@ -830,14 +833,14 @@ describe("generic codecs in src/codecs", () => {
       () => createZenjsonCodec([pointZenjsonType, { ...pointZenjsonType }]),
       "duplicate custom type",
     );
-    assertCodecError(duplicate, { code: "DuplicateWireType", tag: "point" });
-    assertEquals(createZenjsonCodec([pointZenjsonType, pointZenjsonType]).wireTypes, ["point"]);
+    assertCodecError(duplicate, { code: "DuplicateCustomType", tag: "point" });
+    assertEquals(createZenjsonCodec([pointZenjsonType, pointZenjsonType]).customTypes, ["point"]);
 
     const invalid = expectCodecError(
       () => createZenjsonCodec([{ name: "bad" } as unknown as TZenjsonType]),
       "invalid type",
     );
-    assertCodecError(invalid, { code: "InvalidWireType", tag: "bad" });
+    assertCodecError(invalid, { code: "InvalidCustomType", tag: "bad" });
 
     const failingType: TZenjsonType<unknown, unknown> = {
       name: "failing",
@@ -855,7 +858,7 @@ describe("generic codecs in src/codecs", () => {
       "restore failure",
     );
     assertCodecError(restoreError, {
-      code: "InvalidWireValue",
+      code: "InvalidCustomTypeValue",
       tag: "failing",
       hasCause: true,
       messageIncludes: "restore boom",
@@ -875,9 +878,9 @@ describe("generic codecs in src/codecs", () => {
     assertCodecError(invalid, { code: "InvalidCodecOptions" });
   });
 
-  test("createStandardCodec also accepts plain zenjson types and passes temporal context to wire types", () => {
-    const plainCodec = createStandardCodec({ wireTypes: [pointZenjsonType] });
-    const point = wireRoundTrip(plainCodec, new Point(5, 6));
+  test("createStandardCodec also accepts plain zenjson types and passes temporal context to custom types", () => {
+    const plainCodec = createStandardCodec({ customTypes: [pointZenjsonType] });
+    const point = codecRoundTrip(plainCodec, new Point(5, 6));
     assertEquals(point instanceof Point, true);
     assertEquals([point.x, point.y], [5, 6]);
 
@@ -885,28 +888,30 @@ describe("generic codecs in src/codecs", () => {
       Instant: { from: (value: string) => ({ kind: "Instant", value }) },
     };
     let seenTemporal: unknown;
-    const probeWire: TWireType<string, string> = defineWireType<string, string>({
-      tag: "probe",
-      check: (value): value is string => typeof value === "string",
-      serialize: (value) => value,
-      deserialize: (value, ctx) => {
-        seenTemporal = ctx.temporal;
-        return value;
+    const probeCustomType: TCustomTypeDescriptor<string, string> = defineCustomType<string, string>(
+      {
+        tag: "probe",
+        check: (value): value is string => typeof value === "string",
+        serialize: (value) => value,
+        deserialize: (value, ctx) => {
+          seenTemporal = ctx.temporal;
+          return value;
+        },
       },
-    });
+    );
     const probeCodec = createStandardCodec({
       temporal: namespace,
-      wireTypes: [probeWire],
+      customTypes: [probeCustomType],
     });
     assertEquals(probeCodec.decode({ json: "ok", meta: { v: 1, values: ["probe"] } }), "ok");
     assertEquals(seenTemporal, namespace);
   });
 });
 
-describe("custom wire types via createStandardCodec({ wireTypes })", () => {
-  test("custom wire descriptors extend defaults, round-trip and advertise their tags", () => {
-    const codec = createStandardCodec({ wireTypes: [pointWire] });
-    assertEquals(codec.wireTypes, [
+describe("custom types via createStandardCodec({ customTypes })", () => {
+  test("custom type descriptors extend defaults, round-trip and advertise their tags", () => {
+    const codec = createStandardCodec({ customTypes: [pointCustomType] });
+    assertEquals(codec.customTypes, [
       "date",
       "bigint",
       "url",
@@ -920,12 +925,12 @@ describe("custom wire types via createStandardCodec({ wireTypes })", () => {
     const encoded = codec.encode(new Point(7, 8));
     assertJsonSafe(encoded);
     assertEquals((encoded as any).meta, { values: ["point"], v: 1 });
-    const decoded = wireRoundTrip(codec, new Point(7, 8));
+    const decoded = codecRoundTrip(codec, new Point(7, 8));
     assertEquals(decoded instanceof Point, true);
     assertEquals([decoded.x, decoded.y], [7, 8]);
   });
 
-  test("invalid wire descriptors (empty tag, missing callbacks, non-object) fail fast", () => {
+  test("invalid custom type descriptors (empty tag, missing callbacks, non-object) fail fast", () => {
     const cases: [string, unknown][] = [
       [
         "empty tag",
@@ -948,12 +953,12 @@ describe("custom wire types via createStandardCodec({ wireTypes })", () => {
       ["missing callbacks", { tag: "point" }],
       ["null descriptor", null],
     ];
-    for (const [label, wire] of cases) {
+    for (const [label, descriptor] of cases) {
       const error = expectCodecError(
-        () => createStandardCodec({ wireTypes: [wire as TWireType<any, any>] }),
+        () => createStandardCodec({ customTypes: [descriptor as TCustomTypeDescriptor<any, any>] }),
         label,
       );
-      assertCodecError(error, { code: "InvalidWireType" });
+      assertCodecError(error, { code: "InvalidCustomType" });
     }
   });
 });

@@ -14,7 +14,11 @@ import {
   ROOT,
   type TBuiltinStructure,
 } from "../../src/server/mod.ts";
-import { createStandardCodec, defineWireType, type TWireType } from "../../src/standard/codecs.ts";
+import {
+  createStandardCodec,
+  defineCustomType,
+  type TCustomTypeDescriptor,
+} from "../../src/standard/codecs.ts";
 
 const PRESET_NAMES = [
   "QueryResult",
@@ -54,7 +58,6 @@ function assertValidationOnlyConfig(config: object, label: string): void {
   assertEquals(Object.keys(config), ["getSchema"], `${label} config keys`);
   assertEquals("getSchema" in config, true, `${label} has getSchema`);
   assertEquals(typeof (config as { getSchema: unknown }).getSchema, "function");
-  assertEquals("wire" in config, false, `${label} exposes no wire descriptor`);
   assertEquals("transportKind" in config, false, `${label} exposes no transport kind`);
 }
 
@@ -66,7 +69,6 @@ function assertValidationOnlyStructure(structure: TBuiltinStructure, label: stri
   );
   assertEquals(structure.kind, "builtin", `${label} kind`);
   assertEquals(typeof structure.getSchema, "function", `${label} getSchema`);
-  assertEquals("wire" in structure, false, `${label} exposes no wire descriptor`);
   assertEquals("transportKind" in structure, false, `${label} exposes no transport kind`);
 }
 
@@ -225,14 +227,17 @@ describe("web builtin preset (owned by the web transport)", () => {
     assertEquals("removedBuiltins" in userRoot, false);
   });
 
-  test("custom userland builtin is builtin({ getSchema }) only and codec wires are explicit", () => {
+  test("custom userland builtin is builtin({ getSchema }) only and custom types are explicit", () => {
     class Point {
       constructor(
         public x: number,
         public y: number,
       ) {}
     }
-    const pointWire: TWireType<Point, [number, number]> = defineWireType<Point, [number, number]>({
+    const pointCustomType: TCustomTypeDescriptor<Point, [number, number]> = defineCustomType<
+      Point,
+      [number, number]
+    >({
       tag: "userland-point",
       check: (value): value is Point => value instanceof Point,
       serialize: (value) => [value.x, value.y],
@@ -275,8 +280,8 @@ describe("web builtin preset (owned by the web transport)", () => {
     assertValidationOnlyStructure(byName.get("Point")!, "Point");
     assertValidationOnlyStructure(byName.get("RpcResult")!, "RpcResult");
 
-    // The wire descriptor is passed to the codec explicitly, not through builtins.
-    const codec = createStandardCodec({ wireTypes: [pointWire] });
+    // The custom type descriptor is passed to the codec explicitly, not through builtins.
+    const codec = createStandardCodec({ customTypes: [pointCustomType] });
     const encoded = codec.encode(new Point(1, 2));
     assertEquals(codec.decode(JSON.parse(JSON.stringify(encoded))) instanceof Point, true);
   });
@@ -514,9 +519,10 @@ describe("core transport independence", () => {
     assertEquals(offenders, []);
   });
 
-  test("core source under src/server has no wire metadata or transportKind references", () => {
+  test("core source under src/server has no custom type metadata or transportKind references", () => {
     const files = collectTsFiles(resolve("src/server"));
-    const forbidden = /\b(?:TWireType|defineWireType|transportKind|wire|TStandardBuiltinInfo)\b/gi;
+    const forbidden =
+      /\b(?:TCustomTypeDescriptor|defineCustomType|transportKind|TStandardBuiltinInfo)\b/gi;
     const offenders: string[] = [];
     for (const file of files) {
       const source = readFileSync(file, "utf8");
@@ -528,7 +534,7 @@ describe("core transport independence", () => {
     assertEquals(offenders, []);
   });
 
-  test("shared transport core has no upward web/http/sse/standard imports and old wire layer is gone", () => {
+  test("shared transport core has no upward web/http/sse/standard imports", () => {
     const coreFiles = collectTsFiles(resolve("src/transports/core"));
     const forbiddenImport =
       /(?:from\s*|import\s*\(\s*)["'][^"']*\/transports\/(?:web|http|sse|standard)\/[^"']*["']/g;
@@ -541,7 +547,6 @@ describe("core transport independence", () => {
       }
     }
     assertEquals(offenders, []);
-    assertEquals(existsSync(resolve("src/wire")), false);
     assertEquals(existsSync(resolve("src/transports/web/helpers/jsonurl.ts")), true);
   });
 

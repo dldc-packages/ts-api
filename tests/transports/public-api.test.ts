@@ -66,7 +66,7 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(typeof server.builtin, "function");
   assertEquals(typeof server.createBuiltins, "function");
   assertEquals(typeof server.parse, "function");
-  assertEquals("defineWireType" in server, false);
+  assertEquals("defineCustomType" in server, false);
 
   assertEquals(typeof standardServer.handleStandard, "function");
   assertEquals(typeof standardServer.createStandardDiscovery, "function");
@@ -90,17 +90,17 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals("CodecError" in standardCodecsMod, false);
   for (const name of [
     "CodecErreur",
-    "defineWireType",
+    "defineCustomType",
     "getTemporalKind",
     "isTemporalTypeName",
     "TEMPORAL_TYPE_NAMES",
-    "dateWire",
-    "bigintWire",
-    "urlWire",
-    "regexpWire",
-    "numberWire",
-    "temporalWire",
-    "undefinedWire",
+    "dateCustomType",
+    "bigintCustomType",
+    "urlCustomType",
+    "regexpCustomType",
+    "numberCustomType",
+    "temporalCustomType",
+    "undefinedCustomType",
   ] as const) {
     assertEquals(name in standardCodecsMod, true, `missing standard/codecs export ${name}`);
   }
@@ -159,14 +159,14 @@ test("public API: bare parse exposes only default/generic builtins and declared 
   }
 });
 
-test("public API: userland custom builtin + explicit wireTypes + custom marker kind work without builtin metadata", () => {
+test("public API: userland custom builtin + explicit customTypes + custom marker kind work without builtin metadata", () => {
   class RpcPoint {
     constructor(
       public x: number,
       public y: number,
     ) {}
   }
-  const pointWire = standardCodecsMod.defineWireType<RpcPoint, [number, number]>({
+  const pointCustomType = standardCodecsMod.defineCustomType<RpcPoint, [number, number]>({
     tag: "userland-rpc-point",
     check: (value): value is RpcPoint => value instanceof RpcPoint,
     serialize: (value) => [value.x, value.y],
@@ -205,11 +205,10 @@ test("public API: userland custom builtin + explicit wireTypes + custom marker k
     const builtin = byName.get(name);
     assertEquals(builtin !== undefined, true, `${name} registered`);
     assertEquals(Object.keys(builtin!).sort(), ["getSchema", "key", "kind", "name"]);
-    assertEquals("wire" in builtin!, false);
     assertEquals("transportKind" in builtin!, false);
   }
 
-  const codec = standardCodecsMod.createStandardCodec({ wireTypes: [pointWire] });
+  const codec = standardCodecsMod.createStandardCodec({ customTypes: [pointCustomType] });
   const encoded = codec.encode(new RpcPoint(1, 2));
   const decoded = codec.decode(JSON.parse(JSON.stringify(encoded))) as RpcPoint;
   assertEquals(decoded instanceof RpcPoint, true);
@@ -238,13 +237,11 @@ test("public API: explicit webBuiltins registration exposes validation-only buil
   assertEquals(builtins.length, 15);
   for (const builtin of builtins) {
     assertEquals(Object.keys(builtin).sort(), ["getSchema", "key", "kind", "name"]);
-    assertEquals("wire" in builtin, false);
     assertEquals("transportKind" in builtin, false);
   }
   for (const name of Object.keys(webBuiltinsMod.webBuiltins)) {
     const config = webBuiltinsMod.webBuiltins[name as keyof typeof webBuiltinsMod.webBuiltins];
     assertEquals(Object.keys(config), ["getSchema"]);
-    assertEquals("wire" in config, false);
     assertEquals("transportKind" in config, false);
   }
 });

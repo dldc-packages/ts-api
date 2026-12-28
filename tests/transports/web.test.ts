@@ -8,7 +8,11 @@ import {
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
 import { handleWeb } from "@dldc/ts-api/transports/web/server";
-import { createStandardCodec, defineWireType, type TWireType } from "@dldc/ts-api/standard/codecs";
+import {
+  createStandardCodec,
+  defineCustomType,
+  type TCustomTypeDescriptor,
+} from "@dldc/ts-api/standard/codecs";
 import type { QueryResult, StreamResult, TWebCodec } from "@dldc/ts-api/transports/web/types";
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { resolve } from "@std/path";
@@ -472,7 +476,7 @@ test("web: execMutation round-trips args and result through the codec", async ()
     const q = client.Graph.aMutation("keep");
     const result = await execMutation(q, base, undefined, wrappedCodec);
     assertEquals(result, true);
-    // The wire body is the codec-encoded args, not the raw array.
+    // The request body is the codec-encoded args, not the raw array.
     assertEquals(capturedBody, JSON.stringify({ wrapped: ["keep"] }));
   } finally {
     await server.shutdown();
@@ -554,12 +558,12 @@ test("web: handleWeb decodes the wrapped body and encodes the wrapped result", a
     codec: wrappedCodec,
   });
   assertEquals(response.status, 200);
-  // The wire result is `{ wrapped: true }`, which the client unwraps.
+  // The encoded result is `{ wrapped: true }`, which the client unwraps.
   assertEquals(await response.json(), { wrapped: true });
 });
 
 test("web: handleWeb without a codec still uses plain JSON", async () => {
-  // Regression guard: no codec on either side keeps the plain JSON wire.
+  // Regression guard: no codec on either side keeps the plain JSON encoding.
   const { base, shutdown } = await startServer();
   try {
     const q = client.Graph.aMutation("keep");
@@ -677,14 +681,17 @@ test("web: handleWeb accepts the valid combinations", async () => {
   assertEquals(postStream.headers.get("content-type"), "text/event-stream");
 });
 
-test("web: custom wire via createStandardCodec({ wireTypes }) round-trips values", async () => {
+test("web: custom types via createStandardCodec({ customTypes }) round-trips values", async () => {
   class Point {
     constructor(
       public x: number,
       public y: number,
     ) {}
   }
-  const pointWire: TWireType<Point, [number, number]> = defineWireType<Point, [number, number]>({
+  const pointCustomType: TCustomTypeDescriptor<Point, [number, number]> = defineCustomType<
+    Point,
+    [number, number]
+  >({
     tag: "web-point",
     check: (value): value is Point => value instanceof Point,
     serialize: (value) => [value.x, value.y],
@@ -713,7 +720,7 @@ test("web: custom wire via createStandardCodec({ wireTypes }) round-trips values
     entries: ["Graph"],
     resolvers: [queryResolver(pointGraph.Graph.echoPoint, (_ctx, [point]) => point)],
   });
-  const codec = createStandardCodec({ wireTypes: [pointWire] });
+  const codec = createStandardCodec({ customTypes: [pointCustomType] });
   const server = await serve((request) =>
     handleWeb(pointEngine, request, { basePath: "/api", codec }),
   );

@@ -35,7 +35,7 @@ transport builtins; by default they only register the generic `Date` builtin.
 The web transport owns the full web builtin preset (`QueryResult`,
 `MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`, `RegExp` and the
 eight `Temporal.*` types with validation-only schemas) in
-`@dldc/ts-api/transports/web/builtins`. Builtins validate only; wire encoding
+`@dldc/ts-api/transports/web/builtins`. Builtins validate only; serialization
 is handled separately by a codec and endpoint marker kinds are fixed by the web
 transport's `WEB_MARKER_KINDS` mapping. Register the preset explicitly with
 `createBuiltins`:
@@ -218,7 +218,7 @@ returns an async iterable of the values the server streams back.
 
 The optional `codec` argument (the 4th parameter of `execQuery` / `execMutation`
 / `execStream`) transforms values into JSON-compatible objects before they are
-JSON-serialized onto the wire, and back after parsing. It must be paired with
+JSON-serialized onto serialization, and back after parsing. It must be paired with
 the same codec on `handleWeb`:
 
 ```ts
@@ -241,7 +241,7 @@ characters) or the self-check fails. Server errors carry `status`, `body`,
 `code` and `message` via `TransportError`.
 
 Custom value types combine a validation-only builtin (`builtin({ getSchema })`)
-with an explicit wire descriptor: build the codec with
-`createStandardCodec({ wireTypes: [pointWire] })` (using `defineWireType` from
+with an explicit custom type descriptor: build the codec with
+`createStandardCodec({ customTypes: [pointCustomType] })` (using `defineCustomType` from
 `@dldc/ts-api/standard/codecs`) and pass that same codec to both the
 client and `handleWeb`.

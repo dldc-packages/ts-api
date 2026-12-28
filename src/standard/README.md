@@ -32,12 +32,12 @@ With the transport mounted at `/api`, `GET /api` (or `GET /api/`) returns:
 - **`protocolVersion`** versions the discovery protocol itself. It is `2` and
   exported as `STANDARD_PROTOCOL_VERSION` from
   `@dldc/ts-api/standard/types`. Clients reject versions they do not
-  know with `Unsupported standard protocol version ...`. The standard wire
+  know with `Unsupported standard protocol version ...`. The standard custom
   types and endpoint marker kinds are fixed by the protocol version and are not
   repeated in the document.
 - **`codec`** is the name of the codec used for endpoint calls (not for the
   discovery document itself). It is `"web"` by default (the strict zenjson
-  codec using the standard wire types), and can be `"json"` or a custom named
+  codec using the standard custom types), and can be `"json"` or a custom named
   codec.
 - **`api`** is the serializable `ApiTree` produced by
   `extractApi(graph, engine.entries)`: one entry namespace per configured
@@ -131,8 +131,8 @@ async function handler(request: Request): Promise<Response> {
   return await handleStandard(engine, request, {
     basePath: "/api",
     // `codec` is optional: the default "web" codec uses the strict standard
-    // wire types plus any explicit `wireTypes` option below.
-    // wireTypes: [pointWire],
+    // custom types plus any explicit `customTypes` option below.
+    // customTypes: [pointCustomType],
   });
 }
 ```
@@ -146,12 +146,12 @@ async function handler(request: Request): Promise<Response> {
 - **`maxBodyBytes`** / **`maxUrlLength`** — forwarded to `handleWeb` (413/414).
 - **`codec`** — a named `TStandardCodec` used for endpoint calls. Its `name` is
   advertised in the discovery document. If omitted, `handleStandard` derives
-  `createStandardCodec({ temporal: options.temporal, wireTypes: options.wireTypes })`,
-  which has the strict standard wire types plus any explicit custom wire
+  `createStandardCodec({ temporal: options.temporal, customTypes: options.customTypes })`,
+  which has the strict standard custom types plus any explicit custom type
   descriptors. There is no graph introspection or fail-fast graph tag coverage
   check.
-- **`wireTypes`** — extra custom `TWireType` descriptors enabled by the derived
-  `"web"` codec. Only used when no explicit `codec` is provided. Custom wire
+- **`customTypes`** — extra custom `TCustomTypeDescriptor` descriptors enabled by the derived
+  `"web"` codec. Only used when no explicit `codec` is provided. Custom type
   descriptors are not advertised in discovery; clients must supply matching
   descriptors or a custom codec.
 - **`temporal`** — optional `TTemporalNamespace` passed to the derived codec so
@@ -198,13 +198,13 @@ The standard preset layers its strict `standardZenjsonTypes` on top of
 the preset's validation-only builtin set (an alias of `webBuiltins`).
 
 A standard codec is a web-transport codec (`encode` / `decode`) with a stable
-`name` and optional wire-type capability list:
+`name` and optional custom-type capability list:
 
 ```ts
 export interface TStandardCodec extends TWebCodec {
   readonly name: string;
-  /** Wire tags accepted/emitted; [] for json, null/undefined = opaque custom codec. */
-  readonly wireTypes?: readonly string[] | null;
+  /** Custom type tags accepted/emitted; [] for json, null/undefined = opaque custom codec. */
+  readonly customTypes?: readonly string[] | null;
 }
 ```
 
@@ -220,12 +220,12 @@ Everything is exported from `@dldc/ts-api/standard/codecs`:
   stable `code`/`tag`/`path` data (and the standard Error `cause` when
   applicable).
 - **`jsonCodec`** (`name: "json"`) — permissive identity (`encode`/`decode`
-  return their input untouched, `wireTypes: []`). Only safe for plain JSON.
+  return their input untouched, `customTypes: []`). Only safe for plain JSON.
 - **`standardCodecs`** — the built-ins keyed by name: `{ web, json }`.
 - **`createStandardCodec(options?)`** — build an isolated strict codec on top of
-  `createZenjsonCodec`: `{ name?, temporal?, wireTypes?, includeDefaults?,
-  allowTags?, maxDepth?, maxNodes? }`. `wireTypes` is an array of custom
-  zenjson types (or `TWireType` descriptors from `defineWireType`) added after
+  `createZenjsonCodec`: `{ name?, temporal?, customTypes?, includeDefaults?,
+  allowTags?, maxDepth?, maxNodes? }`. `customTypes` is an array of custom
+  zenjson types (or `TCustomTypeDescriptor` descriptors from `defineCustomType`) added after
   the strict standard defaults (`standardZenjsonTypes`, unless
   `includeDefaults: false`); `allowTags` restricts encode/decode to an allowlist
   and fails fast on unknown tags. Invalid types, duplicate tags with different
@@ -235,19 +235,19 @@ Everything is exported from `@dldc/ts-api/standard/codecs`:
   validation-only builtins and strict zenjson types.
 - Generic codecs: `jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`,
   `TJsonCodec`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`.
-- Wire helpers and types: `TWireType`, `defineWireType`, `TWireContext`,
+- Custom type helpers and types: `TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`,
   `TStandardCodec`, `TStandardCodecOptions`, `TTemporalNamespace`,
   `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName`, `getTemporalKind`,
-  `isTemporalTypeName`, `CodecErreur`, and the standard wire descriptors
-  (`dateWire`, `bigintWire`, `urlWire`, `regexpWire`, `numberWire`,
-  `temporalWire`, `undefinedWire`). These are exported from
+  `isTemporalTypeName`, `CodecErreur`, and the standard custom type descriptors
+  (`dateCustomType`, `bigintCustomType`, `urlCustomType`, `regexpCustomType`, `numberCustomType`,
+  `temporalCustomType`, `undefinedCustomType`). These are exported from
   `@dldc/ts-api/standard/codecs`, not from `@dldc/ts-api/server`.
 
 ### Rich values with the default web codec
 
 No codec configuration is needed for `Date`, `Temporal`, `BigInt`, `URL`,
 `RegExp`, `-0`, `undefined` and friends; the standard server derives the
-`"web"` codec from the standard wire types (plus explicit `wireTypes`) and the
+`"web"` codec from the standard custom types (plus explicit `customTypes`) and the
 client auto-builds it from the advertised codec name:
 
 ```ts
@@ -266,15 +266,15 @@ const result = await client.exec<typeof value>(["Graph", "echo"], [value]);
 Temporal values are restored with the codec's injected `temporal` namespace. If
 no namespace is passed, restore looks up `globalThis.Temporal` lazily and throws
 a clear `CodecErreur` error with code `TemporalUnavailable` when absent; ts-api never imports a
-Temporal polyfill at runtime. Wire descriptors are tag-based and work across
+Temporal polyfill at runtime. Custom type descriptors are tag-based and work across
 native/polyfill realms.
 
-### Custom wire types
+### Custom types
 
-Builtins are validation-only (`builtin({ getSchema })`). Wire descriptors are
-independent: declare a `TWireType` with `defineWireType` and pass it explicitly
-to the server's derived codec (`handleStandard({ wireTypes })`), to an explicit
-codec (`createStandardCodec({ wireTypes })`), or to the client that
+Builtins are validation-only (`builtin({ getSchema })`). Custom type descriptors are
+independent: declare a `TCustomTypeDescriptor` with `defineCustomType` and pass it explicitly
+to the server's derived codec (`handleStandard({ customTypes })`), to an explicit
+codec (`createStandardCodec({ customTypes })`), or to the client that
 auto-builds `"web"`:
 
 ```ts
@@ -282,11 +282,11 @@ import * as v from "valibot";
 import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
 import {
   createStandardCodec,
-  defineWireType,
+  defineCustomType,
 } from "@dldc/ts-api/standard/codecs";
 import { handleStandard } from "@dldc/ts-api/standard/server";
 
-const pointWire = defineWireType<Point, [number, number]>({
+const pointCustomType = defineCustomType<Point, [number, number]>({
   tag: "point",
   check: (value): value is Point => value instanceof Point,
   serialize: (value) => [value.x, value.y],
@@ -303,18 +303,18 @@ const graph = parse(source, {
 });
 
 // Server: derived "web" codec has standard defaults + "point".
-return handleStandard(engine, request, { basePath: "/api", wireTypes: [pointWire] });
+return handleStandard(engine, request, { basePath: "/api", customTypes: [pointCustomType] });
 
 // Client: supply the same descriptor when auto-building the advertised "web" codec.
-const client = await createStandardClient(baseUrl, { wireTypes: [pointWire] });
+const client = await createStandardClient(baseUrl, { customTypes: [pointCustomType] });
 ```
 
-Custom wire descriptors are not included in the discovery document: the
-standard wire types are fixed by the protocol version, so a client without the
+Custom type descriptors are not included in the discovery document: the
+standard custom types are fixed by the protocol version, so a client without the
 matching descriptor cannot encode/decode custom values. Web/http/sse codecs are
-explicit on both sides: pass the same `createStandardCodec({ wireTypes:
-[pointWire] })` instance (or equivalent) to the client and server. The standard
-server's derived codec is cached per engine and `wireTypes` array identity, so
+explicit on both sides: pass the same `createStandardCodec({ customTypes:
+[pointCustomType] })` instance (or equivalent) to the client and server. The standard
+server's derived codec is cached per engine and `customTypes` array identity, so
 repeated requests with the same array reuse the same codec while distinct
 arrays stay isolated.
 
@@ -328,14 +328,14 @@ import {
   jsonCodec,
 } from "@dldc/ts-api/standard/codecs";
 
-// Same as omitting `codec` (derived from standard wire types + options.wireTypes).
+// Same as omitting `codec` (derived from standard custom types + options.customTypes).
 return handleStandard(engine, request, { basePath: "/api" });
 
 // Plain JSON only. Discovery advertises codec "json".
 return handleStandard(engine, request, { basePath: "/api", codec: jsonCodec });
 
-// Custom strict codec with extra wire descriptors.
-const custom = createStandardCodec({ wireTypes: [pointWire] });
+// Custom strict codec with extra custom type descriptors.
+const custom = createStandardCodec({ customTypes: [pointCustomType] });
 return handleStandard(engine, request, { basePath: "/api", codec: custom });
 
 // Custom codec advertised by name as "wrapped"; clients supply it via codecs.
@@ -398,7 +398,7 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
   implementation cannot travel in discovery; if the advertised name is neither
   built in nor supplied, client creation throws `Unsupported codec "<name>"`.
 - **`temporal`** — Temporal namespace used when auto-building the `"web"` codec.
-- **`wireTypes`** — extra custom `TWireType[]` descriptors for the auto-built
+- **`customTypes`** — extra custom `TCustomTypeDescriptor[]` descriptors for the auto-built
   `"web"` codec.
 - **`init`** — fetch options for the discovery request (per-call `init` is
   passed to `exec` / `stream`).
@@ -408,9 +408,9 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 ### Automatic codec resolution
 
 - `"web"` → `options.codecs.web` if supplied, otherwise
-  `createStandardCodec({ temporal, wireTypes, maxDepth, maxNodes })`. Wire
+  `createStandardCodec({ temporal, customTypes, maxDepth, maxNodes })`. Custom
   types are standard for the protocol version, so they are not read from
-  discovery; supply custom `wireTypes` (or a custom codec) when needed.
+  discovery; supply custom `customTypes` (or a custom codec) when needed.
 - `"json"` → `jsonCodec` (or `options.codecs.json`).
 - any other name → requires `options.codecs[name]`, else
   `Unsupported codec "<name>"`.
@@ -437,7 +437,7 @@ errors are `error` events decoded with the codec).
 - `fetchDiscovery` rejects unknown protocol versions with
   `Unsupported standard protocol version ...`; protocol v1 clients fail
   clearly against v2 servers.
-- The protocol version fixes the standard wire types and endpoint marker kinds;
+- The protocol version fixes the standard custom types and endpoint marker kinds;
   the document only advertises the codec name and API graph.
 - The document deliberately does not include the ts-api package version; the
   protocol version describes the stable discovery/transport contract clients
@@ -451,5 +451,5 @@ errors are `error` events decoded with the codec).
 | `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecErreur`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
 | `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
 | `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
-| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, wire helpers/types (`TWireType`, `defineWireType`, `TWireContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
+| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |

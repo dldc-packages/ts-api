@@ -3,9 +3,9 @@ import { assertEquals, assertThrows } from "@std/assert";
 import { parseJsonURL, stringifyJsonURL } from "../../src/transports/web/utils.ts";
 
 function roundTrip(value: unknown): unknown {
-  const wire = stringifyJsonURL(value);
-  assertEquals(typeof wire, "string");
-  return parseJsonURL(wire!);
+  const encoded = stringifyJsonURL(value);
+  assertEquals(typeof encoded, "string");
+  return parseJsonURL(encoded!);
 }
 
 test("jsonurl: primitives and empty composites", () => {
@@ -62,7 +62,7 @@ test("jsonurl: ordinary negative numbers parse as numbers, negative-looking stri
 });
 
 test("jsonurl: boolean/null-like and plus/exponent strings", () => {
-  const wireCases: Array<[string, string]> = [
+  const encodedCases: Array<[string, string]> = [
     ["true", "!true"],
     ["false", "!false"],
     ["null", "!null"],
@@ -73,9 +73,9 @@ test("jsonurl: boolean/null-like and plus/exponent strings", () => {
     ["1.0e+3", "1.0e!+3"],
     ["-1.0e+3", "-1.0e!+3"],
   ];
-  for (const [value, wire] of wireCases) {
-    assertEquals(stringifyJsonURL(value), wire);
-    assertEquals(parseJsonURL(wire), value);
+  for (const [value, encoded] of encodedCases) {
+    assertEquals(stringifyJsonURL(value), encoded);
+    assertEquals(parseJsonURL(encoded), value);
   }
   // Literal numeric-looking strings without escapes stay strings on round-trip.
   for (const value of ["true", "false", "null", "0", "1", "01", "1e3", "-1e3"]) {
@@ -157,16 +157,16 @@ test("jsonurl: all string edge cases round-trip", () => {
     "slash/back\\slash",
     "amp&equals=question?at@dollar$star*semicolon;",
   ];
-  const wire = stringifyJsonURL(strings);
-  assertEquals(typeof wire, "string");
-  assertEquals(parseJsonURL(wire!), strings);
+  const encoded = stringifyJsonURL(strings);
+  assertEquals(typeof encoded, "string");
+  assertEquals(parseJsonURL(encoded!), strings);
   for (const value of strings) {
     assertEquals(roundTrip(value), value, `round-trip failed for ${JSON.stringify(value)}`);
   }
 });
 
-test("jsonurl: exact AQF wire output for special strings and keys", () => {
-  const wireCases: Array<[unknown, string]> = [
+test("jsonurl: exact AQF output for special strings and keys", () => {
+  const encodedCases: Array<[unknown, string]> = [
     ["", "!e"],
     ["!", "!!"],
     ["!e", "!!e"],
@@ -200,9 +200,9 @@ test("jsonurl: exact AQF wire output for special strings and keys", () => {
     [{ "a b": "x y" }, "(a+b:x+y)"],
     [["foo", 123], "(foo,123)"],
   ];
-  for (const [value, wire] of wireCases) {
-    assertEquals(stringifyJsonURL(value), wire);
-    assertEquals(parseJsonURL(wire), value);
+  for (const [value, encoded] of encodedCases) {
+    assertEquals(stringifyJsonURL(value), encoded);
+    assertEquals(parseJsonURL(encoded), value);
   }
 });
 
@@ -257,18 +257,18 @@ test("jsonurl: nested arrays and objects round-trip", () => {
     "": "empty key",
     "!": "bang key",
   };
-  const wire = stringifyJsonURL(value);
-  assertEquals(typeof wire, "string");
-  assertEquals(parseJsonURL(wire!), value);
+  const encoded = stringifyJsonURL(value);
+  assertEquals(typeof encoded, "string");
+  assertEquals(parseJsonURL(encoded!), value);
 });
 
 test("jsonurl: leading '?' is accepted by parseJsonURL", () => {
   const values: unknown[] = [["-1", "-1.5"], { a: "a b", b: "x+y" }, "! ", "?mark", 123, null];
   for (const value of values) {
-    const wire = stringifyJsonURL(value);
-    assertEquals(typeof wire, "string");
-    assertEquals(parseJsonURL(wire!), value);
-    assertEquals(parseJsonURL("?" + wire!), value);
+    const encoded = stringifyJsonURL(value);
+    assertEquals(typeof encoded, "string");
+    assertEquals(parseJsonURL(encoded!), value);
+    assertEquals(parseJsonURL("?" + encoded!), value);
   }
   assertEquals(parseJsonURL("?a+b"), "a b");
   assertEquals(parseJsonURL("?(!-1)"), ["-1"]);
@@ -307,7 +307,7 @@ test("jsonurl: percent-decoding and AQF escapes are parsed", () => {
   assertEquals(parseJsonURL("(a:!e)"), { a: "" });
 });
 
-test("jsonurl: stringify matches AQF wire expectations for objects and literals", () => {
+test("jsonurl: stringify matches AQF output expectations for objects and literals", () => {
   assertEquals(stringifyJsonURL(["foo", 123]), "(foo,123)");
   assertEquals(stringifyJsonURL({ wrapped: ["foo", 123] }), "(wrapped:(foo,123))");
   assertEquals(stringifyJsonURL('has "quotes" + spaces'), "has+%22quotes%22+!++spaces");

@@ -218,7 +218,7 @@ function stringifyValue(value: unknown, depth: number, ancestors: WeakSet<object
 }
 
 /**
- * Stringify a JSON-compatible value to the AQF wire format.
+ * Stringify a JSON-compatible value to the AQF format.
  * Returns `undefined` when the top-level value is `undefined`.
  */
 export function stringifyJsonURL(value: unknown): string | undefined {
@@ -744,7 +744,7 @@ function finishObject(
 }
 
 /**
- * Parse AQF wire text into a JavaScript value. A single leading `?` is ignored
+ * Parse AQF text into a JavaScript value. A single leading `?` is ignored
  * so callers can pass either a bare query string or `URL.search`.
  */
 export function parseJsonURL(text: string, limits: TJsonURLLimits = JSONURL_LIMITS): any {

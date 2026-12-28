@@ -5,11 +5,11 @@ import { createStandardClient, fetchDiscovery } from "@dldc/ts-api/standard/clie
 import {
   CodecErreur,
   createStandardCodec,
-  dateWire,
-  defineWireType,
+  dateCustomType,
+  defineCustomType,
   standardCodec,
   standardCodecs,
-  type TWireType,
+  type TCustomTypeDescriptor,
 } from "@dldc/ts-api/standard/codecs";
 import { createStandardDiscovery, handleStandard } from "@dldc/ts-api/standard/server";
 import { STANDARD_PROTOCOL_VERSION } from "@dldc/ts-api/standard/types";
@@ -119,7 +119,7 @@ async function withoutGlobalTemporal<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// Rich graph: every standard web wire type is reachable from the API.
+// Rich graph: every standard web custom type is reachable from the API.
 interface RichPayload {
   date: Date;
   plainDate: Temporal.PlainDate;
@@ -169,7 +169,7 @@ const richEngine = createEngine({
   ],
 });
 
-// Custom wire builtin graph.
+// Custom builtin graph.
 class Point {
   constructor(
     public x: number,
@@ -177,7 +177,10 @@ class Point {
   ) {}
 }
 
-const pointWire: TWireType<Point, [number, number]> = defineWireType<Point, [number, number]>({
+const pointCustomType: TCustomTypeDescriptor<Point, [number, number]> = defineCustomType<
+  Point,
+  [number, number]
+>({
   tag: "point",
   check: (value): value is Point => value instanceof Point,
   serialize: (value) => [value.x, value.y],
@@ -323,7 +326,7 @@ const deepEngine = createEngine({
 // Discovery v2
 // ---------------------------------------------------------------------------
 
-const EXPECTED_DEFAULT_WIRE_TYPES = [
+const EXPECTED_DEFAULT_CUSTOM_TYPES = [
   "date",
   "bigint",
   "url",
@@ -345,7 +348,7 @@ test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl an
     assertEquals(STANDARD_PROTOCOL_VERSION, 2);
     assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
-    assertEquals("wireTypes" in discovery, false);
+    assertEquals("customTypes" in discovery, false);
     assertEquals("builtins" in discovery, false);
     assertEquals("markers" in discovery, false);
     // Plain JSON, never wrapped by the endpoint codec.
@@ -405,7 +408,7 @@ test("standard: createStandardDiscovery supports codec override", () => {
   assertEquals(jsonDiscovery.codec, "json");
   assertEquals(Object.keys(jsonDiscovery).sort(), ["api", "codec", "protocolVersion"]);
 
-  const explicitCodec = createStandardCodec({ name: "custom-web", wireTypes: [pointWire] });
+  const explicitCodec = createStandardCodec({ name: "custom-web", customTypes: [pointCustomType] });
   const explicitDiscovery = createStandardDiscovery(engine, { codec: explicitCodec });
   assertEquals(explicitDiscovery.codec, "custom-web");
   assertEquals(Object.keys(explicitDiscovery).sort(), ["api", "codec", "protocolVersion"]);
@@ -437,7 +440,7 @@ test("standard: client executes query, mutation and stream endpoints", async () 
 });
 
 // ---------------------------------------------------------------------------
-// Web codec round-trips, GET wire and POST fallback
+// Web codec round-trips, GET encoding and POST fallback
 // ---------------------------------------------------------------------------
 
 test("standard: default web codec round-trips rich values over GET without globalThis.Temporal", async () => {
@@ -536,7 +539,7 @@ test("standard: long query falls back to POST and encodes args once", async () =
     let encodeCalls = 0;
     const spyCodec = {
       name: "web",
-      wireTypes: standardCodec.wireTypes,
+      customTypes: standardCodec.customTypes,
       encode: (value: unknown) => {
         encodeCalls++;
         return standardCodec.encode(value);
@@ -579,12 +582,12 @@ test("standard: mutation uses POST and stream uses SSE", async () => {
 });
 
 // ---------------------------------------------------------------------------
-// Custom wire builtins and schema-less client resolution
+// Custom builtins and schema-less client resolution
 // ---------------------------------------------------------------------------
 
-test("standard: derived wireTypes option works with explicit client wire descriptors without discovery metadata", async () => {
+test("standard: derived customTypes option works with explicit client custom type descriptors without discovery metadata", async () => {
   const { base, shutdown } = await startStandardServer(
-    { basePath: "/api", wireTypes: [pointWire] },
+    { basePath: "/api", customTypes: [pointCustomType] },
     pointEngine,
   );
   try {
@@ -592,13 +595,13 @@ test("standard: derived wireTypes option works with explicit client wire descrip
     assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    // Custom wire descriptors are not advertised; a client without the matching
+    // Custom type descriptors are not advertised; a client without the matching
     // descriptor cannot encode the custom value.
     const unsupported = await createStandardClient(base);
     await assertRejects(() => unsupported.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]));
 
     // A matching custom codec override also works.
-    const explicitCodec = createStandardCodec({ wireTypes: [pointWire] });
+    const explicitCodec = createStandardCodec({ customTypes: [pointCustomType] });
     const overrideClient = await createStandardClient(base, {
       codecs: { web: explicitCodec },
     });
@@ -606,8 +609,8 @@ test("standard: derived wireTypes option works with explicit client wire descrip
     assertEquals(viaOverride instanceof Point, true);
     assertEquals([viaOverride.x, viaOverride.y], [3, 4]);
 
-    // The schema-less client can build the codec from supplied wire descriptors.
-    const client = await createStandardClient(base, { wireTypes: [pointWire] });
+    // The schema-less client can build the codec from supplied custom type descriptors.
+    const client = await createStandardClient(base, { customTypes: [pointCustomType] });
     const result = await client.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]);
     assertEquals(result instanceof Point, true);
     assertEquals([result.x, result.y], [1, 2]);
@@ -647,7 +650,7 @@ test("standard: custom codec advertised by name works with client codecs overrid
 });
 
 // ---------------------------------------------------------------------------
-// Discovery validation and protocol/codec/wire errors
+// Discovery validation and protocol/codec/custom-type errors
 // ---------------------------------------------------------------------------
 
 test("standard: fetchDiscovery validates protocol version and document structure", async () => {
@@ -842,7 +845,7 @@ test("standard: explicit codec is advertised by name without graph coverage chec
   const limitedCodec = createStandardCodec({
     name: "limited",
     includeDefaults: false,
-    wireTypes: [dateWire],
+    customTypes: [dateCustomType],
   });
   const { base, shutdown } = await startStandardServer(
     { basePath: "/api", codec: limitedCodec },
@@ -954,12 +957,12 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
   assertEquals(standardCodecs.web, standardCodec);
   assertEquals(standardCodecs.json, jsonCodec);
 
-  // A codec built with an explicit custom wire type includes its tag; the
+  // A codec built with an explicit custom type includes its tag; the
   // shared default codec does not, and building it does not mutate the default.
-  const pointCodec = createStandardCodec({ wireTypes: [pointWire] });
-  assertEquals(pointCodec.wireTypes, [...EXPECTED_DEFAULT_WIRE_TYPES, "point"]);
-  assertEquals(standardCodec.wireTypes, EXPECTED_DEFAULT_WIRE_TYPES);
-  assertEquals(standardCodec.wireTypes?.includes("point"), false);
+  const pointCodec = createStandardCodec({ customTypes: [pointCustomType] });
+  assertEquals(pointCodec.customTypes, [...EXPECTED_DEFAULT_CUSTOM_TYPES, "point"]);
+  assertEquals(standardCodec.customTypes, EXPECTED_DEFAULT_CUSTOM_TYPES);
+  assertEquals(standardCodec.customTypes?.includes("point"), false);
   const unknown = await assertRejects(async () => {
     standardCodec.decode({
       json: null,
@@ -980,7 +983,7 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
     createStandardDiscovery(pointEngine, { codec: pointCodec }) === pointDiscovery,
     true,
   );
-  const sameNameOtherCodec = createStandardCodec({ wireTypes: [pointWire] });
+  const sameNameOtherCodec = createStandardCodec({ customTypes: [pointCustomType] });
   assertEquals(
     createStandardDiscovery(pointEngine, { codec: sameNameOtherCodec }) === pointDiscovery,
     false,

@@ -3,7 +3,7 @@
  *
  * It uses {@link createClient} (`api.ts`) to build the three `exec` functions
  * bound to a server — `standardCodec` is injected too, so each call is just
- * `api.execQuery(client.Graph.pokedex...)`. `Date` values survive the wire in
+ * `api.execQuery(client.Graph.pokedex...)`. `Date` values survive serialization in
  * both directions thanks to the shared codec.
  */
 import { query } from "../../../src/client/mod.ts";

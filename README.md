@@ -575,16 +575,16 @@ There are two common scenarios:
 
 A builtin provides a valibot schema for runtime validation. The type itself is
 opaque to ts-api — it's treated as a leaf value, not introspected. Builtins are
-**validation-only**: they carry no wire descriptor or transport metadata.
+**validation-only**: they carry no custom type descriptor or transport metadata.
 
 > **Important:** ts-api **does not handle encoding or decoding** (transport). It
 > validates values at runtime on both the client side (arguments) and the server
 > side (arguments and return values), but it does not serialize or deserialize
 > them. If your API only uses JSON-compatible types (`string`, `number`,
 > `boolean`, `null`, arrays, plain objects), you don't need to worry about this.
-> If you use non-JSON types like `Date` or `Temporal.PlainDate`, wire descriptors
-> are passed explicitly to a codec (`createStandardCodec({ wireTypes })` or the
-> standard server's `wireTypes` option). See
+> If you use non-JSON types like `Date` or `Temporal.PlainDate`, custom type descriptors
+> are passed explicitly to a codec (`createStandardCodec({ customTypes })` or the
+> standard server's `customTypes` option). See
 > [Transport and encoding](#transport-and-encoding) below.
 
 ### Using the default `Date` builtin
@@ -1000,7 +1000,7 @@ const builtins = createBuiltins({
 #### `builtin<T>(config)`
 
 Helper to define a builtin type. Builtins are validation-only: a builtin config
-contains only `getSchema` (no wire descriptor or transport kind). `getSchema`
+contains only `getSchema` (no custom type descriptor or transport kind). `getSchema`
 receives the valibot schemas of the builtin's type arguments, in order (an empty
 array when the builtin is used with no type arguments), so you can build a
 schema that depends on the concrete generic instantiation. Enforcing how many
@@ -1190,7 +1190,7 @@ The layers are deliberately separate:
    dependencies out of the module graph; the standard `/codecs` subpath also
    re-exports them alongside the preset for compatibility.
 3. **Transports** (`@dldc/ts-api/transports/{http,sse,web}`): each takes an
-   optional codec and owns its wire framing. `web` also owns GET query encoding
+   optional codec and owns its message framing. `web` also owns GET query encoding
    (AQF/JsonURL lives in `src/transports/web/helpers/jsonurl.ts`), endpoint
    markers and the web builtin preset.
 4. **Standard** (`@dldc/ts-api/standard`, source `src/standard`): not a
@@ -1206,7 +1206,7 @@ The layers are deliberately separate:
 
 ### Sending queries yourself
 
-The wire format is a JSON object with two fields: `path` (the endpoint path as a
+The serialized format is a JSON object with two fields: `path` (the endpoint path as a
 `string[]`) and `args` (the arguments as an array). You can send it with plain
 `fetch` and no other dependency:
 
@@ -1486,14 +1486,14 @@ handles plain JSON plus `Date` (canonical ISO), `BigInt`
 values are rejected with errors tagged in `CodecErreur` carrying
 `code`/`tag`/`path` data (and the standard Error `cause` when applicable).
 Use `createStandardCodec(options)` to build an isolated standard codec with
-custom `wireTypes`, `temporal`, tag allowlists and depth/node limits (there is
+custom `customTypes`, `temporal`, tag allowlists and depth/node limits (there is
 no `builtins` codec option: builtins are validation-only and zenjson types are
-passed explicitly via `wireTypes`).
+passed explicitly via `customTypes`).
 
 For `web`, `http` and `sse`, the codec is explicit and must be the same on both
 sides (the default is identity JSON). For `standard`, the server derives the
-default `"web"` codec from the strict standard wire types plus any explicit
-`wireTypes` passed to `handleStandard`; the client auto-builds it from the
+default `"web"` codec from the strict standard custom types plus any explicit
+`customTypes` passed to `handleStandard`; the client auto-builds it from the
 advertised codec name:
 
 ```ts
@@ -1514,17 +1514,17 @@ return handleWeb(engine, request, { basePath: "/api", codec: standardCodec });
 `execQuery` still GETs short queries with the encoded args AQF-encoded into the
 URL; it encodes the args once, verifies the query string round-trips through the
 internal AQF parser, and falls back to POST with the already-encoded args when
-the URL is too long or the self-check fails. The GET wire format fixes the
+the URL is too long or the self-check fails. The GET encoding format fixes the
 upstream JsonURL negative-string bug, so strings like `"-1"` stay strings.
 
 Temporal values are restored with the codec's injected `temporal` namespace; if
 none is passed, the codec looks up `globalThis.Temporal` lazily and throws a
 clear `CodecErreur` error with code `TemporalUnavailable` when absent. ts-api never imports a
-Temporal polyfill at runtime. Wire descriptors are tag-based and work across
+Temporal polyfill at runtime. Custom type descriptors are tag-based and work across
 native/polyfill realms.
 
 Custom value types use a validation-only builtin (`builtin({ getSchema })`) and
-a separate zenjson type (for example declared with the `defineWireType` helper,
+a separate zenjson type (for example declared with the `defineCustomType` helper,
 which maps `tag`/`serialize`/`deserialize` to a zenjson custom type), both
 passed explicitly:
 
@@ -1532,12 +1532,12 @@ passed explicitly:
 import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
 import {
   createStandardCodec,
-  defineWireType,
+  defineCustomType,
 } from "@dldc/ts-api/standard/codecs";
 import { handleStandard } from "@dldc/ts-api/standard/server";
 import * as v from "valibot";
 
-const pointWire = defineWireType<Point, [number, number]>({
+const pointCustomType = defineCustomType<Point, [number, number]>({
   tag: "point",
   check: (value): value is Point => value instanceof Point,
   serialize: (value) => [value.x, value.y],
@@ -1552,18 +1552,18 @@ const graph = parse(source, {
 
 // Standard server: derives the default "web" codec with standard defaults + point.
 const server = (request: Request) =>
-  handleStandard(engine, request, { basePath: "/api", wireTypes: [pointWire] });
+  handleStandard(engine, request, { basePath: "/api", customTypes: [pointCustomType] });
 
 // Client: supplies the matching descriptor when auto-building the advertised "web" codec.
-const client = await createStandardClient(baseUrl, { wireTypes: [pointWire] });
+const client = await createStandardClient(baseUrl, { customTypes: [pointCustomType] });
 
 // For web/http/sse, pass an explicit codec to both sides instead.
-const codec = createStandardCodec({ wireTypes: [pointWire] });
+const codec = createStandardCodec({ customTypes: [pointCustomType] });
 ```
 
 See the
-[standard preset README](https://github.com/dldc-packages/ts-api/blob/main/src/standard/README.md#custom-wire-types)
-for the full custom wire example.
+[standard preset README](https://github.com/dldc-packages/ts-api/blob/main/src/standard/README.md#custom-types)
+for the full custom type example.
 
 #### The `standard` preset (discovery, built on web)
 
@@ -1602,8 +1602,8 @@ async function handler(req: Request): Promise<Response> {
   return await handleStandard(engine, req, {
     basePath: "/api",
     // `codec` is optional: the default "web" codec uses the strict standard
-    // wire types plus any explicit `wireTypes` option below.
-    // wireTypes: [pointWire],
+    // custom types plus any explicit `customTypes` option below.
+    // customTypes: [pointCustomType],
   });
 }
 ```
@@ -1611,8 +1611,8 @@ async function handler(req: Request): Promise<Response> {
 `handleStandard(engine, request, options)` takes the same options as
 `handleWeb` (`basePath`, `extendsCtx`, `maxBodyBytes`, `maxUrlLength` and a
 named `codec`) plus `temporal` (an optional `TTemporalNamespace` for restoring
-`Temporal.*` values without `globalThis.Temporal`) and `wireTypes` (custom
-`TWireType` descriptors added to the derived default `"web"` codec) and adds no
+`Temporal.*` values without `globalThis.Temporal`) and `customTypes` (custom
+`TCustomTypeDescriptor` descriptors added to the derived default `"web"` codec) and adds no
 extra routing: `GET /api` or `GET /api/` returns discovery, every other request
 goes to `handleWeb`. A non-`GET` request on the discovery URL is rejected with
 `405` and `Allow: GET`. Endpoint marker kinds are fixed by the protocol version
@@ -1639,7 +1639,7 @@ overrides the advertised codec.
   reject versions they do not know.
 - **`codec`** is the name of the codec used for endpoint calls, not for the
   discovery document itself: `"web"` by default (the strict zenjson-backed
-  codec using the standard wire types), `"json"` for permissive plain JSON, or
+  codec using the standard custom types), `"json"` for permissive plain JSON, or
   a custom name. Discovery responses are always plain JSON, independent of the
   codec, so a client can read them before knowing which codec the API uses.
 - **`api`** is the serializable `ApiTree` produced by
@@ -1650,19 +1650,19 @@ overrides the advertised codec.
   keeps both nested arguments). Builtins are represented directly in the graph
   as `{ kind: "builtin", name, params }` nodes.
 
-The standard wire types and endpoint marker kinds are fixed by the protocol
-version, so discovery does not repeat them: wire types are not sent as metadata
-(configure custom wire descriptors explicitly on both server and client) and
+The standard custom types and endpoint marker kinds are fixed by the protocol
+version, so discovery does not repeat them: custom types are not sent as metadata
+(configure custom type descriptors explicitly on both server and client) and
 endpoint kinds come from the standard markers `QueryResult` → `query`,
 `MutationResult` → `mutation`, `StreamResult` → `stream` (with the payload type
 in `params[0]`). There is no builtin metadata or graph introspection.
 
 The default `"web"` codec makes non-JSON values such as `Date`, Temporal types,
-`BigInt`, `URL`, `RegExp`, special numbers and `undefined` survive the wire
+`BigInt`, `URL`, `RegExp`, special numbers and `undefined` survive serialization
 without codec setup; `Map`, `Set`, `Error` and unknown tags are rejected. The
 web builtins preset must be registered explicitly with
-`createBuiltins({ ...webBuiltins })`; builtins are validation-only, custom wire
-descriptors are passed via `wireTypes` to `createStandardCodec` /
+`createBuiltins({ ...webBuiltins })`; builtins are validation-only, custom type
+descriptors are passed via `customTypes` to `createStandardCodec` /
 `handleStandard`, and `createBuiltins` also lets you remove an entry with
 `Name: null` or override it by name.
 
@@ -1697,17 +1697,17 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 discovery document without a codec argument:
 
 - `"web"` uses `options.codecs.web` if supplied, otherwise
-  `createStandardCodec({ temporal, wireTypes, maxDepth, maxNodes })`.
-  Custom wire tags are not advertised in discovery, so supply matching
-  `wireTypes` or a custom codec when the server uses non-standard descriptors.
+  `createStandardCodec({ temporal, customTypes, maxDepth, maxNodes })`.
+  Custom type tags are not advertised in discovery, so supply matching
+  `customTypes` or a custom codec when the server uses non-standard descriptors.
 - `"json"` maps to `jsonCodec`.
 - any other name requires `options.codecs[name]`, else `Unsupported codec "<name>"`.
 
 The returned client exposes `exec(path, args?, init?)` (query GET/POST or
 mutation POST, chosen from `apiEndpointKinds(discovery.api, WEB_MARKER_KINDS)`)
 and `stream(path, args?, init?)` (SSE), both using the resolved codec for
-arguments and results. Custom wire descriptors for a custom server type are
-passed via `wireTypes: [pointWire]`; a custom codec's implementation cannot be
+arguments and results. Custom type descriptors for a custom server type are
+passed via `customTypes: [pointCustomType]`; a custom codec's implementation cannot be
 serialized in discovery, so pass it by name when creating the client:
 
 ```ts
@@ -1729,7 +1729,7 @@ Package subpaths: `@dldc/ts-api/codecs/json` (`jsonCodec`),
 `createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
 `/codecs` (`standardCodec`, `standardCodecs`, `standardBuiltins`,
 `standardZenjsonTypes`, `createStandardCodec`, generic codec re-exports,
-`CodecErreur`, wire helpers/types) and `/types` (`STANDARD_PROTOCOL_VERSION`,
+`CodecErreur`, custom type helpers/types) and `/types` (`STANDARD_PROTOCOL_VERSION`,
 `TStandardCodec`, `TStandardDiscovery`). Each codec is implemented in its own
 folder (`src/codecs/json`, `src/codecs/zenjson`) with independent public
 exports for tree shaking; there is no root `src/codecs/mod.ts` barrel.
@@ -1747,7 +1747,7 @@ pnpm example:family-planner
 The `pokedex` example shows the web transport with the strict zenjson codec from
 the standard preset (`standardCodec`): queries, mutations and SSE streams behind
 a single endpoint,
-with `Date` values surviving the wire on both sides (server and client are
+with `Date` values surviving serialization on both sides (server and client are
 separate files). Run it with:
 
 ```sh

@@ -19,7 +19,7 @@ export type TZenjsonType<T = any, Encoded = any> = ICustomType<T, Encoded>;
 
 export interface TZenjsonCodec extends TCodec {
   /** Names of the zenjson custom types enabled in this codec. */
-  readonly wireTypes: readonly string[];
+  readonly customTypes: readonly string[];
 }
 
 export interface TZenjsonCodecOptions {
@@ -52,7 +52,7 @@ function invalidTypeError(value: unknown, source: string): Error {
       ? (value as { name: string }).name
       : undefined;
   return createCodecError(`Invalid zenjson type in ${source}`, {
-    code: "InvalidWireType",
+    code: "InvalidCustomType",
     tag,
   });
 }
@@ -71,8 +71,8 @@ function addType(registry: Map<string, TZenjsonType>, type: TZenjsonType, source
     return;
   }
   throw createCodecError(
-    `Duplicate wire type tag "${type.name}": descriptors must be the same object when sharing a tag`,
-    { code: "DuplicateWireType", tag: type.name },
+    `Duplicate custom type tag "${type.name}": descriptors must be the same object when sharing a tag`,
+    { code: "DuplicateCustomType", tag: type.name },
   );
 }
 
@@ -84,8 +84,8 @@ function wrapTypeError(error: unknown, tag: string, action: string): Error {
   if (CodecErreur.has(error)) {
     return error as Error;
   }
-  return createCodecError(`Failed to ${action} wire type "${tag}": ${errorMessage(error)}`, {
-    code: "InvalidWireValue",
+  return createCodecError(`Failed to ${action} custom type "${tag}": ${errorMessage(error)}`, {
+    code: "InvalidCustomTypeValue",
     tag,
     cause: error,
   });
@@ -161,26 +161,26 @@ function wrapCodecError(error: unknown, operation: "encode" | "decode"): Error {
         });
       case "DuplicatedCustomTypeName":
         return createCodecError(errorMessage(error), {
-          code: "DuplicateWireType",
+          code: "DuplicateCustomType",
           tag: data.typeName,
           cause: error,
         });
       case "InvalidSerializedSpecialValue":
       case "UnexpectedSpecialValue":
         return createCodecError(errorMessage(error), {
-          code: "InvalidWireValue",
+          code: "InvalidCustomTypeValue",
           tag: "number",
           cause: error,
         });
       case "InvalidSerializedRegExp":
         return createCodecError(errorMessage(error), {
-          code: "InvalidWireValue",
+          code: "InvalidCustomTypeValue",
           tag: "regexp",
           cause: error,
         });
       case "InvalidSerializedTemporal":
         return createCodecError(errorMessage(error), {
-          code: "InvalidWireValue",
+          code: "InvalidCustomTypeValue",
           tag: "temporal",
           cause: error,
         });
@@ -256,7 +256,7 @@ export function createZenjsonCodec(
   };
 
   return {
-    wireTypes: Object.freeze([...registry.keys()]),
+    customTypes: Object.freeze([...registry.keys()]),
     encode,
     decode,
   };

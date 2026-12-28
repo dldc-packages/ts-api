@@ -17,16 +17,16 @@ and this project adheres to
 - **Standard discovery protocol v2.** `STANDARD_PROTOCOL_VERSION` is `2` and
   discovery documents are now `{ protocolVersion, codec, api }`. Protocol v1
   clients fail with a clear unsupported-version error against v2 servers. The
-  new `"web"` codec's wire format is not SuperJSON-compatible. Standard wire
-  types and endpoint marker kinds (`QueryResult` → `"query"`, `MutationResult`
+  new `"web"` codec's serialized format is not SuperJSON-compatible. Standard
+  custom types and endpoint marker kinds (`QueryResult` → `"query"`, `MutationResult`
   → `"mutation"`, `StreamResult` → `"stream"`) are fixed by the protocol
   version and are not sent in discovery. Builtins are part of the API graph as
   `{ kind: "builtin", name, params }` nodes rather than separate discovery
-  metadata. Custom wire descriptors remain explicit codec configuration on
+  metadata. Custom type descriptors remain explicit codec configuration on
   both server and client.
 - **Builtins are validation-only and web builtins require explicit
   registration.** `builtin({ getSchema })`, `TBuiltinConfig` and
-  `TBuiltinStructure` carry only validation schema data — no wire descriptors or
+  `TBuiltinStructure` carry only validation schema data — no custom type descriptors or
   endpoint marker kinds. Core `parse` / `parseFromFile` are
   transport-agnostic and no longer auto-inject transport builtins; they only
   ship the generic `Date` builtin by default. The full web preset
@@ -37,14 +37,14 @@ and this project adheres to
   web/standard schemas. Custom builtins compose in the same call, override by
   name, or remove an entry via `createBuiltins({ Name: null })`. Declared
   schema/builtin name collisions fail at parse time.
-- **Wire descriptors are explicit; endpoint marker kinds are fixed.**
-  `TWireType`, `defineWireType`, `TWireContext`, `TTemporalNamespace` and the
-  standard `dateWire`/`bigintWire`/`urlWire`/`regexpWire`/`numberWire`/
-  `temporalWire`/`undefinedWire` descriptors are exported from
+- **Custom type descriptors are explicit; endpoint marker kinds are fixed.**
+  `TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, `TTemporalNamespace` and the
+  standard `dateCustomType`/`bigintCustomType`/`urlCustomType`/`regexpCustomType`/`numberCustomType`/
+  `temporalCustomType`/`undefinedCustomType` descriptors are exported from
   `@dldc/ts-api/standard/codecs` (not from
-  `@dldc/ts-api/server`). `createStandardCodec({ wireTypes })` accepts custom
-  wire descriptors (there is no `builtins` codec option); the standard server
-  accepts `wireTypes` to extend its derived `"web"` codec, but they are not
+  `@dldc/ts-api/server`). `createStandardCodec({ customTypes })` accepts custom
+  custom type descriptors (there is no `builtins` codec option); the standard server
+  accepts `customTypes` to extend its derived `"web"` codec, but they are not
   advertised in discovery. Endpoint marker kinds are fixed by the web transport
   (`WEB_MARKER_KINDS`, `webKindFromStructure` in
   `@dldc/ts-api/transports/web/types`) to `QueryResult` / `MutationResult` /
@@ -56,7 +56,7 @@ and this project adheres to
   it combines the web transport, the strict zenjson codec and the discovery
   metadata route.
 - **Standard preset defaults to the strict zenjson `"web"` codec.** It uses
-  the strict standard wire types plus any explicit `wireTypes` option (or an
+  the strict standard custom types plus any explicit `customTypes` option (or an
   explicit `codec` override), supports `Date`, `BigInt`, `URL`, `RegExp`,
   special numbers/`-0`, `undefined` and `Temporal.*`, rejects
   `Map`/`Set`/`Error`/unknown tags, and restores Temporal values via an injected
@@ -69,10 +69,10 @@ and this project adheres to
 - **Optional codec support across http, sse and web transports**, including
   codec-encoded error payloads, typed `TransportError` status/body/code/message
   surfacing, and configurable body/URL limits (413/414).
-- **Independent wire descriptor APIs and fixed endpoint markers**: explicit
-  `wireTypes` on codecs / standard server, fixed `WEB_MARKER_KINDS` shared by
-  web and standard transports, strict duplicate/invalid wire-tag validation at
-  codec construction, and per-codec/per-`wireTypes` caching and isolation.
+- **Independent custom type descriptor APIs and fixed endpoint markers**: explicit
+  `customTypes` on codecs / standard server, fixed `WEB_MARKER_KINDS` shared by
+  web and standard transports, strict duplicate/invalid custom-type-tag validation at
+  codec construction, and per-codec/per-`customTypes` caching and isolation.
 - **Schema-less standard client** with strict discovery validation, automatic
   codec resolution, standard-marker endpoint kind detection, and depth/node
   limit enforcement.
@@ -90,14 +90,14 @@ and this project adheres to
   `@dldc/erreur` (no custom error class). The
   standard `@dldc/ts-api/standard/codecs` subpath re-exports them alongside the
   standard preset (`src/standard`).
-  The `http`, `sse` and `web` transports take a codec and define their own wire
+  The `http`, `sse` and `web` transports take a codec and define their own message
   framing; `web` owns the internal JsonURL implementation in
   `src/transports/web/helpers/jsonurl.ts` and the GET fallback helper.
   `standard` is a preset built on the web transport and `createZenjsonCodec`,
   bundling validation-only `standardBuiltins` (alias of `webBuiltins`) and
   `standardZenjsonTypes` with `standardCodec` / `createStandardCodec`.
 - **Internal AQF-only JsonURL implementation** replaces `@jsonurl/jsonurl`
-  (same `AQF: true`/`noEmptyComposite: true` wire format, MIT attribution
+  (same `AQF: true`/`noEmptyComposite: true` serialized format, MIT attribution
   retained) and fixes upstream `!-` decoding so negative-looking strings such
   as `"-1"` stay strings.
 - **GET query fallback is encode-once and self-checked**: args are encoded once,

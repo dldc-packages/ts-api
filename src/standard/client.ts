@@ -16,7 +16,7 @@ import {
   createStandardCodec,
   jsonCodec,
   type TStandardCodec,
-  type TStandardCustomType,
+  type TStandardCustomTypeInput,
   type TTemporalNamespace,
 } from "./codecs.ts";
 import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
@@ -99,8 +99,8 @@ export interface TStandardClientOptions {
   codecs?: Readonly<Record<string, TStandardCodec | TWebCodec>>;
   /** Temporal constructors used when auto-building the `"web"` codec. */
   temporal?: TTemporalNamespace;
-  /** Extra custom wire types for the auto-built `"web"` codec. */
-  wireTypes?: readonly TStandardCustomType[];
+  /** Extra custom type descriptors for the auto-built `"web"` codec. */
+  customTypes?: readonly TStandardCustomTypeInput[];
   /** Fetch options used for the discovery request (headers, signal, ...). */
   init?: RequestInit;
   /** Maximum nesting depth for codec encode/decode limits. */
@@ -178,7 +178,7 @@ function resolveClientCodec(
     }
     return createStandardCodec({
       temporal: options.temporal,
-      wireTypes: options.wireTypes,
+      customTypes: options.customTypes,
       maxDepth: options.maxDepth,
       maxNodes: options.maxNodes,
     });

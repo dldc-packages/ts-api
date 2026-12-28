@@ -104,7 +104,7 @@ export async function* execWebStream<T>({
  * Execute a query endpoint and resolve to its returned value.
  *
  * The args are encoded once with the codec, then AQF-encoded into a GET when
- * the URL stays within the client limit and the wire self-check succeeds;
+ * the URL stays within the client limit and the self-check succeeds;
  * otherwise the already-encoded args are POSTed. The codec also decodes the
  * result. Defaults to identity JSON.
  */

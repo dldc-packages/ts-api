@@ -9,7 +9,7 @@
  * - `StreamResult<T>` — served as Server-Sent Events (POST + SSE).
  *
  * It also uses the `Date` builtin (provided by the web builtin preset registered
- * explicitly in `server/graph.ts`); `caughtAt` survives the wire because both
+ * explicitly in `server/graph.ts`); `caughtAt` survives serialization because both
  * the server and the client use `standardCodec`.
  */
 

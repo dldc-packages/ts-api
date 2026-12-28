@@ -3,9 +3,9 @@
 A complete ts-api example using the **web transport** (queries + mutations +
 Server-Sent Events streams behind a single HTTP endpoint) combined with
 `standardCodec`, the strict zenjson-backed codec from the **standard preset**,
-so `Date` values survive the wire in both directions. The standard preset
+so `Date` values survive serialization in both directions. The standard preset
 bundles the web transport, strict zenjson codec, validation-only builtins and
-discovery; this example wires the web transport explicitly and passes its codec
+discovery; this example connects the web transport explicitly and passes its codec
 on both sides. The server and the client are split into separate folders.
 
 ## Run it
@@ -71,7 +71,7 @@ Core `parseFromFile` stays transport-agnostic: it only includes the default
 `Date` builtin and does not auto-inject transport presets. The web transport
 owns the full preset (`QueryResult`, `MutationResult`, `StreamResult`, `Date`,
 `BigInt`, `URL`, `RegExp` and the eight `Temporal.*` types with validation-only
-schemas), which `server/graph.ts` registers explicitly. Wire encoding is
+schemas), which `server/graph.ts` registers explicitly. Serialization is
 separate from builtins and handled by the codec below:
 
 ```ts
@@ -89,7 +89,7 @@ one with `createBuiltins({ ...webBuiltins, Name: null })`.
 
 ### 3. The same zenjson codec goes on both sides
 
-The transport always sends JSON on the wire; the codec bridges a value and the
+The transport always sends JSON on serialization; the codec bridges a value and the
 JSON-compatible object it is serialized as. `standardCodec` (the strict
 zenjson-backed codec from the standard preset) encodes a `Date` as its
 canonical ISO string, so `caughtAt: Date` comes back as a real `Date`. Because
@@ -108,7 +108,7 @@ execQuery(query, baseUrl, init, standardCodec);
 ```
 
 (The standard preset bundles this web transport with `standardCodec` and exposes
-`handleStandard`; this example wires `handleWeb` explicitly and passes
+`handleStandard`; this example connects `handleWeb` explicitly and passes
 `standardCodec` on both sides.)
 
 ### 4. One route serves everything

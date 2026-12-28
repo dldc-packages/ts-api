@@ -55,8 +55,8 @@ export interface TTryBuildGetUrlOptions {
  * Build the GET URL for already-encoded query args, or return `undefined` when
  * the client must fall back to POST.
  *
- * The AQF wire string is parsed back and deep-compared against the encoded
- * args as a defensive self-check (guarding against any wire format mangling).
+ * The AQF string is parsed back and deep-compared against the encoded
+ * args as a defensive self-check (guarding against any encoding mangling).
  */
 export function tryBuildGetUrl(
   baseUrl: string,

@@ -20,57 +20,60 @@ export type TTemporalNamespace = {
   readonly [K in TTemporalTypeName]?: TTemporalConstructor | undefined;
 };
 
-/** Context passed to custom wire `deserialize` callbacks. */
-export interface TWireContext {
+/** Context passed to custom type `deserialize` callbacks. */
+export interface TCustomTypeContext {
   readonly temporal?: TTemporalNamespace;
 }
 
 /**
- * Legacy wire descriptor shape kept for backwards compatibility.
+ * Custom type descriptor shape.
  *
  * `tag` is the stable zenjson custom type name, `check` decides whether a
- * value uses this wire type, `serialize` produces its JSON-safe payload and
+ * value uses this custom type, `serialize` produces its JSON-safe payload and
  * `deserialize` validates that payload and rebuilds the value.
  */
-export interface TWireType<T = unknown, Encoded = unknown> {
+export interface TCustomTypeDescriptor<T = unknown, Encoded = unknown> {
   readonly tag: string;
   readonly check: (value: unknown) => value is T;
   readonly serialize: (value: T) => Encoded;
-  readonly deserialize: (value: Encoded, ctx: TWireContext) => T;
+  readonly deserialize: (value: Encoded, ctx: TCustomTypeContext) => T;
 }
 
-/** Input shape accepted by {@link defineWireType}. */
-export type TWireDescriptor<T, Encoded> = TWireType<T, Encoded>;
-
 /**
- * A complete standard wire descriptor: the legacy `tag` / `serialize` /
- * `deserialize` aliases plus the zenjson `name` / `sanitize` / `restore`
- * callbacks.
+ * A complete standard custom type: the `tag` / `serialize` / `deserialize`
+ * aliases plus the zenjson `name` / `sanitize` / `restore` callbacks.
  */
-export interface TStandardWireType<T = unknown, Encoded = unknown> extends TWireType<T, Encoded> {
+export interface TStandardCustomType<T = unknown, Encoded = unknown> extends TCustomTypeDescriptor<
+  T,
+  Encoded
+> {
   readonly name: string;
   readonly sanitize: (value: T) => Encoded;
   readonly restore: (value: Encoded, ctx: any) => T;
 }
 
-/** Define a standard zenjson type from the legacy wire descriptor shape. */
-export function defineWireType<T, Encoded>(
-  wire: TWireDescriptor<T, Encoded>,
-): TStandardWireType<T, Encoded> {
-  const deserialize = (value: Encoded, ctx?: TWireContext): T => wire.deserialize(value, ctx ?? {});
+/** Define a standard zenjson type from a custom type descriptor. */
+export function defineCustomType<T, Encoded>(
+  descriptor: TCustomTypeDescriptor<T, Encoded>,
+): TStandardCustomType<T, Encoded> {
+  const deserialize = (value: Encoded, ctx?: TCustomTypeContext): T =>
+    descriptor.deserialize(value, ctx ?? {});
   return {
-    name: wire.tag,
-    tag: wire.tag,
-    check: wire.check,
-    sanitize: wire.serialize,
-    serialize: wire.serialize,
-    restore: (value: Encoded, ctx?: any): T => wire.deserialize(value, (ctx ?? {}) as TWireContext),
+    name: descriptor.tag,
+    tag: descriptor.tag,
+    check: descriptor.check,
+    sanitize: descriptor.serialize,
+    serialize: descriptor.serialize,
+    restore: (value: Encoded, ctx?: any): T =>
+      descriptor.deserialize(value, (ctx ?? {}) as TCustomTypeContext),
     deserialize,
   };
 }
 
-/** Whether `value` is a usable legacy wire descriptor. */
-export function isValidWireType(value: unknown): value is TWireType<any, any> {
+/** Whether `value` is a usable custom type descriptor. */
+export function isValidCustomTypeDescriptor(
+  value: unknown,
+): value is TCustomTypeDescriptor<any, any> {
   if (value === null || typeof value !== "object") {
     return false;
   }
@@ -84,10 +87,10 @@ export function isValidWireType(value: unknown): value is TWireType<any, any> {
   );
 }
 
-export interface TNormalizedWireType {
-  readonly kind: "wire";
+export interface TNormalizedCustomTypeDescriptor {
+  readonly kind: "descriptor";
   readonly raw: unknown;
-  readonly wire: TStandardWireType<any, any>;
+  readonly descriptor: TStandardCustomType<any, any>;
 }
 
 export interface TNormalizedZenjsonType {
@@ -96,14 +99,14 @@ export interface TNormalizedZenjsonType {
   readonly type: ICustomType<any, any>;
 }
 
-export type TNormalizedCustomType = TNormalizedWireType | TNormalizedZenjsonType;
+export type TNormalizedCustomType = TNormalizedCustomTypeDescriptor | TNormalizedZenjsonType;
 
 /**
  * Normalize a supplied custom type, accepting both a plain zenjson custom type
- * (`name` / `check` / `sanitize` / `restore`) and the legacy wire descriptor
- * shape (`tag` / `check` / `serialize` / `deserialize`).
+ * (`name` / `check` / `sanitize` / `restore`) and the descriptor shape
+ * (`tag` / `check` / `serialize` / `deserialize`).
  */
-export function normalizeWireType(value: unknown, source: string): TNormalizedCustomType {
+export function normalizeCustomType(value: unknown, source: string): TNormalizedCustomType {
   if (value !== null && typeof value === "object") {
     const record = value as Record<string, unknown>;
     const tag =
@@ -119,22 +122,22 @@ export function normalizeWireType(value: unknown, source: string): TNormalizedCu
       typeof record.serialize === "function" &&
       typeof record.deserialize === "function"
     ) {
-      const legacy = value as unknown as TWireType<any, any>;
+      const descriptor = value as unknown as TCustomTypeDescriptor<any, any>;
       const restore =
         typeof record.restore === "function"
           ? (payload: unknown, ctx?: unknown) =>
               (record.restore as (payload: unknown, ctx?: unknown) => unknown)(payload, ctx)
-          : (payload: unknown) => legacy.deserialize(payload, {});
-      const wire: TStandardWireType<any, any> = {
+          : (payload: unknown) => descriptor.deserialize(payload, {});
+      const normalized: TStandardCustomType<any, any> = {
         name: tag,
         tag,
-        check: legacy.check,
-        sanitize: (payload) => legacy.serialize(payload),
-        serialize: (payload) => legacy.serialize(payload),
+        check: descriptor.check,
+        sanitize: (payload) => descriptor.serialize(payload),
+        serialize: (payload) => descriptor.serialize(payload),
         restore,
-        deserialize: (payload, ctx) => legacy.deserialize(payload, ctx ?? {}),
+        deserialize: (payload, ctx) => descriptor.deserialize(payload, ctx ?? {}),
       };
-      return { kind: "wire", raw: value, wire };
+      return { kind: "descriptor", raw: value, descriptor: normalized };
     }
     if (
       tag !== undefined &&
@@ -160,8 +163,8 @@ export function normalizeWireType(value: unknown, source: string): TNormalizedCu
           typeof (value as { tag?: unknown }).tag === "string"
         ? (value as { tag: string }).tag
         : undefined;
-  throw createCodecError(`Invalid wire type in ${source}`, {
-    code: "InvalidWireType",
+  throw createCodecError(`Invalid custom type in ${source}`, {
+    code: "InvalidCustomType",
     tag,
   });
 }
@@ -177,8 +180,8 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === null || Object.getPrototypeOf(proto) === null;
 }
 
-function invalidWire(tag: string, message: string, cause?: unknown): Error {
-  return createCodecError(message, { code: "InvalidWireValue", tag, cause });
+function invalidCustomTypeValue(tag: string, message: string, cause?: unknown): Error {
+  return createCodecError(message, { code: "InvalidCustomTypeValue", tag, cause });
 }
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
@@ -194,7 +197,7 @@ export type TSpecialNumberToken = "NaN" | "Infinity" | "-Infinity" | "NegZero";
  * `-0` is emitted as the GET-safe `"NegZero"` token (AQF/JsonURL would mangle
  * `"-0"`), and restore accepts both `"NegZero"` and `"-0"`.
  */
-export const numberWire: TStandardWireType<number, TSpecialNumberToken> = defineWireType({
+export const numberCustomType: TStandardCustomType<number, TSpecialNumberToken> = defineCustomType({
   tag: "number",
   check: (value): value is number =>
     typeof value === "number" &&
@@ -204,25 +207,25 @@ export const numberWire: TStandardWireType<number, TSpecialNumberToken> = define
     if (value === Infinity) return "Infinity";
     if (value === -Infinity) return "-Infinity";
     if (Object.is(value, -0)) return "NegZero";
-    throw invalidWire("number", `Unexpected special number value ${String(value)}`);
+    throw invalidCustomTypeValue("number", `Unexpected special number value ${String(value)}`);
   },
   deserialize: (value) => {
     if (value === "NaN") return NaN;
     if (value === "Infinity") return Infinity;
     if (value === "-Infinity") return -Infinity;
     if (value === "NegZero" || (value as string) === "-0") return -0;
-    throw invalidWire("number", `Invalid serialized special number: ${safeJson(value)}`);
+    throw invalidCustomTypeValue("number", `Invalid serialized special number: ${safeJson(value)}`);
   },
 });
 
 /** `undefined` (root value, optional object property presence, array slot). */
-export const undefinedWire: TStandardWireType<undefined, null> = defineWireType({
+export const undefinedCustomType: TStandardCustomType<undefined, null> = defineCustomType({
   tag: "undefined",
   check: (value): value is undefined => value === undefined,
   serialize: () => null,
   deserialize: (value) => {
     if (value !== null) {
-      throw invalidWire(
+      throw invalidCustomTypeValue(
         "undefined",
         `Invalid serialized undefined value: expected null, received ${safeJson(value)}`,
       );
@@ -232,39 +235,43 @@ export const undefinedWire: TStandardWireType<undefined, null> = defineWireType(
 });
 
 /** `Date` as a strict canonical ISO string. */
-export const dateWire: TStandardWireType<Date, string> = defineWireType({
+export const dateCustomType: TStandardCustomType<Date, string> = defineCustomType({
   tag: "date",
   check: (value): value is Date => value instanceof Date,
   serialize: (value) => {
     try {
       if (Number.isNaN(value.getTime())) {
-        throw invalidWire("date", "Cannot serialize an invalid Date");
+        throw invalidCustomTypeValue("date", "Cannot serialize an invalid Date");
       }
       return value.toISOString();
     } catch (error) {
       if (CodecErreur.has(error)) throw error;
-      throw invalidWire("date", "Cannot serialize an invalid Date", error);
+      throw invalidCustomTypeValue("date", "Cannot serialize an invalid Date", error);
     }
   },
   deserialize: (value) => {
     if (typeof value !== "string") {
-      throw invalidWire(
+      throw invalidCustomTypeValue(
         "date",
         `Invalid serialized date: expected a string, received ${safeJson(value)}`,
       );
     }
     const parsed = new Date(value);
     if (Number.isNaN(parsed.getTime())) {
-      throw invalidWire("date", `Invalid serialized date: ${JSON.stringify(value)}`);
+      throw invalidCustomTypeValue("date", `Invalid serialized date: ${JSON.stringify(value)}`);
     }
     let canonical: string;
     try {
       canonical = parsed.toISOString();
     } catch (error) {
-      throw invalidWire("date", `Invalid serialized date: ${JSON.stringify(value)}`, error);
+      throw invalidCustomTypeValue(
+        "date",
+        `Invalid serialized date: ${JSON.stringify(value)}`,
+        error,
+      );
     }
     if (canonical !== value) {
-      throw invalidWire(
+      throw invalidCustomTypeValue(
         "date",
         `Invalid serialized date: expected canonical ISO string, received ${JSON.stringify(value)}`,
       );
@@ -284,7 +291,7 @@ const BIGINT_DIGITS = /^(?:0|[1-9][0-9]*)$/;
  * `BigInt` in a GET-safe payload: `{ negative, digits }` with no leading `-`
  * inside the string (negative-number-looking strings trip AQF/JsonURL).
  */
-export const bigintWire: TStandardWireType<bigint, TBigIntPayload> = defineWireType({
+export const bigintCustomType: TStandardCustomType<bigint, TBigIntPayload> = defineCustomType({
   tag: "bigint",
   check: (value): value is bigint => typeof value === "bigint",
   serialize: (value) => {
@@ -294,30 +301,36 @@ export const bigintWire: TStandardWireType<bigint, TBigIntPayload> = defineWireT
   },
   deserialize: (value) => {
     if (!isPlainObject(value) || !hasExactKeys(value, ["negative", "digits"])) {
-      throw invalidWire("bigint", `Invalid serialized bigint: ${safeJson(value)}`);
+      throw invalidCustomTypeValue("bigint", `Invalid serialized bigint: ${safeJson(value)}`);
     }
     const { negative, digits } = value;
     if (typeof negative !== "boolean" || typeof digits !== "string") {
-      throw invalidWire("bigint", `Invalid serialized bigint: ${safeJson(value)}`);
+      throw invalidCustomTypeValue("bigint", `Invalid serialized bigint: ${safeJson(value)}`);
     }
     if (!BIGINT_DIGITS.test(digits)) {
-      throw invalidWire("bigint", `Invalid serialized bigint digits: ${JSON.stringify(digits)}`);
+      throw invalidCustomTypeValue(
+        "bigint",
+        `Invalid serialized bigint digits: ${JSON.stringify(digits)}`,
+      );
     }
     if (negative && digits === "0") {
-      throw invalidWire("bigint", "Invalid serialized bigint: negative zero is not canonical");
+      throw invalidCustomTypeValue(
+        "bigint",
+        "Invalid serialized bigint: negative zero is not canonical",
+      );
     }
     return BigInt(negative ? `-${digits}` : digits);
   },
 });
 
 /** `URL` as its `href` string. */
-export const urlWire: TStandardWireType<URL, string> = defineWireType({
+export const urlCustomType: TStandardCustomType<URL, string> = defineCustomType({
   tag: "url",
   check: (value): value is URL => typeof URL !== "undefined" && value instanceof URL,
   serialize: (value) => value.href,
   deserialize: (value) => {
     if (typeof value !== "string") {
-      throw invalidWire(
+      throw invalidCustomTypeValue(
         "url",
         `Invalid serialized URL: expected a string, received ${safeJson(value)}`,
       );
@@ -325,7 +338,11 @@ export const urlWire: TStandardWireType<URL, string> = defineWireType({
     try {
       return new URL(value);
     } catch (error) {
-      throw invalidWire("url", `Invalid serialized URL: ${JSON.stringify(value)}`, error);
+      throw invalidCustomTypeValue(
+        "url",
+        `Invalid serialized URL: ${JSON.stringify(value)}`,
+        error,
+      );
     }
   },
 });
@@ -336,7 +353,7 @@ export interface TRegExpPayload {
 }
 
 /** `RegExp` as `{ source, flags }`. */
-export const regexpWire: TStandardWireType<RegExp, TRegExpPayload> = defineWireType({
+export const regexpCustomType: TStandardCustomType<RegExp, TRegExpPayload> = defineCustomType({
   tag: "regexp",
   check: (value): value is RegExp => value instanceof RegExp,
   serialize: (value) => ({ source: value.source, flags: value.flags }),
@@ -347,12 +364,16 @@ export const regexpWire: TStandardWireType<RegExp, TRegExpPayload> = defineWireT
       typeof value.source !== "string" ||
       typeof value.flags !== "string"
     ) {
-      throw invalidWire("regexp", `Invalid serialized RegExp: ${safeJson(value)}`);
+      throw invalidCustomTypeValue("regexp", `Invalid serialized RegExp: ${safeJson(value)}`);
     }
     try {
       return new RegExp(value.source, value.flags);
     } catch (error) {
-      throw invalidWire("regexp", `Invalid serialized RegExp: ${safeJson(value)}`, error);
+      throw invalidCustomTypeValue(
+        "regexp",
+        `Invalid serialized RegExp: ${safeJson(value)}`,
+        error,
+      );
     }
   },
 });
@@ -371,26 +392,29 @@ function getGlobalTemporal(): TTemporalNamespace | undefined {
 }
 
 /**
- * Create the shared `Temporal.*` wire type with an optional injected namespace.
+ * Create the shared `Temporal.*` custom type with an optional injected namespace.
  *
  * All eight `Temporal.*` types travel as `{ kind, value }`. Detection is
  * tag/shape-based; restore uses the injected namespace when present, otherwise
  * falling back lazily to `globalThis.Temporal`.
  */
-export function createTemporalWire(
+export function createTemporalCustomType(
   temporal?: TTemporalNamespace,
-): TStandardWireType<object, TTemporalPayload> {
-  return defineWireType({
+): TStandardCustomType<object, TTemporalPayload> {
+  return defineCustomType({
     tag: "temporal",
     check: (value): value is object => getTemporalKind(value) !== undefined,
     serialize: (value) => {
       const kind = getTemporalKind(value);
       if (!kind) {
-        throw invalidWire("temporal", "Invalid Temporal value");
+        throw invalidCustomTypeValue("temporal", "Invalid Temporal value");
       }
       const textual = (value as { toString(): string }).toString();
       if (typeof textual !== "string") {
-        throw invalidWire("temporal", "Invalid Temporal value: toString() did not return a string");
+        throw invalidCustomTypeValue(
+          "temporal",
+          "Invalid Temporal value: toString() did not return a string",
+        );
       }
       return { kind, value: textual };
     },
@@ -401,7 +425,10 @@ export function createTemporalWire(
         !isTemporalTypeName(value.kind) ||
         typeof value.value !== "string"
       ) {
-        throw invalidWire("temporal", `Invalid serialized Temporal value: ${safeJson(value)}`);
+        throw invalidCustomTypeValue(
+          "temporal",
+          `Invalid serialized Temporal value: ${safeJson(value)}`,
+        );
       }
       const kind = value.kind;
       const namespace =
@@ -424,7 +451,7 @@ export function createTemporalWire(
       try {
         return ctor.from(value.value) as object;
       } catch (error) {
-        throw invalidWire(
+        throw invalidCustomTypeValue(
           "temporal",
           `Invalid serialized Temporal.${kind} value: ${JSON.stringify(value.value)}`,
           error,
@@ -434,25 +461,26 @@ export function createTemporalWire(
   });
 }
 
-/** Shared Temporal wire type that falls back lazily to `globalThis.Temporal`. */
-export const temporalWire: TStandardWireType<object, TTemporalPayload> = createTemporalWire();
+/** Shared Temporal custom type that falls back lazily to `globalThis.Temporal`. */
+export const temporalCustomType: TStandardCustomType<object, TTemporalPayload> =
+  createTemporalCustomType();
 
 /**
- * The strict standard wire types, in canonical order.
+ * The strict standard custom types, in canonical order.
  */
-export const STANDARD_WIRE_TYPES: readonly TStandardWireType<any, any>[] = Object.freeze([
-  dateWire,
-  bigintWire,
-  urlWire,
-  regexpWire,
-  numberWire,
-  temporalWire,
-  undefinedWire,
+export const STANDARD_CUSTOM_TYPES: readonly TStandardCustomType<any, any>[] = Object.freeze([
+  dateCustomType,
+  bigintCustomType,
+  urlCustomType,
+  regexpCustomType,
+  numberCustomType,
+  temporalCustomType,
+  undefinedCustomType,
 ]);
 
-/** Names of the standard wire types. */
-export const STANDARD_WIRE_TYPE_NAMES: ReadonlySet<string> = new Set(
-  STANDARD_WIRE_TYPES.map((wire) => wire.name),
+/** Names of the standard custom types. */
+export const STANDARD_CUSTOM_TYPE_NAMES: ReadonlySet<string> = new Set(
+  STANDARD_CUSTOM_TYPES.map((type) => type.name),
 );
 
 export { getTemporalKind, isTemporalTypeName, TEMPORAL_TYPE_NAMES };

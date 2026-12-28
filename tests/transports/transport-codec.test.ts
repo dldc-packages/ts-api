@@ -567,7 +567,7 @@ test("transports: web GET falls back to POST with already-encoded args and encod
   }
 });
 
-test("transports: AQF GET self-check rejects mangled wire and respects URL limits", () => {
+test("transports: AQF GET self-check rejects mangled encoding and respects URL limits", () => {
   const normal = tryBuildGetUrl("http://localhost/api", ["Graph", "simple"], ["hello"]);
   assertEquals(
     normal?.toString(),

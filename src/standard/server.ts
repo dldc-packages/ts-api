@@ -3,7 +3,7 @@ import { extractApi, type ApiTree } from "../server/extract.ts";
 import { handleWeb, type TWebHandleOptions } from "../transports/web/server.ts";
 import {
   createStandardCodec,
-  type TStandardCustomType,
+  type TStandardCustomTypeInput,
   type TTemporalNamespace,
 } from "./codecs.ts";
 import {
@@ -19,7 +19,7 @@ export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec">
    * as `codec` in the discovery document.
    *
    * When omitted, the default `"web"` codec is derived from the strict
-   * standard wire types plus any explicit `wireTypes` passed in these options.
+   * standard custom types plus any explicit `customTypes` passed in these options.
    */
   codec?: TStandardCodec;
   /**
@@ -28,13 +28,13 @@ export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec">
    */
   temporal?: TTemporalNamespace;
   /**
-   * Extra custom wire descriptors enabled by the derived `"web"` codec. Only
+   * Extra custom type descriptors enabled by the derived `"web"` codec. Only
    * used when no explicit `codec` is provided.
    */
-  wireTypes?: readonly TStandardCustomType[];
+  customTypes?: readonly TStandardCustomTypeInput[];
 }
 
-interface TWireCodecCache {
+interface TCustomTypeCodecCache {
   defaultCodec?: TStandardCodec;
   temporalCodecs?: WeakMap<object, TStandardCodec>;
 }
@@ -43,7 +43,7 @@ interface TEngineCache {
   api?: ApiTree;
   defaultCodec?: TStandardCodec;
   temporalCodecs?: WeakMap<object, TStandardCodec>;
-  wireCodecs?: WeakMap<readonly TStandardCustomType[], TWireCodecCache>;
+  customTypeCodecs?: WeakMap<readonly TStandardCustomTypeInput[], TCustomTypeCodecCache>;
   discoveryByCodec?: WeakMap<object, TStandardDiscovery>;
 }
 
@@ -69,37 +69,37 @@ function getApiTree(engine: TEngine): ApiTree {
 function getDerivedCodec(
   engine: TEngine,
   temporal?: TTemporalNamespace,
-  wireTypes?: readonly TStandardCustomType[],
+  customTypes?: readonly TStandardCustomTypeInput[],
 ): TStandardCodec {
   const cache = cacheFor(engine);
-  if (wireTypes !== undefined) {
-    if (!cache.wireCodecs) {
-      cache.wireCodecs = new WeakMap();
+  if (customTypes !== undefined) {
+    if (!cache.customTypeCodecs) {
+      cache.customTypeCodecs = new WeakMap();
     }
-    const wireCodecs = cache.wireCodecs;
-    let wireCache = wireCodecs.get(wireTypes);
-    if (!wireCache) {
-      wireCache = {};
-      wireCodecs.set(wireTypes, wireCache);
+    const customTypeCodecs = cache.customTypeCodecs;
+    let customTypeCache = customTypeCodecs.get(customTypes);
+    if (!customTypeCache) {
+      customTypeCache = {};
+      customTypeCodecs.set(customTypes, customTypeCache);
     }
     if (temporal === undefined) {
-      if (!wireCache.defaultCodec) {
-        wireCache.defaultCodec = createStandardCodec({ temporal, wireTypes });
+      if (!customTypeCache.defaultCodec) {
+        customTypeCache.defaultCodec = createStandardCodec({ temporal, customTypes });
       }
-      return wireCache.defaultCodec;
+      return customTypeCache.defaultCodec;
     }
     if (typeof temporal === "object" && temporal !== null) {
-      if (!wireCache.temporalCodecs) {
-        wireCache.temporalCodecs = new WeakMap();
+      if (!customTypeCache.temporalCodecs) {
+        customTypeCache.temporalCodecs = new WeakMap();
       }
-      let codec = wireCache.temporalCodecs.get(temporal);
+      let codec = customTypeCache.temporalCodecs.get(temporal);
       if (!codec) {
-        codec = createStandardCodec({ temporal, wireTypes });
-        wireCache.temporalCodecs.set(temporal, codec);
+        codec = createStandardCodec({ temporal, customTypes });
+        customTypeCache.temporalCodecs.set(temporal, codec);
       }
       return codec;
     }
-    return createStandardCodec({ temporal, wireTypes });
+    return createStandardCodec({ temporal, customTypes });
   }
   if (temporal === undefined) {
     if (!cache.defaultCodec) {
@@ -148,7 +148,7 @@ function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDi
  *
  * The document is always plain JSON, independent of the codec used for
  * endpoint calls. It contains only the protocol version, the codec name and
- * the API tree. The standard wire types and endpoint marker kinds are fixed by
+ * the API tree. The standard custom types and endpoint marker kinds are fixed by
  * the protocol version, and builtins are represented in the API tree.
  *
  * @param engine The engine to describe.
@@ -193,7 +193,7 @@ export async function handleStandard(
   request: Request,
   options: TStandardHandleOptions = {},
 ): Promise<Response> {
-  const codec = options.codec ?? getDerivedCodec(engine, options.temporal, options.wireTypes);
+  const codec = options.codec ?? getDerivedCodec(engine, options.temporal, options.customTypes);
 
   if (isDiscoveryPath(new URL(request.url), options.basePath)) {
     if (request.method !== "GET") {
@@ -205,7 +205,7 @@ export async function handleStandard(
     return Response.json(getCachedDiscovery(engine, codec));
   }
 
-  const { codec: _codec, temporal: _temporal, wireTypes: _wireTypes, ...webOptions } = options;
+  const { codec: _codec, temporal: _temporal, customTypes: _customTypes, ...webOptions } = options;
   return handleWeb(engine, request, { ...webOptions, codec });
 }
 

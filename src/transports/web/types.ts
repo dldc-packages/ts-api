@@ -7,7 +7,7 @@ const KIND = Symbol("kind");
  * Alias of the generic {@link TCodec} encode / decode shape, kept as the
  * public codec type of the web transport.
  *
- * The transport always sends JSON over the wire; the codec transforms between
+ * The transport always sends JSON; the codec transforms between
  * a value and a JSON-compatible object in between. Each method defaults to the
  * identity (plain JSON).
  */
@@ -29,7 +29,7 @@ export interface StreamResult<T> {
 }
 
 /**
- * The three transport kinds the web transport enforces on the wire. An
+ * The three transport kinds the web transport enforces on requests. An
  * endpoint maps to one of these through its response marker builtin (by
  * default: `QueryResult` → `"query"`, `MutationResult` → `"mutation"`,
  * `StreamResult` → `"stream"`).
