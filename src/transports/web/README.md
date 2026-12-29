@@ -1,17 +1,17 @@
 # Web Transport
 
-Web transport is an extension on basic TS-Api setup that let you mix HTTP and
-Stream transport.
+The web transport lets you mix request/response calls and Server-Sent Events
+streams behind one URL, with typed clients and server-side enforcement of each
+endpoint's kind.
 
 ## Schema
 
-When defining your schema, you **must** wrap every endpoint with one of the 3
-generic types exposed by the web transport.
+Wrap every endpoint in one of the three marker types from
+`@dldc/ts-api/transports/web/types`:
 
-- **QueryResult**: Will make a GET request, or POST if the query parameters are
-  too large.
-- **MutationResult**: Will make a POST request.
-- **StreamResult**: Will make a SSE request (POST).
+- **`QueryResult<T>`** — query: GET with AQF-encoded args, or POST fallback.
+- **`MutationResult<T>`** — mutation: POST only.
+- **`StreamResult<T>`** — stream: POST with `Accept: text/event-stream` (SSE).
 
 ```ts
 // schema.ts
@@ -28,44 +28,40 @@ export interface Graph {
 }
 ```
 
-## Parse and Engine
+Marker kinds are fixed by the web transport (`WEB_MARKER_KINDS`); there is no
+marker override option. Endpoints not wrapped in a marker are not governed by
+the web transport.
+
+## Parse and engine
 
 Core `parse` / `parseFromFile` are transport-agnostic and never auto-inject
-transport builtins; by default they only register the generic `Date` builtin.
-The web transport owns the full web builtin preset (`QueryResult`,
-`MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`, `RegExp` and the
-eight `Temporal.*` types with validation-only schemas) in
-`@dldc/ts-api/transports/web/builtins`. Builtins validate only; serialization
-is handled separately by a codec and endpoint marker kinds are fixed by the web
-transport's `WEB_MARKER_KINDS` mapping. Register the preset explicitly with
-`createBuiltins`:
+transport builtins; only the default `Date` builtin is registered unless you
+pass `builtins`. The web transport owns the full web preset in
+`@dldc/ts-api/transports/web/builtins`: `QueryResult`, `MutationResult`,
+`StreamResult`, `Date`, `BigInt`, `URL`, `RegExp` and the eight `Temporal.*`
+types with validation-only schemas. Builtins validate only; serialization is
+handled separately by a codec. Register the preset explicitly:
 
 ```ts
+import { resolve } from "node:path";
+import { createBuiltins } from "@dldc/ts-api/server";
 import { parseFromFile } from "@dldc/ts-api/server/filesystem";
-import { builtin, createBuiltins } from "@dldc/ts-api/server";
 import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
 import type { Graph } from "./schema.ts";
 
 const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
-  builtins: createBuiltins({
-    ...webBuiltins,
-    OtherBuiltins: builtin(/*...*/),
-  }),
+  builtins: createBuiltins({ ...webBuiltins }),
 });
 ```
 
-You can also override a web preset entry by name or remove one with
-`createBuiltins({ ...webBuiltins, Name: null })`. The same explicit registration
-is required for schemas used with the standard preset.
+Add custom builtins in the same `createBuiltins` call, override an entry by name,
+or remove one with `createBuiltins({ ...webBuiltins, Name: null })`.
 
 ## Resolvers
 
-The `QueryResult<T>` / `MutationResult<T>` / `StreamResult<T>` wrappers are
-_phantom_ types — they only exist at the type level, and resolvers return the
-plain `T` value. Plain `fn` types a resolver as returning the wrapped type, so
-the web transport ships three typed helpers (from
-`@dldc/ts-api/transports/web/resolvers`) that are `fn` underneath with the
-wrapper unwrapped and the typed args passed as the second argument:
+The markers are phantom types: resolvers return the plain `T`. Use the typed
+helpers from `@dldc/ts-api/transports/web/resolvers` (they wrap `fn` with the
+wrapper unwrapped and the args passed as the second argument):
 
 ```ts
 import {
@@ -74,124 +70,82 @@ import {
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
 
-const engine = createEngine({
-  graph,
-  entries: ["Graph"],
-  resolvers: [
-    queryResolver(graph.Graph.aQuery, (_ctx, [foo, bar]) => {
-      // `foo` is string, `bar` is number; returns the plain value.
-      return `${foo}${bar}`;
-    }),
-    mutationResolver(graph.Graph.aMutation, (_ctx, [id]) => {
-      return id === "keep";
-    }),
-    streamResolver(graph.Graph.aStream, (_ctx, [topic]) => {
-      // Return an async generator (or any async iterable): each yielded
-      // value is streamed to the client as an SSE message.
-      return (async function* () {
-        for (let i = 0; i < 3; i++) {
-          yield i + topic.length;
-        }
-      })();
-    }),
-  ],
-});
+const resolvers = [
+  queryResolver(graph.Graph.aQuery, (_ctx, [foo, bar]) => `${foo}${bar}`),
+  mutationResolver(graph.Graph.aMutation, (_ctx, [id]) => id === "keep"),
+  streamResolver(graph.Graph.aStream, (_ctx, [topic]) => (async function* () {
+    for (let i = 0; i < 3; i++) yield i + topic.length;
+  })()),
+];
 ```
 
-Each helper restricts `path` to a single endpoint kind at the **type level**:
-`queryResolver` only accepts a `QueryResult` endpoint, `mutationResolver` a
-`MutationResult`, `streamResolver` a `StreamResult`. Passing a wrong kind (or a
-namespace, or a plain non-web endpoint) is a compile error — there is no runtime
-check to pay for.
+Each helper accepts only its matching endpoint kind at the type level, so a
+wrong helper is a compile error. `StreamResult` resolvers return an async
+iterable; each yielded value is sent as an SSE message.
 
 ## Server
 
-On your server add an endpoint to handle the requests, it should handle both GET
-and POST. The endpoint path (e.g. `Graph.aQuery`) is decoded from the URL, and
-the args come from the JsonURL query string (GET) or the JSON body (POST), so
-`handleWeb` needs to know which URL prefix belongs to routing: pass it with
-`basePath` (omit it when the transport is mounted at the root of your server).
+`handleWeb(engine, request, options)` handles GET, POST and SSE for the routes
+you mount. The endpoint path is decoded from the URL after stripping `basePath`
+(omit it when mounted at the root); args come from the AQF query string (GET) or
+the JSON body (POST).
 
 ```ts
 import { handleWeb } from "@dldc/ts-api/transports/web/server";
 
 const hono = new Hono();
-
-hono.get("/api/:path", (c) => {
-  return handleWeb(engine, c.request, { basePath: "/api" });
-});
-
-hono.post("/api/:path", (c) => {
-  return handleWeb(engine, c.request, { basePath: "/api" });
-});
+hono.get("/api/:path", (c) => handleWeb(engine, c.request, { basePath: "/api" }));
+hono.post("/api/:path", (c) => handleWeb(engine, c.request, { basePath: "/api" }));
 ```
 
-By default `handleWeb` returns a JSON response. When the client requests
-`Accept: text/event-stream` (which `execStream` does), the response is a
-Server-Sent Events stream instead, so `StreamResult` endpoints work over the
-same endpoint.
+`handleWeb` enforces the marker kind instead of trusting the request:
 
-`handleWeb` enforces the transport kind mapped to each endpoint marker instead
-of trusting the request. Marker kinds default to:
+- query endpoints accept GET or POST and return JSON;
+- mutation endpoints accept POST only and return JSON;
+- stream endpoints accept POST only with `Accept: text/event-stream` and return
+  `text/event-stream`.
 
-- `QueryResult` → query
-- `MutationResult` → mutation
-- `StreamResult` → stream
+Violations return JSON `405` (bad method) or `406` (bad `Accept`) instead of
+executing the endpoint, so a GET sent to a mutation cannot run.
 
-so by default:
+Options:
 
-- query endpoints run as GET **or** POST (the client POSTs long queries) and
-  return JSON.
-- mutation endpoints only accept POST and return JSON.
-- stream endpoints only accept POST and must advertise
-  `Accept: text/event-stream`.
+- **`basePath`** — URL prefix stripped before endpoint routing.
+- **`extendsCtx`** — forwarded to `engine.run` / `engine.runIterable` for
+  request-scoped context.
+- **`codec`** — transforms values to/from JSON-compatible objects; must match
+  the client codec. Defaults to identity JSON (`jsonCodec` from
+  `@dldc/ts-api/codecs/json`). Strict codecs are available from
+  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`) and
+  `@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec`, `zenjsonCodec`).
+- **`maxBodyBytes`** / **`maxUrlLength`** — bound bodies (413) and GET URLs
+  (414). Defaults are 1 MiB and 8192 characters.
 
-A violation is rejected with a `405` (bad method) or `406` (bad `Accept`) JSON
-`Response` instead of silently executing — so for example a GET sent to a
-mutation (a CSRF vector: browsers trigger GETs cross-origin without CORS
-preflights) can never run. Endpoints not matched by the marker mapping are left
-untouched.
-
-Marker kinds are fixed by the web transport (`WEB_MARKER_KINDS` and
-`webKindFromStructure` in `@dldc/ts-api/transports/web/types`) and are not
-stored on builtins. There is no marker override option: only `QueryResult`,
-`MutationResult` and `StreamResult` govern web transport endpoint kinds.
-
-Extra options are available on `handleWeb`:
-
-- `extendsCtx` is forwarded to `engine.run` / `engine.runIterable`, so you can
-  inject request-scoped data (e.g. the authenticated user) into resolvers.
-- `codec` transforms values into JSON-compatible objects and must match the
-  codec passed to the client. The default is identity (plain JSON). Codecs are
-  exported independently from `@dldc/ts-api/codecs/json` (`jsonCodec`),
-  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`, strict zenjson with
-  `Date`, `BigInt`, `URL`, `RegExp`, special numbers, `undefined` and
-  `Temporal.*` values) and `@dldc/ts-api/codecs/zenjson`
-  (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`), one folder per codec
-  under `src/codecs`.
-- `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).
-  Defaults are 1 MiB and 8192 characters.
+`webCodec` handles plain JSON plus `Date`, `BigInt`, `URL`, `RegExp`, special
+numbers, `undefined` and the eight `Temporal.*` types; `Map`, `Set`, `Error`
+and unknown tags are rejected. It has no `builtins` option; custom types are
+passed explicitly via `createWebCodec({ customTypes: [pointCustomType] })`
+(using `defineCustomType` from `@dldc/ts-api/codecs/web`) and paired with a
+validation-only builtin (`builtin({ getSchema })`).
 
 ```ts
 import { webCodec } from "@dldc/ts-api/codecs/web";
 
-// e.g. reading the Authorization header somewhere (Hono `c`).
-hono.post("/api/:path", (c) => {
-  return handleWeb(engine, c.request, {
+hono.post("/api/:path", (c) =>
+  handleWeb(engine, c.request, {
     basePath: "/api",
-    extendsCtx: (ctx) => ctx, // inject request-scoped data into ctx
+    extendsCtx: (ctx) => ctx, // inject request-scoped data
     codec: webCodec,
-  });
-});
+  }),
+);
 ```
 
 ## Client
 
-On the client side, you can use the different methods to call your API
-endpoints, note that only compatible endpoints will work with corresponding
-function.
+Use the helper matching the endpoint kind with `query<{ Graph: Graph }>()`:
 
 ```ts
+import { query } from "@dldc/ts-api/client";
 import {
   execMutation,
   execQuery,
@@ -202,46 +156,19 @@ const client = query<{ Graph: Graph }>();
 const baseUrl = "https://example.com/api";
 
 const queryResult = await execQuery(client.Graph.aQuery("foo", 123), baseUrl);
-const mutationResult = await execMutation(
-  client.Graph.aMutation("id"),
-  baseUrl,
-);
+const mutationResult = await execMutation(client.Graph.aMutation("id"), baseUrl);
 
-const stream = execStream(client.Graph.aStream("topic"), baseUrl);
-for await (const value of stream) {
+for await (const value of execStream(client.Graph.aStream("topic"), baseUrl)) {
   console.log(value);
 }
 ```
 
-`execQuery` and `execMutation` resolve to the returned value. `execStream`
-returns an async iterable of the values the server streams back.
+`execQuery` and `execMutation` resolve to the returned value; `execStream`
+returns an `AsyncIterable` of the values streamed by the server. Each accepts an
+optional 4th `codec` argument that must match the server's codec, for example
+`execMutation(query, baseUrl, undefined, webCodec)`.
 
-The optional `codec` argument (the 4th parameter of `execQuery` / `execMutation`
-/ `execStream`) transforms values into JSON-compatible objects before they are
-JSON-serialized onto serialization, and back after parsing. It must be paired with
-the same codec on `handleWeb`:
-
-```ts
-import { webCodec } from "@dldc/ts-api/codecs/web";
-
-const mutationResult = await execMutation(
-  client.Graph.aMutation("id"),
-  baseUrl,
-  undefined,
-  webCodec,
-);
-```
-
-The `codec` does not change the transport: `execQuery` still GETs short queries,
-with the AQF-encoded args in the URL. It encodes the args once, verifies the
-query string round-trips through the internal AQF parser
-(`src/transports/web/helpers/jsonurl.ts`), and falls back to POST with the
-already-encoded args when the URL is too long (client limit defaults to 2000
-characters) or the self-check fails. Server errors carry `status`, `body`,
-`code` and `message` via `TransportError`.
-
-Custom value types combine a validation-only builtin (`builtin({ getSchema })`)
-with an explicit custom type descriptor: build the codec with
-`createWebCodec({ customTypes: [pointCustomType] })` (using `defineCustomType` from
-`@dldc/ts-api/codecs/web`) and pass that same codec to both the
-client and `handleWeb`.
+`execQuery` encodes args once, builds an AQF GET URL and self-checks that it
+round-trips; it falls back to POST with the already-encoded args when the URL
+exceeds the client limit (default 2000 characters) or the check fails. Server
+errors carry `status`, `body`, `code` and `message` via `TransportError`.

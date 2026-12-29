@@ -3,13 +3,15 @@
 A complete ts-api example using the **standard preset**: `handleStandard`
 serves a protocol v2 discovery document alongside queries, mutations and
 Server-Sent Events streams behind one HTTP base path, while the derived strict
-web codec makes `Date` values survive serialization in both directions. The
-API's Graph type is known ahead of time, so the client uses the standard
-preset's **static typed client**: `createStandardClient<{ Graph: Graph }>`
-fetches discovery, resolves the advertised codec and returns one typed method
-per endpoint. (For servers whose API is only known at runtime, the same function
-without a type generic returns a schema-less `exec` / `stream` client.) The
-server and client are split into separate folders.
+web codec makes `Date` values survive serialization in both directions.
+
+The API's Graph type is known ahead of time, so the client uses the standard
+preset's **static typed client**:
+`createStandardClient<{ Graph: Graph }>` fetches discovery, resolves the
+advertised codec and returns one typed method per endpoint. (Calling
+`createStandardClient(baseUrl)` without a type argument gives the dynamic
+schema-less `exec` / `stream` client instead.) The server and client live in
+separate folders.
 
 ## Run it
 
@@ -33,31 +35,24 @@ discovery document.
 
 ```
 pokedex/
-  README.md     this file
-  schema.ts     shared: the Graph type — the API contract both sides type-check against
-  main.ts       entry point: boots the server, runs the client, shuts down
-  server/       server-side code
-    index.ts    engine + a single `handleStandard` route for /api (discovery + API)
-    graph.ts    parses the schema with `standardBuiltins` registered
-    resolvers.ts  the endpoint implementations
-    database.ts   a tiny in-memory pokédex
-  client/       client-side code
-    api.ts      `createClient(baseUrl)` wrapping `createStandardClient<{ Graph: Graph }>`
-    index.ts    the demo, calling typed `api.Graph.pokedex.*` endpoints
+  README.md       this file
+  schema.ts       shared Graph type — the API contract both sides use
+  main.ts         entry point: boots server, runs client, shuts down
+  server/
+    index.ts      engine + handleStandard route for /api
+    graph.ts      parses schema with standardBuiltins registered
+    resolvers.ts  endpoint implementations
+    database.ts   in-memory pokédex
+  client/
+    api.ts        createClient(baseUrl) wrapping createStandardClient
+    index.ts      demo calling typed api.Graph.pokedex.* endpoints
 ```
 
 ## What it demonstrates
 
-### 1. The schema wraps every endpoint in a standard transport kind
+### 1. Schema markers
 
-The standard preset builds on the **web transport** and reuses its three
-endpoint marker types:
-
-- `QueryResult<T>` — served as **GET** (a POST is used when the args make the
-  URL too long).
-- `MutationResult<T>` — served as **POST**.
-- `StreamResult<T>` — served as **Server-Sent Events** (POST +
-  `Accept: text/event-stream`).
+Every endpoint is wrapped in a standard marker type:
 
 ```ts
 export interface PokedexNamespace {
@@ -69,16 +64,16 @@ export interface PokedexNamespace {
 }
 ```
 
-### 2. Register the standard builtins explicitly
+`QueryResult` is served as GET (POST when args make the URL too long),
+`MutationResult` as POST, and `StreamResult` as SSE over POST with
+`Accept: text/event-stream`.
 
-`schema.ts` uses `QueryResult` / `MutationResult` / `StreamResult` and `Date`.
-Core `parseFromFile` stays transport-agnostic: it only includes the default
-`Date` builtin and does not auto-inject transport presets. The standard preset
-ships `standardBuiltins` (the same 15 validation-only entries as
-`webBuiltins`: `QueryResult`, `MutationResult`, `StreamResult`, `Date`,
-`BigInt`, `URL`, `RegExp` and the eight `Temporal.*` types), which
-`server/graph.ts` registers explicitly. Serialization is separate from builtins
-and handled by the strict web codec derived by `handleStandard`:
+### 2. Explicit standard builtins
+
+Core `parseFromFile` is transport-agnostic and does not auto-inject transport
+presets. `server/graph.ts` registers `standardBuiltins` explicitly (the same 15
+validation-only entries as `webBuiltins`: the three markers, `Date`, `BigInt`,
+`URL`, `RegExp` and the eight `Temporal.*` types):
 
 ```ts
 import { createBuiltins } from "@dldc/ts-api/server";
@@ -89,114 +84,44 @@ export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
 });
 ```
 
-Because the builtins graph is userland-composable, you can add extra builtins in
-the same `createBuiltins` call, override a standard preset entry by name, or
-remove one with `createBuiltins({ ...standardBuiltins, Name: null })`.
+Builtins only validate; `handleStandard` derives the strict `"web"` codec for
+serialization. Its default custom types encode `Date` as canonical ISO and
+restore a real `Date` in args, results and streamed values.
 
-### 3. The standard server derives the strict codec and serves discovery
+### 3. Discovery and one route
 
-`handleStandard(engine, request, { basePath: "/api" })` serves discovery on
-`GET /api` and delegates every other request to the web transport. When no
-explicit `codec` is passed, it derives the default `"web"` codec (`webCodec`
-semantics, from `@dldc/ts-api/codecs/web`) using the strict web custom types
-(`webCustomTypes`, aliased as `standardZenjsonTypes`), so `Date` is encoded as
-its canonical ISO string and restored as a real `Date` on both args and results
-(including streamed values). Builtins only validate; the codec owns
-serialization.
+`server/index.ts` routes `/api` and `/api/*` to
+`handleStandard(engine, request, { basePath: "/api" })`. A bare `GET /api`
+returns the minimal protocol v2 document, which advertises only the protocol
+version, codec name and API tree; endpoint calls use AQF query strings (GET),
+JSON bodies (POST) and `Accept: text/event-stream` (streams). The server enforces
+the declared marker kind: a GET to a mutation returns `405`, and a stream call
+without the SSE `Accept` header returns `406`.
 
-`GET /api` returns the protocol v2 discovery document:
+### 4. Static typed client
 
-```json
-{
-  "protocolVersion": 2,
-  "codec": "web",
-  "api": { "entries": [], "types": [] }
-}
-```
-
-The document advertises only the protocol version, codec name and API tree.
-Standard custom types and endpoint marker kinds are fixed by the protocol
-version and are not repeated in discovery. If you add custom values, pass the
-same `customTypes` descriptors to `handleStandard` and the client (or a custom
-codec); this example only uses the standard types.
-
-### 4. One route serves discovery and everything else
-
-`server/index.ts` routes `/api` and `/api/*` to `handleStandard`; discovery is
-returned for a bare `GET /api`, while endpoint calls are picked from the
-request (JsonURL query string for GET, JSON body for POST,
-`Accept: text/event-stream` for streams):
-
-```ts
-export async function handler(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
-    return new Response("Not found", { status: 404 });
-  }
-  return await handleStandard(engine, request, { basePath: "/api" });
-}
-```
-
-The server also **enforces** the declared kind instead of trusting the request:
-for example a GET sent to a `MutationResult` endpoint is rejected with `405`,
-and a stream requested without the SSE `Accept` header with `406`.
-
-### 5. Two standard client modes: static typed and dynamic schema-less
-
-The standard preset supports two ways to consume a server:
-
-- **Static (this example):** the Graph type is known ahead of time, so pass it
-  to `createStandardClient<{ Graph: Graph }>(baseUrl, options?)`. It still
-  fetches discovery and resolves the advertised `"web"` codec, then returns a
-  fully typed client where every endpoint becomes a method:
-  `api.Graph.pokedex.list()` returns `Promise<Pokemon[]>`,
-  `api.Graph.pokedex.catch("Pikachu")` returns `Promise<Pokemon>`, and
-  `api.Graph.pokedex.search("")` returns `AsyncIterable<Pokemon>`. Arguments
-  and results are inferred from `Graph`, so wrong arguments or result types are
-  compile errors.
-- **Dynamic:** when the server (or API shape) is only known at runtime, call
-  `createStandardClient(baseUrl, options?)` without a type generic. It fetches
-  the same discovery document and returns a schema-less client with
-  `exec<T>(path, args?, init?)` and `stream<T>(path, args?, init?)` keyed by raw
-  endpoint paths. See the [standard preset README](../../src/standard/README.md#client)
-  for that mode.
-
-`client/api.ts` wraps the static typed client, and `client/index.ts` logs the
-discovered protocol/codec and calls typed endpoint methods:
+Client and server are separate, so the client imports `Graph` and passes it to
+`createStandardClient<{ Graph: Graph }>`. The client still fetches discovery and
+resolves the advertised `"web"` codec automatically — no manual codec setup.
+Each endpoint becomes a typed method:
 
 ```ts
 const api = await createStandardClient<{ Graph: Graph }>(baseUrl);
-const dex = await api.Graph.pokedex.list();
-const pikachu = await api.Graph.pokedex.catch("Pikachu");
+const dex = await api.Graph.pokedex.list(); // Promise<Pokemon[]>
+const pikachu = await api.Graph.pokedex.catch("Pikachu"); // Promise<Pokemon>
 for await (const p of api.Graph.pokedex.search("")) {
-  console.log(p.name, p.caughtAt instanceof Date);
+  console.log(p.name, p.caughtAt instanceof Date); // AsyncIterable<Pokemon>
 }
 ```
 
-Both modes still expose the resolved `discovery` (and the static client also
-keeps the dynamic `exec` / `stream` escape hatches), so callers can inspect
-`client.discovery.protocolVersion` and `client.discovery.codec`.
+`client/api.ts` wraps this client, and `client/index.ts` logs the discovered
+protocol/codec and calls the typed endpoints. The client also exposes
+`discovery`, `baseUrl` and the dynamic `exec` / `stream` escape hatches.
 
-### 6. A note on resolvers
+### 5. Typed resolver helpers
 
-The standard preset reuses the web transport's `QueryResult` /
-`MutationResult` / `StreamResult` markers, which are _phantom_ types — they only
-exist at the type level. Resolvers therefore use the typed helpers
-`queryResolver` / `mutationResolver` / `streamResolver` (from
-`@dldc/ts-api/transports/web/resolvers`) instead of `fn`: they're `fn`
-underneath, with the phantom wrapper unwrapped and the typed args passed as the
-second argument:
-
-```ts
-const catchResolver = mutationResolver(
-  graph.Graph.pokedex.catch,
-  (_ctx, [name, shiny = false]) => {
-    return toPokemon(db.catchPokemon(name, shiny));
-  },
-);
-```
-
-`StreamResult` endpoints return an async generator, and each yielded value is
-streamed to the client as an SSE message. Each helper is also typed to a single
-endpoint kind, so handing a `MutationResult` to `queryResolver` is a compile
-error rather than a silent mis-wiring.
+The marker types are phantom, so `server/resolvers.ts` uses
+`queryResolver` / `mutationResolver` / `streamResolver` from
+`@dldc/ts-api/transports/web/resolvers` instead of `fn`. They unwrap the marker
+return type and type-check the endpoint kind at compile time; `StreamResult`
+resolvers return an async iterable whose yielded values become SSE messages.
