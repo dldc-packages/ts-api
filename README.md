@@ -575,7 +575,7 @@ value. The layers are separate:
    `WEB_MARKER_KINDS` mapping and the web builtin preset.
 4. **Standard** (`@dldc/ts-api/standard`): a preset combining the web transport,
    the strict `"web"` codec, validation-only `standardBuiltins` and the
-   protocol v2 discovery route.
+   protocol v1 discovery route.
 
 > **Security:** ts-api validates the structure of incoming `args` against your
 > schema, but does not impose payload-size, rate or path-length limits itself.
@@ -895,17 +895,17 @@ async function handler(req: Request): Promise<Response> {
 `Allow: GET`. `createStandardDiscovery(engine, options?)` returns the discovery
 document directly.
 
-The protocol v2 discovery document is minimal and always plain JSON:
+The protocol v1 discovery document is minimal and always plain JSON:
 
 ```json
 {
-  "protocolVersion": 2,
+  "protocolVersion": 1,
   "codec": "web",
   "api": { "entries": [], "types": [] }
 }
 ```
 
-- `protocolVersion` is `STANDARD_PROTOCOL_VERSION` (`2` from
+- `protocolVersion` is `STANDARD_PROTOCOL_VERSION` (`1` from
   `@dldc/ts-api/standard/types`); clients reject unknown versions.
 - `codec` is the codec name for endpoint calls (`"web"` by default, `"json"`,
   or a custom name). It does not apply to the discovery document itself.

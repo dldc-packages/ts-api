@@ -10,19 +10,19 @@ and the strict web custom types (`standardZenjsonTypes`, an alias of
 > A `GET` on the API base URL with no endpoint path returns a plain-JSON
 > discovery document describing the API.
 
-## Discovery document (protocol v2)
+## Discovery document (protocol v1)
 
 `GET /api` (or `GET /api/`) returns:
 
 ```json
 {
-  "protocolVersion": 2,
+  "protocolVersion": 1,
   "codec": "web",
   "api": { "entries": [], "types": [] }
 }
 ```
 
-- **`protocolVersion`** is `STANDARD_PROTOCOL_VERSION` (`2` from
+- **`protocolVersion`** is `STANDARD_PROTOCOL_VERSION` (`1` from
   `@dldc/ts-api/standard/types`). Clients reject unknown versions with
   `Unsupported standard protocol version ...`.
 - **`codec`** is the codec name for endpoint calls, not for the discovery
@@ -110,7 +110,7 @@ A non-`GET` request on the discovery URL returns `405` with `Allow: GET`;
 discovery responses bypass `extendsCtx` and the API codec. Mount one route for
 both the base URL and all API paths (for example `hono.all("/api", ...)` and
 `hono.all("/api/*", ...)`). `createStandardDiscovery(engine, options?)` returns
-the v2 document directly; `options.codec` overrides the advertised codec.
+the v1 document directly; `options.codec` overrides the advertised codec.
 
 ## Codecs and custom types
 
@@ -208,7 +208,7 @@ same codec when encodable, falling back to minimal safe JSON.
 `TStandardTypedClientOf` and `TStandardClientOptions`.
 
 - **`fetchDiscovery(baseUrl, init?)`** GETs `baseUrl`, validates
-  `protocolVersion === 2`, a non-empty `codec` string and the `api` tree, and
+  `protocolVersion === 1`, a non-empty `codec` string and the `api` tree, and
   rejects unknown versions. Non-2xx responses and network failures throw
   `TransportError` with `status`, `body`, `code` and `message`.
 - **`createStandardClient(baseUrl, options?)`** fetches discovery, resolves
@@ -302,7 +302,7 @@ full API description, so protect it if it should not be public.
 
 ## Protocol versioning
 
-`STANDARD_PROTOCOL_VERSION` (`2`, from `@dldc/ts-api/standard/types`) versions
+`STANDARD_PROTOCOL_VERSION` (`1`, from `@dldc/ts-api/standard/types`) versions
 discovery. `fetchDiscovery` rejects unknown versions. The protocol version fixes
 the web custom types and endpoint marker kinds; the document advertises only the
 codec name and API graph, not the ts-api package version.

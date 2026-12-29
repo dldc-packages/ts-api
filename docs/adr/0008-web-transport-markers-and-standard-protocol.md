@@ -1,4 +1,4 @@
-# 8. Web transport markers and standard protocol v2
+# 8. Web transport markers and standard protocol v1
 
 ## Context
 
@@ -10,7 +10,7 @@ Endpoint behavior needs to be described in the schema without coupling core pars
 - The web transport owns the fixed mapping from marker names to transport kinds (`query`, `mutation`, `stream`). Codecs own value serialization.
 - Web endpoints follow fixed rules: queries accept GET or POST and may not stream; mutations accept POST only; streams accept POST only with `Accept: text/event-stream`. Violations return 405/406; malformed/decode failures 400; payload too large 413; URL too long 414; resolver/encode failures 500.
 - Core `parse`/`parseFromFile` never auto-inject transport builtins. The standard preset exports `standardBuiltins` (the web builtin preset) and must be registered explicitly; `handleStandard` derives its default `"web"` codec from the strict web custom types plus optional custom type descriptors, with Temporal fallback behavior.
-- Standard protocol version 2 discovery is plain JSON served on `GET` at the base URL with no endpoint path. It contains only `protocolVersion`, advertised `codec` name, and the extracted `api` tree. Web custom types and marker kinds are fixed by the protocol version; builtins are represented in the API tree. Other requests are delegated to `handleWeb` with the resolved codec. Discovery and derived codecs are cached per engine/codec identity.
+- Standard protocol version 1 discovery is plain JSON served on `GET` at the base URL with no endpoint path. It contains only `protocolVersion`, advertised `codec` name, and the extracted `api` tree. Web custom types and marker kinds are fixed by the protocol version; builtins are represented in the API tree. Other requests are delegated to `handleWeb` with the resolved codec. Discovery and derived codecs are cached per engine/codec identity.
 - Standard clients fetch and validate discovery, resolve the advertised codec (with built-in `"web"`/`"json"` defaults and optional overrides/custom types), and support both dynamic schema-less execution and static typed clients generated from a known Graph type. Static query/mutation endpoints return `Promise<Result>`, streams return `AsyncIterable<Result>`, and dynamic escape hatches remain available.
 - Typed resolver helpers (`queryResolver`, `mutationResolver`, `streamResolver`) constrain the graph path to the matching marker at the type level, unwrap the phantom marker, and pass typed args as the second argument.
 

@@ -324,7 +324,7 @@ const EXPECTED_DEFAULT_CUSTOM_TYPES = [
   "undefined",
 ];
 
-test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl and caches per engine", async () => {
+test("standard: discovery v1 returns exact plain JSON metadata on GET baseUrl and caches per engine", async () => {
   const { base, shutdown } = await startStandardServer();
   try {
     const response = await fetch(base);
@@ -332,8 +332,8 @@ test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl an
     assertStringIncludes(response.headers.get("content-type") ?? "", "application/json");
     const text = await response.text();
     const discovery = JSON.parse(text);
-    assertEquals(discovery.protocolVersion, 2);
-    assertEquals(STANDARD_PROTOCOL_VERSION, 2);
+    assertEquals(discovery.protocolVersion, 1);
+    assertEquals(STANDARD_PROTOCOL_VERSION, 1);
     assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
     assertEquals("customTypes" in discovery, false);
@@ -370,7 +370,7 @@ test("standard: discovery supports trailing slash, root mount and rejects non-GE
   try {
     const slash = await fetch(`${base}/`);
     assertEquals(slash.status, 200);
-    assertEquals((await slash.json()).protocolVersion, 2);
+    assertEquals((await slash.json()).protocolVersion, 1);
 
     const post = await fetch(base, { method: "POST", body: "[]" });
     assertEquals(post.status, 405);
@@ -383,7 +383,7 @@ test("standard: discovery supports trailing slash, root mount and rejects non-GE
   try {
     const response = await fetch(rootServer.baseUrl);
     assertEquals(response.status, 200);
-    assertEquals((await response.json()).protocolVersion, 2);
+    assertEquals((await response.json()).protocolVersion, 1);
   } finally {
     await rootServer.shutdown();
   }
@@ -501,7 +501,7 @@ test("standard: default web codec round-trips rich values over GET without globa
   try {
     await withoutGlobalTemporal(async () => {
       const discovery = await fetchDiscovery(base);
-      assertEquals(discovery.protocolVersion, 2);
+      assertEquals(discovery.protocolVersion, 1);
       assertEquals(discovery.codec, "web");
       assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
@@ -678,15 +678,15 @@ test("standard: custom codec advertised by name works with client codecs overrid
 });
 
 test("standard: fetchDiscovery validates protocol version and document structure", async () => {
-  const oldVersion = await startDocServer(baseDiscovery({ protocolVersion: 1 }));
+  const unsupportedVersion = await startDocServer(baseDiscovery({ protocolVersion: 2 }));
   try {
-    const err = await assertRejects(() => fetchDiscovery(oldVersion.base));
+    const err = await assertRejects(() => fetchDiscovery(unsupportedVersion.base));
     assertStringIncludes(
       (err as Error).message,
-      "Unsupported standard protocol version 1 (expected 2)",
+      "Unsupported standard protocol version 2 (expected 1)",
     );
   } finally {
-    await oldVersion.shutdown();
+    await unsupportedVersion.shutdown();
   }
 
   const invalidDocs: [string, Record<string, unknown>][] = [

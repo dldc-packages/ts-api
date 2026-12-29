@@ -4,7 +4,7 @@ import { createClient } from "./api.ts";
 export async function main(baseUrl: string): Promise<void> {
   const api = await createClient(baseUrl);
 
-  console.log("Pokedex — standard preset (discovery v2 + strict web codec)\n");
+  console.log("Pokedex — standard preset (discovery v1 + strict web codec)\n");
 
   console.log(
     `0. Discovery: protocol v${api.discovery.protocolVersion}, codec "${api.discovery.codec}"`,

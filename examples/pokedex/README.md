@@ -1,7 +1,7 @@
 # Pokedex — standard preset
 
 A complete ts-api example using the **standard preset**: `handleStandard`
-serves a protocol v2 discovery document alongside queries, mutations and
+serves a protocol v1 discovery document alongside queries, mutations and
 Server-Sent Events streams behind one HTTP base path, while the derived strict
 web codec makes `Date` values survive serialization in both directions.
 
@@ -28,7 +28,7 @@ Or start just the server (keep it running):
 pnpm example:pokedex:server
 ```
 
-With the server running, `GET http://localhost:8000/api` returns the protocol v2
+With the server running, `GET http://localhost:8000/api` returns the protocol v1
 discovery document.
 
 ## Folder layout
@@ -92,7 +92,7 @@ restore a real `Date` in args, results and streamed values.
 
 `server/index.ts` routes `/api` and `/api/*` to
 `handleStandard(engine, request, { basePath: "/api" })`. A bare `GET /api`
-returns the minimal protocol v2 document, which advertises only the protocol
+returns the minimal protocol v1 document, which advertises only the protocol
 version, codec name and API tree; endpoint calls use AQF query strings (GET),
 JSON bodies (POST) and `Accept: text/event-stream` (streams). The server enforces
 the declared marker kind: a GET to a mutation returns `405`, and a stream call

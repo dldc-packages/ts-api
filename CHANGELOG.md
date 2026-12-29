@@ -14,10 +14,10 @@ and this project adheres to
   the `"rich"` and `"superjson"` codec names/aliases, and the `superjson` and
   `@jsonurl/jsonurl` dependencies are gone. `standardCodecs` is now
   `{ web, json }`.
-- **Standard discovery protocol v2.** `STANDARD_PROTOCOL_VERSION` is `2` and
-  discovery documents are now `{ protocolVersion, codec, api }`. Protocol v1
-  clients fail with a clear unsupported-version error against v2 servers. The
-  new `"web"` codec's serialized format is not SuperJSON-compatible. Standard
+- **Standard discovery protocol v1.** `STANDARD_PROTOCOL_VERSION` is `1` and
+  discovery documents are `{ protocolVersion, codec, api }`. Clients reject
+  unknown protocol versions with a clear unsupported-version error. The new
+  `"web"` codec's serialized format is not SuperJSON-compatible. Standard
   custom types and endpoint marker kinds (`QueryResult` → `"query"`, `MutationResult`
   → `"mutation"`, `StreamResult` → `"stream"`) are fixed by the protocol
   version and are not sent in discovery. Builtins are part of the API graph as

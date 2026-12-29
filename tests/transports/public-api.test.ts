@@ -76,7 +76,7 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(typeof standardServer.createStandardDiscovery, "function");
   assertEquals(typeof standardClient.createStandardClient, "function");
   assertEquals(typeof standardClient.fetchDiscovery, "function");
-  assertEquals(standardTypes.STANDARD_PROTOCOL_VERSION, 2);
+  assertEquals(standardTypes.STANDARD_PROTOCOL_VERSION, 1);
 
   assertEquals(typeof webCodecsMod.createWebCodec, "function");
   assertEquals(webCodecsMod.webCodec.name, "web");
