@@ -352,10 +352,13 @@ ts-api (treated as a leaf, not introspected). Builtins are **validation-only**:
 they carry no serialization or transport metadata.
 
 > **Encoding is separate:** ts-api validates values at runtime but does not
-> serialize them. JSON-compatible types need no extra setup. For non-JSON types
-> such as `Date` or `Temporal.PlainDate`, configure a codec (for example
-> `createWebCodec({ customTypes })` or the standard server's `customTypes`
-> option). See [Transport and encoding](#transport-and-encoding).
+> serialize them. JSON-compatible types need no extra setup. The `web` and
+> `standard` presets include codecs for built-in non-JSON types such as `Date`
+> and `Temporal.PlainDate`. Custom builtins can still be added to standard
+> schemas with `createBuiltins`, but their values must be serializable by the
+> selected standard codec. Custom wire types require a codec such as
+> `createWebCodec({ customTypes })` with the `web` transport. See
+> [Transport and encoding](#transport-and-encoding).
 
 ### Using `Date`
 
@@ -856,7 +859,9 @@ imports a Temporal polyfill at runtime.
 
 Custom value types pair a validation-only builtin with a separate custom type
 descriptor (`defineCustomType` with `tag`, `check`, `serialize`,
-`deserialize`), passed explicitly on both sides:
+`deserialize`), passed explicitly to `createWebCodec` on both sides. This is
+available through `@dldc/ts-api/codecs/web` and the `web` transport, not the
+standard preset:
 
 ```ts
 import * as v from "valibot";
@@ -895,7 +900,9 @@ It bundles `standardBuiltins` (the same validation-only entries as
 `webBuiltins`), re-exports the strict web codec APIs and owns `standardCodecs`,
 `standardBuiltins` and `standardZenjsonTypes` (the web codec's default custom
 types). Endpoints still use the `QueryResult` / `MutationResult` /
-`StreamResult` markers and the web resolver helpers.
+`StreamResult` markers and the web resolver helpers. The standard preset only
+selects the canonical `"web"` or `"json"` codecs; it does not accept codec
+implementations or custom wire types.
 
 ```ts
 import { resolve } from "node:path";
@@ -915,12 +922,13 @@ async function handler(req: Request): Promise<Response> {
 ```
 
 `handleStandard(engine, request, options)` accepts the `handleWeb` options plus
-`temporal` and `customTypes` for the derived default `"web"` codec, and
-`codec` to use `jsonCodec` or a configured web/json-named codec (`"web"` or
-`"json"`). Discovery is returned for
-`GET /api` or `GET /api/`; other methods on that URL return `405` with
-`Allow: GET`. `createStandardDiscovery(engine, options?)` returns the discovery
-document directly.
+`codec` (`"web"` by default or `"json"`, resolved through `standardCodecs`) and
+`temporal` (runtime Temporal namespace for the `"web"` codec). Arbitrary codec
+implementations and `customTypes` are not accepted; invalid codec names throw
+`Unsupported codec ...`. Discovery is returned for `GET /api` or `GET /api/`;
+other methods on that URL return `405` with `Allow: GET`.
+`createStandardDiscovery(engine, options?)` returns the discovery document
+directly and likewise only accepts the canonical `"web" | "json"` codec names.
 
 The protocol v1 discovery document is minimal and always plain JSON:
 
@@ -940,9 +948,15 @@ The protocol v1 discovery document is minimal and always plain JSON:
 
 Endpoint marker kinds and the standard web custom types are fixed by the
 protocol version and are not repeated in discovery; builtins appear only as
-`{ kind: "builtin", name, params }` nodes in `api`. Custom type descriptors
-are not advertised, so configure matching `customTypes` on both server and
-client.
+`{ kind: "builtin", name, params }` nodes in `api`. Standard schemas can still
+be extended with `createBuiltins`, but custom builtins must produce values that
+the selected standard codec can serialize: `"json"` transfers values through
+JSON as-is (so non-JSON values can lose their runtime type and create a
+TypeScript client type mismatch), while `"web"` throws `CodecErreur` for
+unsupported runtime data types such as `Map`, `Set`, `Error`, or custom class
+instances. Custom wire types (`defineCustomType`, `customTypes`, codec
+overrides) remain available through `@dldc/ts-api/codecs/web` and the `web`
+transport, not the standard preset.
 
 #### Standard client
 
@@ -997,24 +1011,22 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 
 `createStandardClient` options (`TStandardClientOptions`):
 
-- `codecs` — implementations keyed by advertised name, overriding `"web"`
-  or `"json"`.
-- `temporal`, `customTypes`, `maxDepth`, `maxNodes` — used when auto-building
-  the `"web"` codec.
+- `temporal`, `maxDepth`, `maxNodes` — used when building the `"web"` codec
+  with `createWebCodec({ temporal, maxDepth, maxNodes })`.
 - `init` — fetch options for discovery requests (`getDiscovery` / first
   request / `refreshDiscovery`). Per-call `init` on `exec` / `stream` applies to
   the endpoint request.
 
-Codec resolution: `"web"` uses `codecs.web` or
-`createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`; `"json"` uses
-`codecs.json` or `jsonCodec`. Discovery only advertises the `"web" | "json"`
-codec enum; any other name is rejected as unsupported, and an explicit server
-`codec` must use one of those names. On the server, `handleStandard` derives the
-default `"web"` codec from the web custom types plus `customTypes` (explicit
-`codec` overrides it). `exec` chooses GET/POST for queries and POST for
-mutations; `stream` uses SSE. Server errors surface as `TransportError` with
-`status`, `body`, `code` and `message`. The discovery URL exposes the full API
-description, so protect it at the HTTP layer if it should not be public.
+There are no codec override or `customTypes` options. Codec resolution:
+`"web"` returns the canonical `webCodec` when no `temporal`, `maxDepth` or
+`maxNodes` option is supplied, otherwise `createWebCodec({ temporal, maxDepth,
+maxNodes })`; `"json"` uses canonical `jsonCodec`. Discovery only advertises the
+`"web" | "json"` codec enum; any other name is rejected as unsupported, and an
+explicit server `codec` must use one of those names. `exec` chooses GET/POST for
+queries and POST for mutations; `stream` uses SSE. Server errors surface as
+`TransportError` with `status`, `body`, `code` and `message`. The discovery URL
+exposes the full API description, so protect it at the HTTP layer if it should
+not be public.
 
 ### Package subpaths
 

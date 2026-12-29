@@ -2,8 +2,8 @@
 
 A complete ts-api example using the **standard preset**: `handleStandard`
 serves a protocol v1 discovery document alongside queries, mutations and
-Server-Sent Events streams behind one HTTP base path, while the derived strict
-web codec makes `Date` values survive serialization in both directions.
+Server-Sent Events streams behind one HTTP base path, while the canonical strict
+`"web"` codec makes `Date` values survive serialization in both directions.
 
 The API's Graph type is known ahead of time, so the client uses the standard
 preset's **static typed client**:
@@ -84,9 +84,16 @@ export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
 });
 ```
 
-Builtins only validate; `handleStandard` derives the strict `"web"` codec for
-serialization. Its default custom types encode `Date` as canonical ISO and
-restore a real `Date` in args, results and streamed values.
+Builtins only validate; `handleStandard` uses the canonical strict `"web"`
+codec for serialization. Its default custom types encode `Date` as canonical
+ISO and restore a real `Date` in args, results and streamed values. Standard
+builtins can still be extended with `createBuiltins`, but custom builtin values
+must be serializable by the selected standard codec: `"json"` transfers values
+as-is through JSON (possibly creating a TypeScript client type mismatch for
+non-JSON values), while `"web"` throws `CodecErreur` on unsupported runtime data
+types such as `Map`, `Set` or custom class instances. Custom wire types remain
+available through `@dldc/ts-api/codecs/web` and the `web` transport, not the
+standard preset.
 
 ### 3. Discovery and one route
 

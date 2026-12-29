@@ -5,7 +5,9 @@ The standard preset (source `src/standard`) combines the
 [codec](../codecs/web/mod.ts) (`webCodec` / `createWebCodec`, named `"web"`),
 validation-only builtins (`standardBuiltins`, the same set as `webBuiltins`)
 and the strict web custom types (`standardZenjsonTypes`, an alias of
-`webCustomTypes`). It adds one convention:
+`webCustomTypes`). The preset only selects the canonical `"web"` or `"json"`
+codec through `standardCodecs`; it does not allow extending the codec. It adds
+one convention:
 
 > A `GET` on the API base URL with no endpoint path returns a plain-JSON
 > discovery document describing the API.
@@ -39,10 +41,11 @@ on the discovery URL returns `405` with `Allow: GET`. Discovery is cached per
 engine and codec identity.
 
 Standard custom types and endpoint marker kinds are fixed by the protocol
-version and are not repeated in the document. Custom type descriptors are not
-advertised: configure matching `customTypes` on both sides. Every other request
-is delegated to `handleWeb` (GET/POST/SSE rules, AQF GET self-check + POST
-fallback, codec handling, validation, limits and status mapping).
+version and are not repeated in the document. Custom wire types, `customTypes`
+and codec implementation overrides are not supported by the standard preset.
+Every other request is delegated to `handleWeb` (GET/POST/SSE rules, AQF GET
+self-check + POST fallback, codec handling, validation, limits and status
+mapping).
 
 ## Schema, parse and resolvers
 
@@ -97,20 +100,21 @@ async function handler(request: Request): Promise<Response> {
   request-scoped context.
 - **`maxBodyBytes`** / **`maxUrlLength`** — forwarded to `handleWeb` (413/414;
   defaults 1 MiB and 8192 characters).
-- **`codec`** — a `TStandardCodec` for endpoint calls; its `name` must be
-  `"web"` or `"json"` and is advertised in discovery. If omitted, the server
-  derives `createWebCodec({ temporal, customTypes })` (strict web defaults plus
-  any explicit descriptors).
-- **`customTypes`** — extra `TCustomTypeDescriptor` descriptors enabled by the
-  derived `"web"` codec (ignored when an explicit `codec` is supplied).
-- **`temporal`** — optional `TTemporalNamespace` for restoring `Temporal.*`
-  values without `globalThis.Temporal`.
+- **`codec`** — canonical codec name `"web"` (default) or `"json"`, mapped
+  through `standardCodecs` and advertised in discovery. Arbitrary codec
+  implementations and other names are rejected with
+  `Unsupported codec ... (expected "web" or "json")`.
+- **`temporal`** — optional `TTemporalNamespace` for the `"web"` codec when
+  restoring `Temporal.*` values without `globalThis.Temporal`. The server caches
+  `createWebCodec({ temporal })` per engine and temporal identity, returns
+  canonical `webCodec` when omitted, and ignores this option for `"json"`.
 
 A non-`GET` request on the discovery URL returns `405` with `Allow: GET`;
 discovery responses bypass `extendsCtx` and the API codec. Mount one route for
 both the base URL and all API paths (for example `hono.all("/api", ...)` and
 `hono.all("/api/*", ...)`). `createStandardDiscovery(engine, options?)` returns
-the v1 document directly; `options.codec` overrides the advertised codec.
+the v1 document directly; `options.codec` accepts the same closed
+`"web" | "json"` names and maps them to the canonical codecs.
 
 ## Codecs and custom types
 
@@ -152,58 +156,44 @@ APIs (`webCodec`, `createWebCodec`, `webCustomTypes`, `jsonCodec`,
 - **`standardBuiltins`** — alias of `webBuiltins`.
 - **`standardZenjsonTypes`** — alias of `webCustomTypes`.
 
-### Custom types
+### Custom builtins and serialization
 
-Declare a `TCustomTypeDescriptor` with `defineCustomType` and pass it to the
-server's derived codec (or an explicit codec) and to the client:
+The standard preset has no `customTypes` or codec override option: discovery
+advertises only `"web"` or `"json"`, and the server and client always resolve
+those names through `standardCodecs` (canonical `webCodec`/`jsonCodec`, with
+`createWebCodec({ temporal })` on the server or `createWebCodec({ temporal,
+maxDepth, maxNodes })` on the client for `"web"` runtime options).
+
+Standard schemas can still be extended with `createBuiltins`:
 
 ```ts
 import * as v from "valibot";
 import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
-import { defineCustomType } from "@dldc/ts-api/codecs/web";
-import { handleStandard } from "@dldc/ts-api/standard/server";
-
-const pointCustomType = defineCustomType<Point, [number, number]>({
-  tag: "point",
-  check: (value): value is Point => value instanceof Point,
-  serialize: (value) => [value.x, value.y],
-  deserialize: (value) => new Point(value[0], value[1]),
-});
+import { standardBuiltins } from "@dldc/ts-api/standard/codecs";
 
 const graph = parse(source, {
   builtins: createBuiltins({
+    ...standardBuiltins,
     Point: builtin<Point>({ getSchema: () => v.instance(Point) }),
   }),
 });
-
-// Server: the derived "web" codec has the web defaults + "point".
-const handler = (request: Request) =>
-  handleStandard(engine, request, {
-    basePath: "/api",
-    customTypes: [pointCustomType],
-  });
-
-// Client: supply the same descriptor when auto-building the advertised "web" codec.
-const client = createStandardClient(baseUrl, {
-  customTypes: [pointCustomType],
-});
 ```
 
-For `web`, `webCodec` is already the default; pass the same
-`createWebCodec({ customTypes: [pointCustomType] })` instance (or equivalent)
-explicitly on both sides when adding custom types. For `http` and `sse`, pass
-an explicit web codec on both sides when you need non-JSON values. The standard
-server caches its derived codec per engine and `customTypes` array identity.
+Custom builtins must produce values serializable by the selected codec:
 
-Pass an explicit `codec` to `handleStandard` to use `jsonCodec` or a
-configured web codec, for example
-`createWebCodec({ customTypes: [pointCustomType] })`. Discovery only advertises
-the closed codec enum `"web" | "json"`; codec names outside that set are
-rejected. To use a custom implementation under one of those names, pass it as
-`codec` on the server and override the matching `options.codecs.web` or
-`options.codecs.json` on the client. The discovery document stays plain JSON;
-only endpoint requests/responses use the codec. Error responses use the same
-codec when encodable, falling back to minimal safe JSON.
+- `"json"` passes values through JSON as-is. Non-JSON values can lose their
+  runtime type (for example a class instance arrives as a plain object), which
+  may create a TypeScript client type mismatch.
+- `"web"` encodes the built-in web types (`Date`, `BigInt`, `URL`, `RegExp`,
+  special numbers, `undefined`, `Temporal.*`) and rejects unsupported runtime
+  data types such as `Map`, `Set`, `Error`, or custom class instances with
+  `CodecErreur`.
+
+Custom wire types (`defineCustomType`, `customTypes`, codec overrides) remain
+available through `@dldc/ts-api/codecs/web` and the `web` transport, not the
+standard preset. The discovery document stays plain JSON; only endpoint
+requests/responses use the codec. Error responses use the same codec when
+encodable, falling back to minimal safe JSON.
 
 ## Client
 
@@ -253,9 +243,8 @@ The static client keeps `client.baseUrl`, `client.getDiscovery()`,
 `client.refreshDiscovery()` and the dynamic `client.exec` / `client.stream`
 escape hatches. Endpoint markers in the Graph
 determine whether a method returns a `Promise` or an `AsyncIterable`. Pass
-matching `temporal`, `customTypes`, `codecs`, `maxDepth` or `maxNodes` options
-when the server uses them; the advertised codec name is still resolved
-automatically. The lower-level web helpers (`query<Types>()` + `execQuery` /
+matching `temporal`, `maxDepth` or `maxNodes` options when the server uses
+them; the advertised codec name is still resolved automatically. The lower-level web helpers (`query<Types>()` + `execQuery` /
 `execMutation` / `execStream`) remain available on their own subpath.
 
 ### Dynamic schema-less client (API known at runtime)
@@ -281,24 +270,22 @@ for await (const value of client.stream<number>(
 
 `TStandardClientOptions`:
 
-- **`codecs`** — `{ web?, json? }` overrides the `"web"` or `"json"` codec
-  implementation. Discovery only advertises those two names; any other name is
-  rejected as unsupported.
-- **`temporal`** — Temporal namespace for the auto-built `"web"` codec.
-- **`customTypes`** — extra custom type descriptors for the auto-built `"web"`
-  codec.
+- **`temporal`** — Temporal namespace for the `"web"` codec.
 - **`init`** — fetch options for discovery requests (`getDiscovery`, first
   request and `refreshDiscovery`); per-call `init` is passed to `exec` /
   `stream` for the endpoint request.
-- **`maxDepth`** / **`maxNodes`** — codec limits for the auto-built `"web"`
-  codec (defaults 128 / 100 000).
+- **`maxDepth`** / **`maxNodes`** — codec limits for the `"web"` codec
+  (defaults 128 / 100 000).
+
+There are no codec override or `customTypes` options.
 
 ### Codec resolution and endpoint kinds
 
-Codec resolution: `"web"` uses `options.codecs.web` or
-`createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`; `"json"` uses
-`options.codecs.json` or `jsonCodec`. The discovery `codec` is restricted to
-`"web" | "json"` and other names are rejected. Endpoint kinds come from the fixed `WEB_MARKER_KINDS`
+Codec resolution: `"web"` returns canonical `webCodec` when no `temporal`,
+`maxDepth` or `maxNodes` option is supplied, otherwise
+`createWebCodec({ temporal, maxDepth, maxNodes })`; `"json"` uses canonical
+`jsonCodec`. The discovery `codec` is restricted to `"web" | "json"` and other
+names are rejected. Endpoint kinds come from the fixed `WEB_MARKER_KINDS`
 mapping (and from Graph markers at compile time in static mode), not from
 discovery or builtin metadata. `exec` rejects stream endpoints with a hint to
 use `stream()`. Client-side codec decode is strict; full schema validation
@@ -310,8 +297,9 @@ full API description, so protect it if it should not be public.
 
 `STANDARD_PROTOCOL_VERSION` (`1`, from `@dldc/ts-api/standard/types`) versions
 discovery. `fetchDiscovery` rejects unknown versions. The protocol version fixes
-the web custom types and endpoint marker kinds; the document advertises only the
-codec name and API graph, not the ts-api package version.
+the web custom types, endpoint marker kinds and the closed codec set
+`"web" | "json"`; the document advertises only the codec name and API graph, not
+the ts-api package version.
 
 ## Package subpaths
 

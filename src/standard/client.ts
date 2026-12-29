@@ -14,17 +14,8 @@ import {
   type TWebMarkerKinds,
 } from "../transports/web/types.ts";
 import { jsonCodec } from "../codecs/json/mod.ts";
-import {
-  createWebCodec,
-  type TNamedCodec,
-  type TTemporalNamespace,
-  type TWebCustomTypeInput,
-} from "../codecs/web/mod.ts";
-import {
-  STANDARD_PROTOCOL_VERSION,
-  type TStandardCodecName,
-  type TStandardDiscovery,
-} from "./types.ts";
+import { createWebCodec, webCodec, type TTemporalNamespace } from "../codecs/web/mod.ts";
+import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
 
 export async function fetchDiscovery(
   baseUrl: string,
@@ -90,9 +81,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface TStandardClientOptions {
-  codecs?: Readonly<Partial<Record<TStandardCodecName, TNamedCodec | TWebCodec>>>;
   temporal?: TTemporalNamespace;
-  customTypes?: readonly TWebCustomTypeInput[];
   init?: RequestInit;
   maxDepth?: number;
   maxNodes?: number;
@@ -100,7 +89,7 @@ export interface TStandardClientOptions {
 
 interface TStandardClientState {
   discovery: TStandardDiscovery;
-  codec: TNamedCodec | TWebCodec;
+  codec: TWebCodec;
   endpointKinds: Map<string, TWebEndpointKind | undefined>;
 }
 
@@ -255,23 +244,20 @@ export function createStandardClient(
 function resolveClientCodec(
   discovery: TStandardDiscovery,
   options: TStandardClientOptions,
-): TNamedCodec | TWebCodec {
-  const advertised = discovery.codec;
-  if (advertised === "web") {
-    const override = options.codecs?.web;
-    if (override) {
-      return override;
+): TWebCodec {
+  if (discovery.codec === "web") {
+    if (
+      options.temporal === undefined &&
+      options.maxDepth === undefined &&
+      options.maxNodes === undefined
+    ) {
+      return webCodec;
     }
     return createWebCodec({
       temporal: options.temporal,
-      customTypes: options.customTypes,
       maxDepth: options.maxDepth,
       maxNodes: options.maxNodes,
     });
-  }
-  const override = options.codecs?.json;
-  if (override) {
-    return override;
   }
   return jsonCodec;
 }

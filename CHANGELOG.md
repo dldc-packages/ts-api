@@ -23,8 +23,22 @@ and this project adheres to
   → `"mutation"`, `StreamResult` → `"stream"`) are fixed by the protocol
   version and are not sent in discovery. Builtins are part of the API graph as
   `{ kind: "builtin", name, params }` nodes rather than separate discovery
-  metadata. Custom type descriptors remain explicit codec configuration on
-  both server and client.
+  metadata. Custom type descriptors remain explicit codec configuration on the
+  web transport and `@dldc/ts-api/codecs/web`; the standard preset only selects
+  the canonical `"web"` or `"json"` codecs and accepts no `customTypes` or codec
+  implementation overrides.
+- **Standard preset codecs are closed to canonical `"web"` and `"json"`.**
+  `TStandardHandleOptions.codec` and `createStandardDiscovery` accept only codec
+  names (`TStandardCodecName`), mapped through `standardCodecs`; `customTypes`
+  and `codecs` overrides are removed from the standard server and client. Custom
+  builtins can still extend standard schemas with `createBuiltins`, but their
+  values must be serializable by the selected codec: `"json"` transfers values
+  through JSON as-is and may create a TypeScript client type mismatch for
+  non-JSON values, while `"web"` throws `CodecErreur` on unsupported runtime
+  data types (for example `Map`, `Set`, or custom class instances). Custom wire
+  types (`defineCustomType`, `customTypes`, codec overrides) remain available
+  through `@dldc/ts-api/codecs/web` and the `web` transport, not the standard
+  preset.
 - **Builtins are validation-only and web builtins require explicit
   registration.** `builtin({ getSchema })`, `TBuiltinConfig` and
   `TBuiltinStructure` carry only validation schema data — no custom type descriptors or
@@ -46,9 +60,10 @@ and this project adheres to
   `@dldc/ts-api/codecs/web` (and re-exported from
   `@dldc/ts-api/standard/codecs` for compatibility; not from
   `@dldc/ts-api/server`). `createWebCodec({ customTypes })` accepts custom
-  type descriptors; the standard server
-  accepts `customTypes` to extend its derived `"web"` codec, but they are not
-  advertised in discovery. Endpoint marker kinds are fixed by the web transport
+  type descriptors for the web transport and `@dldc/ts-api/codecs/web`; the
+  standard preset does not accept `customTypes` or codec overrides and only
+  selects the canonical `"web"` or `"json"` codecs. Endpoint marker kinds are
+  fixed by the web transport
   (`WEB_MARKER_KINDS`, `webKindFromStructure` in
   `@dldc/ts-api/transports/web/types`) to `QueryResult` / `MutationResult` /
   `StreamResult`; `handleWeb`, `handleStandard` and `createStandardDiscovery`
@@ -65,11 +80,11 @@ and this project adheres to
   supporting `Date`, `BigInt`, `URL`, `RegExp`, special numbers/`-0`,
   `undefined` and `Temporal.*`, rejecting `Map`/`Set`/`Error`/unknown tags and
   restoring Temporal values via an injected namespace or lazy
-  `globalThis.Temporal` (no polyfill import required). The standard preset uses
-  the strict web custom types (`webCustomTypes`, aliased as
-  `standardZenjsonTypes`) plus any explicit `customTypes` option (or an
-  explicit `codec` override). `http` and `sse` remain identity (`jsonCodec`)
-  defaults unless `webCodec` / `createWebCodec(...)` is passed.
+  `globalThis.Temporal` (no polyfill import required). The standard preset
+  selects the canonical strict web codec by default (`"web"`) or `"json"` via
+  its closed codec name, with no `customTypes` or codec override option. `http`
+  and `sse` remain identity (`jsonCodec`) defaults unless `webCodec` /
+  `createWebCodec(...)` is passed.
 
 ### Added
 
@@ -86,9 +101,11 @@ and this project adheres to
   codec-encoded error payloads, typed `TransportError` status/body/code/message
   surfacing, and configurable body/URL limits (413/414).
 - **Independent custom type descriptor APIs and fixed endpoint markers**: explicit
-  `customTypes` on codecs / standard server, fixed `WEB_MARKER_KINDS` shared by
-  web and standard transports, strict duplicate/invalid custom-type-tag validation at
-  codec construction, and per-codec/per-`customTypes` caching and isolation.
+  `customTypes` on codecs for the web transport, fixed `WEB_MARKER_KINDS` shared
+  by web and standard transports, strict duplicate/invalid custom-type-tag
+  validation at codec construction, and per-codec/per-`customTypes` caching and
+  isolation. Standard server/client discovery caching is keyed per engine and
+  canonical codec identity (or temporal identity for derived web codecs).
 - **Standard client in dynamic and static modes** with strict discovery
   validation, automatic codec resolution (no codec argument needed),
   standard-marker endpoint kind detection, and depth/node limit enforcement.
@@ -157,7 +174,6 @@ and this project adheres to
     the advertised built-in codec (`jsonCodec` / `superjsonCodec`) and exposes
     `exec(path, args?, init?)` and `stream(path, args?, init?)` so endpoints can
     be called by raw path and args without importing the API's TypeScript types.
-    Custom codecs can be supplied via `{ codecs: { name: codec } }`.
   - `createStandardDiscovery(engine, codecName?)` builds the document directly;
     `jsonCodec`, `superjsonCodec` and `standardCodecs` are exported from
     `.../standard/codecs`.
