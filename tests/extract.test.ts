@@ -2,8 +2,14 @@ import { expect, test } from "vite-plus/test";
 import { assertEquals, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import type { ApiEndpoint, ApiNamespace, ApiTypeDeclaration } from "../src/server/extract.ts";
-import { builtin, createBuiltins, extractApi, getStructure, parse } from "../src/server/mod.ts";
+import type { ApiEndpoint, ApiNamespace, ApiTypeDeclaration } from "../src/core/shared/api.ts";
+import {
+  builtin,
+  createBuiltins,
+  extractApi,
+  getStructure,
+  parse,
+} from "../src/core/server/mod.ts";
 import type { Page } from "./builtins-generic/builtins.ts";
 import type { BasicTypes } from "./schemas/basic.types.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";

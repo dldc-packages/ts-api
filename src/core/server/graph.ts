@@ -1,4 +1,4 @@
-import type { TTypesBase } from "../utils/types.ts";
+import type { TTypesBase } from "../../utils/types.ts";
 import { GET, PATH, REF, ROOT, STRUCTURE, type TYPES } from "./constants.ts";
 import { getStructureProp } from "./getGraphProp.ts";
 import type { TAllStructure, TRootStructure, TStructure } from "./structure.types.ts";

@@ -12,4 +12,4 @@ export * from "./parse.ts";
 export * from "./resolver.ts";
 export * from "./structure.types.ts";
 export * from "./types.ts";
-export * from "../utils/types.ts";
+export * from "../../utils/types.ts";

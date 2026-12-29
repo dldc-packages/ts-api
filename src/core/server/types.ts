@@ -1,5 +1,5 @@
 import type { ApiContext } from "./context.ts";
-import type { Primitive } from "../utils/types.ts";
+import type { Primitive } from "../../utils/types.ts";
 import type { TBuiltinConfig, TBuiltinTypesConfig } from "./builtins.ts";
 import type { TYPES } from "./constants.ts";
 import type { TGraphBase } from "./graph.ts";

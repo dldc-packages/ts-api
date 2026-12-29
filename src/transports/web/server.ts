@@ -1,8 +1,8 @@
-import type { TQueryRequest } from "../../client/query.types.ts";
+import type { TQueryRequest } from "../../core/client/query.types.ts";
 import { webCodec } from "../../codecs/web/mod.ts";
-import type { TEngine, TExtendsContext } from "../../server/engine.ts";
-import { GraphClientErreur } from "../../server/erreur.ts";
-import { getEndpointResponseStructure } from "../../server/graph.ts";
+import type { TEngine, TExtendsContext } from "../../core/server/engine.ts";
+import { GraphClientErreur } from "../../core/server/erreur.ts";
+import { getEndpointResponseStructure } from "../../core/server/graph.ts";
 import { TransportError, jsonErrorResponse } from "../core/errors.ts";
 import { parseJsonText, readBodyText } from "../core/http.ts";
 import { createSseErrorResponse, createSseResponse } from "../core/sse.ts";

@@ -1,7 +1,7 @@
-import type { TYPES } from "../../server/constants.ts";
-import type { ApiContext } from "../../server/context.ts";
-import type { TGraphBaseAny, TGraphBaseOutput } from "../../server/graph.ts";
-import { fn, type TResolver } from "../../server/resolver.ts";
+import type { TYPES } from "../../core/server/constants.ts";
+import type { ApiContext } from "../../core/server/context.ts";
+import type { TGraphBaseAny, TGraphBaseOutput } from "../../core/server/graph.ts";
+import { fn, type TResolver } from "../../core/server/resolver.ts";
 import type { MutationResult, QueryResult, StreamResult } from "./types.ts";
 
 type TWebUnwrap<T> =

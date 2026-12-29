@@ -1,5 +1,5 @@
 import type { TNamedCodec } from "../codecs/web/mod.ts";
-import type { ApiTree } from "../server/extract.ts";
+import type { ApiTree } from "../core/shared/api.ts";
 
 export type { TNamedCodec } from "../codecs/web/mod.ts";
 

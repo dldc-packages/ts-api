@@ -5,7 +5,7 @@ import { assertEquals, assertStringIncludes } from "@std/assert";
 import { resolve as resolvePath } from "@std/path";
 import * as v from "valibot";
 import { webBuiltins } from "../../src/transports/web/builtins.ts";
-import { parseFromFile } from "../../src/server/filesystem.ts";
+import { parseFromFile } from "../../src/core/server/filesystem.ts";
 import {
   builtin,
   createBuiltins,
@@ -13,7 +13,7 @@ import {
   parse,
   ROOT,
   type TBuiltinStructure,
-} from "../../src/server/mod.ts";
+} from "../../src/core/server/mod.ts";
 import {
   createWebCodec,
   defineCustomType,
@@ -478,10 +478,14 @@ describe("builtin overrides, removals and collisions", () => {
 });
 
 describe("core transport independence", () => {
-  test("core source under src/server, src/codecs, src/client and src/utils has no transports imports", () => {
-    const roots = ["src/server", "src/codecs", "src/client", "src/utils"].map((dir) =>
-      resolve(dir),
-    );
+  test("core source under src/core, src/codecs and src/utils has no transports imports", () => {
+    const roots = [
+      "src/core/server",
+      "src/core/client",
+      "src/core/shared",
+      "src/codecs",
+      "src/utils",
+    ].map((dir) => resolve(dir));
     const files = roots.flatMap((root) => collectTsFiles(root));
     assertEquals(files.length > 0, true);
     const importPattern = /(?:from\s*|import\s*\(\s*)["'][^"']*\/transports\/[^"']*["']/g;
@@ -496,8 +500,8 @@ describe("core transport independence", () => {
     assertEquals(offenders, []);
   });
 
-  test("core source under src/server has no web preset or web marker special cases", () => {
-    const files = collectTsFiles(resolve("src/server"));
+  test("core source under src/core has no web preset or web marker special cases", () => {
+    const files = collectTsFiles(resolve("src/core"));
     const forbidden =
       /\b(?:QueryResult|MutationResult|StreamResult|WEB_BUILTIN_PRESET|webPreset|webBuiltins)\b/g;
     const offenders: string[] = [];
@@ -511,8 +515,8 @@ describe("core transport independence", () => {
     assertEquals(offenders, []);
   });
 
-  test("core source under src/server has no custom type metadata or transportKind references", () => {
-    const files = collectTsFiles(resolve("src/server"));
+  test("core source under src/core has no custom type metadata or transportKind references", () => {
+    const files = collectTsFiles(resolve("src/core"));
     const forbidden =
       /\b(?:TCustomTypeDescriptor|defineCustomType|transportKind|TStandardBuiltinInfo)\b/gi;
     const offenders: string[] = [];

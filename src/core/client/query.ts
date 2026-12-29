@@ -1,4 +1,4 @@
-import type { TTypesBase } from "../utils/types.ts";
+import type { TTypesBase } from "../../utils/types.ts";
 import { ARGS, PATH } from "./constants.ts";
 import type { TQuery, TQueryOf, TQueryRequest, TVariables } from "./query.types.ts";
 

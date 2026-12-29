@@ -1,6 +1,6 @@
 import * as v from "valibot";
-import type { TEngine } from "../../server/engine.ts";
-import { GraphClientErreur } from "../../server/erreur.ts";
+import type { TEngine } from "../../core/server/engine.ts";
+import { GraphClientErreur } from "../../core/server/erreur.ts";
 import { resolveCodec } from "../core/codec.ts";
 import { toTransportError } from "../core/errors.ts";
 import { parseEnvelope, parseJsonText, readBodyText } from "../core/http.ts";

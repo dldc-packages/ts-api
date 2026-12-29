@@ -1,5 +1,5 @@
-import { queryToObject } from "../../client/query.ts";
-import type { TQuery } from "../../client/query.types.ts";
+import { queryToObject } from "../../core/client/query.ts";
+import type { TQuery } from "../../core/client/query.types.ts";
 import type { TCodec } from "../../codecs/shared/types.ts";
 import { webCodec } from "../../codecs/web/mod.ts";
 import { buildTransportHeaders, decodeJsonResponse } from "../core/client.ts";

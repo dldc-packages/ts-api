@@ -1,4 +1,4 @@
-import type { TStructure } from "../../server/structure.types.ts";
+import type { TStructure } from "../../core/server/structure.types.ts";
 import type { TCodec } from "../../codecs/shared/types.ts";
 
 const KIND = Symbol("kind");

@@ -23,7 +23,7 @@ import {
   createEngine,
   parse,
   type TEngine,
-} from "../../src/server/mod.ts";
+} from "../../src/core/server/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import { serve } from "../utils/serve.ts";
 import type { WebTypes } from "./web.types.ts";

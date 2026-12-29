@@ -1,6 +1,6 @@
 import type { SyntaxNode } from "@lezer/common";
 import { parser } from "@lezer/javascript";
-import type { TTypesBase } from "../utils/types.ts";
+import type { TTypesBase } from "../../utils/types.ts";
 import { DEFAULT_BUILTINS_GRAPH } from "./builtins.ts";
 import { validateBuiltinStructures } from "./builtinsInternal.ts";
 import { ROOT } from "./constants.ts";

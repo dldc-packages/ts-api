@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
-import { PATH, REF, ROOT } from "../src/server/constants.ts";
-import { getEndpointResponseStructure, parse, type TGraphBase } from "../src/server/mod.ts";
+import { PATH, REF, ROOT } from "../src/core/server/constants.ts";
+import { getEndpointResponseStructure, parse, type TGraphBase } from "../src/core/server/mod.ts";
 import type { BasicTypes } from "./schemas/basic.types.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";
 import { loadSchema } from "./utils/loadSchema.ts";

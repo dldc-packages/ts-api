@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
-import { query, queryToObject } from "../../src/client/mod.ts";
+import { query, queryToObject } from "../../src/core/client/mod.ts";
 import type { App, CoinHeads, CoinTails, Config, Graph, User } from "./graph.ts";
 
 export interface TodoListTypes {

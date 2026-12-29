@@ -126,9 +126,14 @@ and this project adheres to
 
 ### Changed
 
+- **Core folder reorganization.** Core client, server and shared API types now
+  live under `src/core` (`src/core/client`, `src/core/server` including
+  `parse/`, and `src/core/shared/api.ts`). Public subpaths and dist output names
+  are unchanged.
 - **Codec and transport layers split for isolation.** Core schema parsing,
-  builtins, graph and engine live in `src/server` with no codec or transport
-  dependencies. Codecs live in one folder per codec under `src/codecs`
+  builtins, graph and engine live in `src/core/server` (with core client in
+  `src/core/client` and shared API types in `src/core/shared`) with no codec or
+  transport dependencies. Codecs live in one folder per codec under `src/codecs`
   (`json/mod.ts`, `web/mod.ts`, `zenjson/mod.ts`, shared internals; no root
   barrel) with independent package subpaths for tree shaking:
   `@dldc/ts-api/codecs/json` (`jsonCodec`, identity),
@@ -343,4 +348,4 @@ and this project adheres to
 - Generic resolution now uses a single path: builtin type arguments are bound
   into `localTypes` exactly like declared generics and reached through normal
   graph navigation (the internal `GENERIC_PARAMS` channel was removed).
-- `parse.ts` was refactored into `src/server/parse/` (no public API change).
+- `parse.ts` was refactored into `src/core/server/parse/` (no public API change).

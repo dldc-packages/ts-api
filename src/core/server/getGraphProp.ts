@@ -1,4 +1,4 @@
-import { pushTail, replaceTail } from "../utils/tail.ts";
+import { pushTail, replaceTail } from "../../utils/tail.ts";
 import { GET, REF, STRUCTURE } from "./constants.ts";
 import { graphInternal, type TGraphBaseAny, type TGraphGet } from "./graph.ts";
 import type {

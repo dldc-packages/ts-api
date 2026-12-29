@@ -1,6 +1,6 @@
 import { resolve } from "@std/path";
-import { createBuiltins } from "../../../src/server/mod.ts";
-import { parseFromFile } from "../../../src/server/filesystem.ts";
+import { createBuiltins } from "../../../src/core/server/mod.ts";
+import { parseFromFile } from "../../../src/core/server/filesystem.ts";
 import { standardBuiltins } from "../../../src/standard/codecs.ts";
 import type { Graph } from "../schema.ts";
 

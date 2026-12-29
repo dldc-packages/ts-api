@@ -1,5 +1,5 @@
-import { queryToObject } from "../../client/query.ts";
-import type { TQuery } from "../../client/query.types.ts";
+import { queryToObject } from "../../core/client/query.ts";
+import type { TQuery } from "../../core/client/query.types.ts";
 import type { TCodec } from "../../codecs/shared/types.ts";
 import { postEnvelope } from "../core/client.ts";
 import { checkResponse } from "../core/errors.ts";

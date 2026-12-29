@@ -1,5 +1,5 @@
 import type { Tree } from "@lezer/common";
-import { normalizeComment, type TCommentSource } from "../../utils/comment.ts";
+import { normalizeComment, type TCommentSource } from "../../../utils/comment.ts";
 import { startsLine, textOf } from "./utils.ts";
 
 export type CommentsMap = Map<number, string | undefined>;

@@ -1,7 +1,7 @@
 import { expect, test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
-import { extractApi, parse, ROOT, type TRootStructure } from "../../src/server/mod.ts";
+import { extractApi, parse, ROOT, type TRootStructure } from "../../src/core/server/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Graph } from "./schema.ts";
 

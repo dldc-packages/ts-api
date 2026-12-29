@@ -4,8 +4,8 @@ import { handleQuery } from "@dldc/ts-api/transports/sse/server";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
 import { serve } from "../utils/serve.ts";
-import { query, queryToObject, type TQuery } from "../../src/client/mod.ts";
-import { createEngine, fn, parse, resolver } from "../../src/server/mod.ts";
+import { query, queryToObject, type TQuery } from "../../src/core/client/mod.ts";
+import { createEngine, fn, parse, resolver } from "../../src/core/server/mod.ts";
 import type { TodoListTypes } from "../schemas/todolist.types.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 

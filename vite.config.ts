@@ -7,6 +7,18 @@ export default defineConfig({
   resolve: {
     alias: [
       {
+        find: "@dldc/ts-api/client",
+        replacement: resolve(root, "src/core/client/mod.ts"),
+      },
+      {
+        find: "@dldc/ts-api/server",
+        replacement: resolve(root, "src/core/server/mod.ts"),
+      },
+      {
+        find: "@dldc/ts-api/server/filesystem",
+        replacement: resolve(root, "src/core/server/filesystem.ts"),
+      },
+      {
         find: "@dldc/ts-api/codecs/json",
         replacement: resolve(root, "src/codecs/json/mod.ts"),
       },
@@ -70,9 +82,9 @@ export default defineConfig({
 
   pack: {
     entry: {
-      client: "src/client/mod.ts",
-      server: "src/server/mod.ts",
-      "server/filesystem": "src/server/filesystem.ts",
+      client: "src/core/client/mod.ts",
+      server: "src/core/server/mod.ts",
+      "server/filesystem": "src/core/server/filesystem.ts",
       "codecs/json": "src/codecs/json/mod.ts",
       "codecs/web": "src/codecs/web/mod.ts",
       "codecs/zenjson": "src/codecs/zenjson/mod.ts",

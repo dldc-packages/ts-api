@@ -36,8 +36,8 @@ import {
   queryResolver,
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
-import { query } from "../../src/client/mod.ts";
-import { createBuiltins, createEngine, parse } from "../../src/server/mod.ts";
+import { query } from "../../src/core/client/mod.ts";
+import { createBuiltins, createEngine, parse } from "../../src/core/server/mod.ts";
 import { createWebCodec, webCodec } from "../../src/codecs/web/mod.ts";
 import { tryBuildGetUrl } from "../../src/transports/web/helpers/getUrl.ts";
 import { stringifyJsonURL } from "../../src/transports/web/utils.ts";

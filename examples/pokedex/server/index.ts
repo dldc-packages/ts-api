@@ -3,7 +3,7 @@ import { type AddressInfo } from "node:net";
 import { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { pathToFileURL } from "node:url";
-import { createEngine } from "../../../src/server/mod.ts";
+import { createEngine } from "../../../src/core/server/mod.ts";
 import { handleStandard } from "../../../src/standard/server.ts";
 import { graph } from "./graph.ts";
 import { resolvers } from "./resolvers.ts";

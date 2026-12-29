@@ -18,8 +18,14 @@ import type { QueryResult, StreamResult, TWebCodec } from "@dldc/ts-api/transpor
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import { query, type TQuery } from "../../src/client/mod.ts";
-import { builtin, createBuiltins, createEngine, parse, resolver } from "../../src/server/mod.ts";
+import { query, type TQuery } from "../../src/core/client/mod.ts";
+import {
+  builtin,
+  createBuiltins,
+  createEngine,
+  parse,
+  resolver,
+} from "../../src/core/server/mod.ts";
 import { readSSE } from "../../src/transports/sse/client.ts";
 import { stringifyJsonURL } from "../../src/transports/web/utils.ts";
 import { loadSchema } from "../utils/loadSchema.ts";

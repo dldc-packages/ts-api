@@ -1,5 +1,6 @@
-import type { TEngine } from "../server/engine.ts";
-import { extractApi, type ApiTree } from "../server/extract.ts";
+import type { TEngine } from "../core/server/engine.ts";
+import { extractApi } from "../core/server/extract.ts";
+import type { ApiTree } from "../core/shared/api.ts";
 import { handleWeb, type TWebHandleOptions } from "../transports/web/server.ts";
 import { createWebCodec, type TTemporalNamespace } from "../codecs/web/mod.ts";
 import { standardCodecs } from "./codecs.ts";

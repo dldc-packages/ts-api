@@ -3,7 +3,7 @@ import { assertEquals, assertThrows } from "@std/assert";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import * as v from "valibot";
-import * as server from "../../src/server/mod.ts";
+import * as server from "../../src/core/server/mod.ts";
 import * as jsonCodecsMod from "@dldc/ts-api/codecs/json";
 import * as webCodecsMod from "@dldc/ts-api/codecs/web";
 import * as zenjsonCodecsMod from "@dldc/ts-api/codecs/zenjson";

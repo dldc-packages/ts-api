@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { parse, type TParseOptions } from "./parse.ts";
-import type { TTypesBase } from "../utils/types.ts";
+import type { TTypesBase } from "../../utils/types.ts";
 import type { TGraphOf } from "./types.ts";
 
 export function readSchemaFile(path: string): string {

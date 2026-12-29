@@ -1,4 +1,4 @@
-import type { TEngine } from "../../server/engine.ts";
+import type { TEngine } from "../../core/server/engine.ts";
 import { resolveCodec } from "../core/codec.ts";
 import { TransportError, jsonErrorResponse } from "../core/errors.ts";
 import { parseEnvelope, parseJsonText, readBodyText } from "../core/http.ts";

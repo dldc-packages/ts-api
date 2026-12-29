@@ -1,16 +1,15 @@
 import { expect, test } from "vite-plus/test";
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject, type TQuery } from "../../src/client/mod.ts";
+import { query, queryToObject, type TQuery } from "../../src/core/client/mod.ts";
+import type { ApiEndpoint, ApiNamespace } from "../../src/core/shared/api.ts";
 import {
-  type ApiEndpoint,
-  type ApiNamespace,
   createEngine,
   extractApi,
   fn,
   GraphClientErreur,
   parse,
-} from "../../src/server/mod.ts";
+} from "../../src/core/server/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Admin, Public, Results, Stats, User } from "./graph.ts";
 

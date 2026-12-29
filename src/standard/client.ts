@@ -1,6 +1,6 @@
-import { ARGS, PATH } from "../client/constants.ts";
-import type { TQuery } from "../client/query.types.ts";
-import type { ApiNode, ApiTree, ApiType } from "../server/extract.ts";
+import { ARGS, PATH } from "../core/client/constants.ts";
+import type { TQuery } from "../core/client/query.types.ts";
+import type { ApiNode, ApiTree, ApiType } from "../core/shared/api.ts";
 import type { TTypesBase } from "../utils/types.ts";
 import { checkResponse } from "../transports/core/errors.ts";
 import { execMutation, execQuery, execStream } from "../transports/web/client.ts";

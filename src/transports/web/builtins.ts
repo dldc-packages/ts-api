@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import { builtin, type TBuiltinConfig } from "../../server/builtins.ts";
+import { builtin, type TBuiltinConfig } from "../../core/server/builtins.ts";
 import { getTemporalKind, type TTemporalTypeName } from "../../utils/temporal.ts";
 import type { MutationResult, QueryResult, StreamResult } from "./types.ts";
 

@@ -1,8 +1,8 @@
 import { test } from "vite-plus/test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject, type TQuery } from "../../src/client/mod.ts";
-import { GET, REF } from "../../src/server/constants.ts";
+import { query, queryToObject, type TQuery } from "../../src/core/client/mod.ts";
+import { GET, REF } from "../../src/core/server/constants.ts";
 import {
   createEngine,
   fn,
@@ -11,7 +11,7 @@ import {
   resolver,
   STRUCTURE,
   type TGraphBaseAny,
-} from "../../src/server/mod.ts";
+} from "../../src/core/server/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Admin, Graph } from "./graph.ts";
 
