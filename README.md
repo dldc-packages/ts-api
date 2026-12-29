@@ -637,15 +637,16 @@ values, use a codec or one of the bundled transports; see
 
 Each transport is split into `client` and `server` subpaths and is optional:
 
-| Transport    | Use case                                        | Client returns                     |
-| ------------ | ----------------------------------------------- | ---------------------------------- |
-| **`http`**   | simple POST request/response JSON               | `Promise<R>`                       |
-| **`sse`**    | streaming endpoints (async generator resolvers) | `AsyncIterable<R>`                 |
-| **`web`**    | queries, mutations and streams behind one URL   | `Promise<R>` or `AsyncIterable<R>` |
-| **`standard`** | `web` plus discovery and the strict web codec | `Promise<R>` or `AsyncIterable<R>` |
+| Transport  | Use case                                        | Client returns                     |
+| ---------- | ----------------------------------------------- | ---------------------------------- |
+| **`http`** | simple POST request/response JSON               | `Promise<R>`                       |
+| **`sse`**  | streaming endpoints (async generator resolvers) | `AsyncIterable<R>`                 |
+| **`web`**  | queries, mutations and streams behind one URL   | `Promise<R>` or `AsyncIterable<R>` |
 
 All three transports accept an optional codec; the default is `jsonCodec`
-(identity JSON). The `standard` preset builds on `web`.
+(identity JSON). The `standard` preset is not a transport: it builds on `web`,
+adding discovery and the strict web codec. See
+[The `standard` preset](#the-standard-preset).
 
 #### The `http` transport
 
