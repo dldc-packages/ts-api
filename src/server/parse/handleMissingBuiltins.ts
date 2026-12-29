@@ -1,27 +1,8 @@
 import * as v from "valibot";
 import type { TBuiltinStructure, TRootStructure, TStructure } from "../structure.types.ts";
 
-/**
- * What to do when the schema references a type that is neither declared in the
- * schema file nor registered as a builtin.
- *
- * - `"throw"` (default): fail at parse time.
- * - `"warn"`: auto-register the type as a builtin (with an `unknown` schema)
- *   and log a warning.
- * - `"ignore"`: auto-register the type as a builtin (with an `unknown` schema)
- *   without logging.
- */
 export type TMissingBuiltinAction = "ignore" | "throw" | "warn";
 
-/**
- * Configuration for how to handle types referenced in the schema that are
- * neither declared in the file nor registered as a builtin.
- *
- * Either a single action applied to every missing type, or an object allowing a
- * different action for types used as function inputs (`input`) vs types used as
- * function outputs / return values (`output`). When a type is used on both
- * sides, the stricter of the two actions wins (`throw` > `warn` > `ignore`).
- */
 export type TMissingBuiltinActionConfig =
   | TMissingBuiltinAction
   | { input: TMissingBuiltinAction; output: TMissingBuiltinAction };
@@ -73,8 +54,6 @@ function createAutoBuiltin(name: string): TBuiltinStructure {
     kind: "builtin",
     key: `builtin.${name}`,
     name,
-    // Auto-registered builtins are opaque `unknown` leaves: their type
-    // arguments (if any) are ignored, so any number of them is accepted.
     getSchema: () => v.unknown(),
   };
 }
@@ -155,7 +134,6 @@ function resolveAction(
     return config;
   }
   if (usage.input && usage.output) {
-    // Used on both sides: take the stricter of the two.
     return MISSING_BUILTIN_SEVERITY[config.input] >= MISSING_BUILTIN_SEVERITY[config.output]
       ? config.input
       : config.output;
@@ -163,7 +141,5 @@ function resolveAction(
   if (usage.input) {
     return config.input;
   }
-  // Used only as output, or in a neutral position (e.g. a non-endpoint data
-  // field): fall back to the output action.
   return config.output;
 }

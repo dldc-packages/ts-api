@@ -3,9 +3,6 @@ import type * as v from "valibot";
 import { STRUCTURE } from "./constants.ts";
 import type { TGraphBaseAny } from "./graph.ts";
 
-/**
- * Those error are likely caused by the query and can be send back to the client.
- */
 export type TGraphClientErreurData =
   | {
       kind: "ArgsValidationFailed";
@@ -51,10 +48,6 @@ export function createInvalidEntry(
   );
 }
 
-/**
- * Those error are likely caused by the server implementation.
- * The should not be send back to the client but should be logged.
- */
 export type TGraphServerErreurData = {
   kind: "InvalidResolvedValue";
   graph: TGraphBaseAny;

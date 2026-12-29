@@ -9,25 +9,9 @@ import {
 } from "../codecs/web/mod.ts";
 import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
 
-/** Options for {@link handleStandard}. */
 export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec"> {
-  /**
-   * The codec used to encode/decode endpoint calls. Its `name` is advertised
-   * as `codec` in the discovery document.
-   *
-   * When omitted, the default `"web"` codec is derived from the strict
-   * web custom types plus any explicit `customTypes` passed in these options.
-   */
   codec?: TNamedCodec;
-  /**
-   * Temporal constructors used by the derived/adhoc codec to restore Temporal
-   * values. When omitted the codec falls back lazily to `globalThis.Temporal`.
-   */
   temporal?: TTemporalNamespace;
-  /**
-   * Extra custom type descriptors enabled by the derived `"web"` codec. Only
-   * used when no explicit `codec` is provided.
-   */
   customTypes?: readonly TWebCustomTypeInput[];
 }
 
@@ -139,19 +123,6 @@ function getCachedDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDisco
   return discovery;
 }
 
-/**
- * Build the standard preset's discovery document (protocol v2) for an
- * engine.
- *
- * The document is always plain JSON, independent of the codec used for
- * endpoint calls. It contains only the protocol version, the codec name and
- * the API tree. The web custom types and endpoint marker kinds are fixed by
- * the protocol version, and builtins are represented in the API tree.
- *
- * @param engine The engine to describe.
- * @param options Optional codec override (defaults to the derived `"web"`
- *   codec).
- */
 export function createStandardDiscovery(
   engine: TEngine,
   options: {
@@ -162,29 +133,6 @@ export function createStandardDiscovery(
   return getCachedDiscovery(engine, codec);
 }
 
-/**
- * Handle a request for the standard preset.
- *
- * A `GET` on the base URL with no endpoint path returns the discovery document
- * as plain JSON:
- *
- * ```json
- * {
- *   "protocolVersion": 2,
- *   "codec": "web",
- *   "api": { "entries": [], "types": [] }
- * }
- * ```
- *
- * Every other request is delegated to the web transport's {@link handleWeb},
- * so endpoints are called exactly as with the web transport (including its
- * GET/POST/SSE rules, GET self-check/POST fallback, standard marker kinds,
- * codec handling, limits and status mapping).
- *
- * @param engine The engine instance used to run the query.
- * @param request The request to handle.
- * @param options See {@link TStandardHandleOptions}.
- */
 export async function handleStandard(
   engine: TEngine,
   request: Request,
@@ -214,10 +162,6 @@ function normalizeBasePath(basePath?: string): string {
   return withSlash.replace(/\/+$/, "");
 }
 
-/**
- * Whether the request targets the API base URL itself (no endpoint path),
- * after stripping the optional `basePath` prefix.
- */
 function isDiscoveryPath(url: URL, basePath?: string): boolean {
   let rest = url.pathname;
   const prefix = normalizeBasePath(basePath);

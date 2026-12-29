@@ -14,22 +14,17 @@ export { CodecErreur } from "./errors.ts";
 export type { TCodecErreurData, TCodecErrorCode, TCodecErrorInit } from "./errors.ts";
 export type { TCodec } from "../shared/types.ts";
 
-/** A custom type understood by {@link createZenjsonCodec}. */
 export type TZenjsonType<T = any, Encoded = any> = ICustomType<T, Encoded>;
 
 export interface TZenjsonCodec extends TCodec {
-  /** Names of the zenjson custom types enabled in this codec. */
   readonly customTypes: readonly string[];
 }
 
 export interface TZenjsonCodecOptions {
-  /** Maximum nesting depth accepted by encode/decode. Defaults to 128. */
   maxDepth?: number;
-  /** Maximum node count accepted by encode/decode. Defaults to 100_000. */
   maxNodes?: number;
 }
 
-/** Whether `value` looks like a usable zenjson custom type. */
 export function isValidZenjsonType(value: unknown): value is TZenjsonType {
   if (value === null || typeof value !== "object") {
     return false;
@@ -67,7 +62,6 @@ function addType(registry: Map<string, TZenjsonType>, type: TZenjsonType, source
     return;
   }
   if (existing === type) {
-    // The exact same custom type may be listed several times.
     return;
   }
   throw createCodecError(
@@ -203,14 +197,6 @@ function wrapCodecError(error: unknown, operation: "encode" | "decode"): Error {
   });
 }
 
-/**
- * Build a strict zenjson-backed codec from an explicit list of zenjson custom
- * types.
- *
- * Each call creates fresh zenjson closures, so custom types never leak between
- * codec instances. Unknown/invalid values are rejected (`invalidValue: throw`)
- * and failures are normalized into {@link CodecErreur} errors.
- */
 export function createZenjsonCodec(
   zenjsonTypes: TCustomTypes,
   options: TZenjsonCodecOptions = {},
@@ -262,5 +248,4 @@ export function createZenjsonCodec(
   };
 }
 
-/** Default zenjson codec using zenjson's own default custom types. */
 export const zenjsonCodec: TZenjsonCodec = createZenjsonCodec(defaultTypes);

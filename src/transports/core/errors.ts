@@ -1,10 +1,5 @@
 import { CodecErreur } from "../../codecs/zenjson/errors.ts";
 
-/**
- * Transport-level error carrying the HTTP status, server error body and stable
- * error code when available. Shared by all transport clients and by server
- * helpers that surface status codes through thrown errors.
- */
 export interface TTransportErrorInit {
   status?: number;
   statusText?: string;
@@ -55,14 +50,12 @@ export interface TErrorPayload {
   code?: string;
 }
 
-/** Build the serializable server/client error payload from any thrown value. */
 export function errorPayload(error: unknown): TErrorPayload {
   const message = errorMessage(error);
   const code = errorCode(error);
   return code === undefined ? { message } : { message, code };
 }
 
-/** Wrap any thrown value in a {@link TransportError} with the given status. */
 export function toTransportError(error: unknown, status: number): TransportError {
   if (error instanceof TransportError && error.status !== undefined) {
     return error;
@@ -92,12 +85,6 @@ function extractErrorFields(value: unknown): { message?: string; code?: string }
   return { message, code };
 }
 
-/**
- * Build a {@link TransportError} from a non-OK HTTP response, decoding its
- * body with the transport codec when supplied. Falls back to the raw parsed
- * body or plain text when decoding fails, and keeps the historical
- * `HTTP error! status: N` message when the body carries no message.
- */
 export async function responseToTransportError(
   response: Response,
   decode?: (value: unknown) => unknown,
@@ -105,9 +92,7 @@ export async function responseToTransportError(
   let text = "";
   try {
     text = await response.text();
-  } catch {
-    // Ignore body read failures; still surface status and message below.
-  }
+  } catch {}
 
   let parsed: unknown;
   let isJson = false;
@@ -134,7 +119,6 @@ export async function responseToTransportError(
       }
       decodedFields = extractErrorFields(decoded);
     } catch {
-      // Fall back to the raw parsed body below.
       decoded = parsed;
     }
   }
@@ -156,7 +140,6 @@ export async function responseToTransportError(
   });
 }
 
-/** Throw a {@link TransportError} when an HTTP response has a non-OK status. */
 export async function checkResponse(
   response: Response,
   decode?: (value: unknown) => unknown,
@@ -166,11 +149,6 @@ export async function checkResponse(
   }
 }
 
-/**
- * Encode an error payload with the transport codec and serialize it as JSON,
- * falling back to plain safe JSON when the codec itself cannot encode/serialize
- * the payload.
- */
 export function encodeErrorPayload(
   codec: { encode(value: unknown): unknown },
   payload: unknown,
@@ -181,17 +159,13 @@ export function encodeErrorPayload(
     if (text !== undefined) {
       return text;
     }
-  } catch {
-    // Fall back to plain JSON below.
-  }
+  } catch {}
   try {
     const fallback = JSON.stringify(payload);
     if (fallback !== undefined) {
       return fallback;
     }
-  } catch {
-    // Fall back to the minimal safe payload below.
-  }
+  } catch {}
   return JSON.stringify({ message: "Internal server error" });
 }
 

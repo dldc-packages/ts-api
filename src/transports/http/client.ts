@@ -5,11 +5,6 @@ import { decodeJsonResponse, postEnvelope } from "../core/client.ts";
 
 export { TransportError } from "../core/errors.ts";
 
-/**
- * Execute a query over the http transport (POST `{ path, args }`) and resolve
- * to the decoded result. The optional `codec` transforms only `args` and the
- * result; the envelope and path stay plain JSON. Defaults to identity JSON.
- */
 export async function execQuery<T>(
   query: TQuery<T>,
   input: string | URL | Request,

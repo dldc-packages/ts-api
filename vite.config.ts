@@ -4,10 +4,6 @@ import { defineConfig } from "vite-plus";
 const root = import.meta.dirname;
 
 export default defineConfig({
-  // Tests import the package through its own public subpaths
-  // (`@dldc/ts-api/transports/web/client`, ...), exactly like the JSR manifests
-  // used to. The alias points those self-references at the sources so tests run
-  // against the same code the packages will be built from.
   resolve: {
     alias: [
       {
@@ -42,9 +38,6 @@ export default defineConfig({
   },
 
   fmt: {
-    // Generated snapshots are owned by Vitest's snapshot writer; prose docs
-    // and CI files are kept untouched by the formatter to avoid unrelated
-    // churn.
     ignorePatterns: [
       "**/__snapshots__/**",
       "**/*.md",
@@ -61,17 +54,12 @@ export default defineConfig({
       typeCheck: true,
     },
     rules: {
-      // `any` was the only excluded rule in the previous Deno lint config.
       "no-explicit-any": "off",
-      // Intentional recursion patterns (proxy forwarding, graph walk).
       "only-used-in-recursion": "off",
-      // Existing header-merging code predates this rule; keep it untouched.
       "no-useless-fallback-in-spread": "off",
     },
     overrides: [
       {
-        // Parse fixtures define valid types that the library parses from source
-        // strings; not all of them are referenced from test code.
         files: ["tests/**/schema.ts", "tests/**/graph.ts", "tests/**/types.ts"],
         rules: {
           "no-unused-vars": "off",
@@ -80,8 +68,6 @@ export default defineConfig({
     ],
   },
 
-  // Library build (tsdown). The entry map mirrors the export map in
-  // package.json so every public subpath has its own emitted module and types.
   pack: {
     entry: {
       client: "src/client/mod.ts",

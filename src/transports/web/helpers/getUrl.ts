@@ -2,7 +2,6 @@ import { DEFAULT_MAX_URL_LENGTH } from "../constants.ts";
 import { parseJsonURL as parseAQF, stringifyJsonURL as stringifyAQF } from "./jsonurl.ts";
 import { buildEndpointUrl } from "./path.ts";
 
-/** Deep-compare JSON-compatible trees, distinguishing `-0` from `0`. */
 export function jsonDeepEqual(a: unknown, b: unknown): boolean {
   if (Object.is(a, b)) {
     return true;
@@ -43,21 +42,11 @@ export function jsonDeepEqual(a: unknown, b: unknown): boolean {
 }
 
 export interface TTryBuildGetUrlOptions {
-  /** Maximum complete URL length; defaults to 2000. */
   maxUrlLength?: number;
-  /** Internal/testing override for AQF stringify. */
   stringify?: (value: unknown) => string | undefined;
-  /** Internal/testing override for AQF parse. */
   parse?: (text: string) => unknown;
 }
 
-/**
- * Build the GET URL for already-encoded query args, or return `undefined` when
- * the client must fall back to POST.
- *
- * The AQF string is parsed back and deep-compared against the encoded
- * args as a defensive self-check (guarding against any encoding mangling).
- */
 export function tryBuildGetUrl(
   baseUrl: string,
   path: string[],

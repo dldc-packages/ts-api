@@ -254,8 +254,6 @@ test("public API: userland custom builtin + explicit customTypes + custom marker
   assertEquals(decoded instanceof RpcPoint, true);
   assertEquals([decoded.x, decoded.y], [1, 2]);
 
-  // Endpoint marker kinds are fixed by the web transport, not by builtins or
-  // custom options.
   assertEquals(webTypesMod.WEB_MARKER_KINDS, {
     QueryResult: "query",
     MutationResult: "mutation",

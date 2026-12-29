@@ -38,8 +38,6 @@ const PRESET_NAMES = [
   "Temporal.Duration",
 ];
 
-// `createBuiltins` merges over DEFAULT_BUILTINS, so the default `Date` entry
-// keeps its original position before the other explicitly configured entries.
 const GRAPH_BUILTIN_NAMES = ["Date", ...PRESET_NAMES.filter((name) => name !== "Date")];
 
 function expectThrow(fn: () => unknown, label: string): Error {
@@ -213,8 +211,6 @@ describe("web builtin preset (owned by the web transport)", () => {
       graph[ROOT].builtins.map((builtin) => builtin.name),
       [...GRAPH_BUILTIN_NAMES, "MyType", "AutoMissing"],
     );
-    // Cloned structures are fresh: mutating parse's builtin list must not leak
-    // back into the shared builtins graph.
     assertEquals(userRoot.builtins, beforeBuiltins);
     assertEquals(
       userRoot.builtins.map((builtin) => builtin.name),
@@ -280,7 +276,6 @@ describe("web builtin preset (owned by the web transport)", () => {
     assertValidationOnlyStructure(byName.get("Point")!, "Point");
     assertValidationOnlyStructure(byName.get("RpcResult")!, "RpcResult");
 
-    // The custom type descriptor is passed to the codec explicitly, not through builtins.
     const codec = createWebCodec({ customTypes: [pointCustomType] });
     const encoded = codec.encode(new Point(1, 2));
     assertEquals(codec.decode(JSON.parse(JSON.stringify(encoded))) instanceof Point, true);
@@ -298,7 +293,6 @@ describe("builtin overrides, removals and collisions", () => {
         getSchema: customDateSchema,
       }),
       URL: builtin<URL>({
-        // Validation-only override using a new schema.
         getSchema: customUrlSchema,
       }),
     });
@@ -321,7 +315,6 @@ describe("builtin overrides, removals and collisions", () => {
       assertValidationOnlyStructure(builtin, builtin.name);
     }
 
-    // Date validation now uses the overridden getSchema.
     const engine = createEngine({
       graph,
       entries: ["Graph"],
@@ -412,7 +405,6 @@ describe("builtin overrides, removals and collisions", () => {
       assertStringIncludes(error.message, `Type name "${name}" collides with builtin "${name}"`);
     }
 
-    // The default Date collides even without the web preset.
     const dateError = expectThrow(
       () =>
         parse(

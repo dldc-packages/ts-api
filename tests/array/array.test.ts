@@ -29,15 +29,11 @@ test("Snapshot structure", async () => {
 });
 
 test("Array<Foo> is parsed as a native array (like Foo[])", () => {
-  // `list` returns `Array<Foo>` — the returns node must be an `array`
-  // structure (not a `ref` to a missing `Array` builtin), whose items resolve
-  // to the declared `Foo` interface, exactly like `Foo[]` would.
   const ret = graph.Graph.list.return;
   assertEquals(
     ret[PATH].map((p) => `${p.key}(${p.kind})`),
     ["root.Graph.list.returns(array)"],
   );
-  // Navigating into the array yields the `Foo` ref items structure.
   assertEquals(
     ret.items[PATH].map((p) => `${p.key}(${p.kind})`),
     ["root.Graph.list.returns.items(ref)"],
@@ -59,8 +55,6 @@ test("Array<Foo> as a response type", async () => {
 });
 
 test("Array<Foo> response is validated against Foo", async () => {
-  // `done` must be a boolean — a resolver returning an invalid element must be
-  // rejected.
   const e = engine([fn(graph.Graph.list, () => [{ name: "Buy milk", done: "yes" }] as any)]);
 
   const q = client.Graph.list();
@@ -88,7 +82,6 @@ test("Array<Foo> as a request type", async () => {
 test("Array<Foo> request is validated against Foo", async () => {
   const e = engine([fn(graph.Graph.count, (_ctx, [items]) => items.length)]);
 
-  // `done` must be a boolean — an invalid element must be rejected on input.
   const q = client.Graph.count([{ name: "a", done: "no" }] as any);
   const { path, args } = queryToObject(q);
   const err = await assertRejects(() => e.run({ path, args }));

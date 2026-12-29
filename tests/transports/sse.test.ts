@@ -17,8 +17,6 @@ const engine = createEngine({
   graph,
   entries: ["Graph"],
   resolvers: [
-    // Streams two `Config` values through an async generator; each item is
-    // validated against the `Config` return schema by `runIterable`.
     resolver(graph.Graph.config, () => {
       return (async function* () {
         yield { env: { version: "1.0.0", num: 1, str: "one", bool: true } };

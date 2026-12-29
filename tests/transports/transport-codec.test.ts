@@ -139,8 +139,6 @@ interface RawRichGraph {
   streamValues: () => string;
 }
 
-// Web endpoints unwrap the phantom result wrappers; HTTP/SSE clients return
-// the raw endpoint result types directly.
 const client = query<{ Graph: RichGraph }>();
 const rawClient = query<{ Graph: RawRichGraph }>();
 
@@ -219,10 +217,6 @@ function jsonRequest(body: unknown): Request {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
-
-// ---------------------------------------------------------------------------
-// http
-// ---------------------------------------------------------------------------
 
 test("transports: http optional codec round-trips rich values", async () => {
   const codec = webCodec();
@@ -362,10 +356,6 @@ test("transports: http client surfaces server status, decoded body/message and c
   }
 });
 
-// ---------------------------------------------------------------------------
-// sse
-// ---------------------------------------------------------------------------
-
 test("transports: sse optional codec round-trips streamed rich values", async () => {
   const codec = webCodec();
   const server = await serve(sseHandler({ codec }));
@@ -398,7 +388,6 @@ test("transports: sse error events are decoded through the codec", async () => {
         undefined,
         wrappedCodec,
       )) {
-        // Unreachable: the server emits an error event.
       }
     })) as SseTransportError;
     assertEquals(err instanceof SseTransportError, true);
@@ -430,7 +419,6 @@ test("transports: sse error payload code survives codec decode", async () => {
         undefined,
         failingEncodeCodec,
       )) {
-        // Unreachable: encoding the streamed value emits an error event.
       }
     })) as SseTransportError;
     assertEquals(err.message, "value encode failed");
@@ -448,7 +436,6 @@ test("transports: sse maxBodyBytes returns 413 surfaced by the client", async ()
         rawClient.Graph.simple("long body"),
         limited.baseUrl,
       )) {
-        // Unreachable: request body is rejected with 413.
       }
     })) as SseTransportError;
     assertEquals(err.status, 413);
@@ -457,10 +444,6 @@ test("transports: sse maxBodyBytes returns 413 surfaced by the client", async ()
     await limited.shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// web
-// ---------------------------------------------------------------------------
 
 test("transports: web query/mutation/stream round-trip rich values through the codec", async () => {
   const codec = webCodec();
@@ -560,7 +543,6 @@ test("transports: web GET falls back to POST with already-encoded args and encod
     assertEquals(long, big);
     assertEquals(method, "POST");
     assertEquals(encodeCalls, 1);
-    // Must be encoded exactly once (not double-wrapped).
     assertEquals(bodyText, JSON.stringify({ wrapped: [big] }));
   } finally {
     await server.shutdown();

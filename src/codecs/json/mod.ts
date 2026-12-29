@@ -2,13 +2,6 @@ import type { TCodec } from "../shared/types.ts";
 
 export type { TCodec } from "../shared/types.ts";
 
-/**
- * Identity JSON codec.
- *
- * `encode`/`decode` return their input untouched: no traversal, no validation,
- * no strict rejection. It is only safe for plain JSON values, and is the
- * default codec of every transport.
- */
 export interface TJsonCodec extends TCodec {
   readonly name: "json";
   readonly customTypes: readonly [];

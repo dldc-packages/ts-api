@@ -560,7 +560,6 @@ describe("strict codec rejections", () => {
           hasCause: tag === "temporal" && label === "temporal invalid value",
         });
       }
-      // Valid Temporal payload restores.
       assertEquals(
         (
           codec.decode({
@@ -709,7 +708,6 @@ describe("limits, isolation and registries", () => {
       tag: "date",
     });
 
-    // Sharing the exact TCustomTypeDescriptor object is allowed when listed several times.
     const shared = createWebCodec({
       customTypes: [temporalCustomType, temporalCustomType, dateCustomType, dateCustomType],
     });

@@ -22,7 +22,6 @@ export interface TStructureGetPropParams<TStruct extends TAllStructure> {
   prop: string | number | symbol | TAllStructure;
 }
 
-// Receive the last structure of the path, return the next tail
 export type TStructureGetProp<TStruct extends TAllStructure> = (
   params: TStructureGetPropParams<TStruct>,
 ) => TGraphBaseAny;
@@ -61,7 +60,6 @@ const GET_STRUCTURE_PROP: TGetPropByStructureKind = {
       }
       return resolved;
     }
-    // otherwise, get prop from resolved
     const sub = get(REF);
     return sub[GET](prop);
   },
@@ -144,7 +142,6 @@ const GET_STRUCTURE_PROP: TGetPropByStructureKind = {
     if (typeof prop !== "object") {
       throw new Error("Invalid path: expected object");
     }
-    // Prop is expected to be one of the union item or a resolved ref
     for (const unionItem of structure.types) {
       if (unionItem === prop) {
         return graphInternal({
@@ -196,28 +193,10 @@ const GET_STRUCTURE_PROP: TGetPropByStructureKind = {
       path: replaceTail(path, [foundProp.structure]),
     });
   },
-  // builtins: ({ structure, prop, localTypes }) => {
-  //   if (typeof prop !== "string") {
-  //     throw new Error("Invalid path: expected string");
-  //   }
-  //   const found = structure.builtins.find((b) => b.name === prop);
-  //   if (!found) {
-  //     throw new Error(`Invalid path: ${prop} not found in builtins`);
-  //   }
-  //   return graphInternal({
-  //     rootStructure: structure,
-  //     localTypes,
-  //     path: [found],
-  //   });
-  // },
   builtin: ({ rootStructure, localTypes, path, structure, prop }) => {
     if (typeof prop !== "string") {
       throw new Error("Invalid path: expected string");
     }
-    // A builtin's type arguments are navigable positionally (index 0, 1, ...).
-    // Their structures live in `localTypes`, which `resolveRef` populates.
-    // Whether an exact arity is required — and whether arguments may be
-    // omitted — is up to the builtin's getSchema, not to the graph navigator.
     const index = Number(prop);
     if (!Number.isInteger(index) || index < 0) {
       throw new Error(`Invalid path: ${prop} not found in builtin ${structure.name}`);
@@ -253,8 +232,6 @@ function resolveRef(
 ): TGraphBaseAny {
   const resolvedStructure = resolveRefStructure(rootStructure, localTypes, structure);
   if (resolvedStructure.kind === "local") {
-    // The ref points to a bound type argument (or a ref to one): push the
-    // bound structure as-is and keep the current `localTypes`.
     return graphInternal({
       rootStructure,
       localTypes,
@@ -263,18 +240,10 @@ function resolveRef(
   }
   const nextLocalTypes: TLocalTypes = {};
   if (resolvedStructure.kind === "builtin") {
-    // A builtin declares no parameter names, so its type arguments are bound
-    // positionally into `localTypes` and handed to `getSchema` in order. How
-    // many are expected (or whether they may be omitted) is getSchema's
-    // responsibility.
     structure.params.forEach((param, index) => {
       nextLocalTypes[String(index)] = param;
     });
   } else {
-    // Declared generics bind by parameter name. Keep the raw type arguments: a
-    // ref that carries its own `params` (e.g. the inner `Page<number>` of
-    // `Page<Page<number>>`) is re-resolved later through the normal machinery
-    // instead of being flattened, so nested generics bind correctly.
     resolvedStructure.structure.parameters.forEach((name, index) => {
       nextLocalTypes[name] = structure.params[index];
     });

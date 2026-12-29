@@ -1,22 +1,6 @@
 import type { TRootStructure, TStructure } from "../structure.types.ts";
 import { findType } from "./utils.ts";
 
-/**
- * Throw if the schema contains a structurally recursive type.
- *
- * A type is recursive when expanding it (following references, substituting
- * generic parameters) re-enters a top-level declaration while that declaration
- * is still being expanded. Such a type can never be turned into a finite
- * valibot schema, so it is rejected at parse time (fail fast) instead of
- * failing (or hanging) later, the first time a query needs its schema.
- *
- * The walk tracks the current expansion path as a stack of top-level
- * declaration keys: a declaration is only an error if it is re-entered while on
- * the path, so a type reused across independent branches is fine. Generic type
- * parameters are opaque leaves (their arguments are walked separately through
- * the ref's `params`), so finite instantiations of nested generics — e.g.
- * `Page<Page<Todo>>` — are allowed.
- */
 export function validateNoRecursiveTypes(rootStructure: TRootStructure): void {
   const path = new Set<string>();
   for (const type of rootStructure.types) {
@@ -33,8 +17,6 @@ function walkNoRecursiveTypes(
   switch (structure.kind) {
     case "ref": {
       if (locals.has(structure.ref)) {
-        // A generic type parameter (e.g. `T`) is bound at each use site; it is
-        // not a top-level declaration to recurse into.
         break;
       }
       const resolved = findType(rootStructure, structure.ref);
@@ -53,7 +35,6 @@ function walkNoRecursiveTypes(
         );
         path.delete(resolved.key);
       }
-      // The ref's type arguments may reference recursive types.
       structure.params.forEach((param) => walkNoRecursiveTypes(rootStructure, param, path, locals));
       break;
     }

@@ -13,38 +13,20 @@ import {
   type TTemporalNamespace,
 } from "./customTypes.ts";
 
-/**
- * A codec with a stable name and optional custom-type capability list.
- *
- * The strict `"web"` codec's custom types are fixed by the standard protocol
- * version; additional custom types are configured explicitly on both sides.
- */
 export interface TNamedCodec extends TCodec {
   readonly name: string;
-  /**
-   * Custom type tags accepted/emitted. `[]` for the JSON codec;
-   * `null`/`undefined` is reserved for opaque custom codecs.
-   */
   readonly customTypes?: readonly string[] | null;
 }
 
-/** Custom type accepted by web codec options (zenjson type or descriptor helper). */
 export type TWebCustomTypeInput = TCustomTypeDescriptor<any, any> | ICustomType<any, any>;
 
 export interface TWebCodecOptions {
-  /** Advertised codec name. Defaults to `"web"`. */
   name?: string;
-  /** Temporal constructors used to restore Temporal values. */
   temporal?: TTemporalNamespace;
-  /** Additional custom zenjson types. */
   customTypes?: readonly TWebCustomTypeInput[];
-  /** Include the strict web zenjson types. Defaults to `true`. */
   includeDefaults?: boolean;
-  /** Allowlist of custom type tags; unknown tags fail fast. */
   allowTags?: readonly string[];
-  /** Maximum nesting depth accepted by encode/decode. Defaults to 128. */
   maxDepth?: number;
-  /** Maximum node count accepted by encode/decode. Defaults to 100_000. */
   maxNodes?: number;
 }
 
@@ -70,7 +52,6 @@ function addType(
     return;
   }
   if (existing.raw === rawType) {
-    // The exact same descriptor may be listed several times.
     return;
   }
   throw createCodecError(
@@ -79,13 +60,6 @@ function addType(
   );
 }
 
-/**
- * Build the strict web codec.
- *
- * This is the preconfigured strict codec: it starts from the web zenjson types
- * (unless `includeDefaults: false`) and adds optional custom types, then
- * delegates encoding/decoding to {@link createZenjsonCodec}.
- */
 export function createWebCodec(options: TWebCodecOptions = {}): TNamedCodec & TZenjsonCodec {
   const registry = new Map<string, TRegisteredCustomType>();
   const temporalType =
@@ -160,7 +134,6 @@ export function createWebCodec(options: TWebCodecOptions = {}): TNamedCodec & TZ
   return { ...codec, name };
 }
 
-/** Default strict web codec, advertised as `"web"`. */
 export const webCodec: TNamedCodec & TZenjsonCodec = createWebCodec();
 
 export {

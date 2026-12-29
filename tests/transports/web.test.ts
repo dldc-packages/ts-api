@@ -35,10 +35,6 @@ const engine = createEngine({
   graph,
   entries: ["Graph"],
   resolvers: [
-    // The web transport's endpoints are wrapped in `QueryResult<T>` /
-    // `MutationResult<T>` / `StreamResult<T>`, which are phantom markers: the
-    // resolvers return the unwrapped values (`resolver` is used instead of
-    // `fn` because those wrappers only exist at the type level).
     resolver(graph.Graph.aQuery, (ctx) => {
       const [foo, bar] = ctx.getInputOrFail(graph.Graph.aQuery);
       return { todoName: foo, done: bar > 0 };
@@ -67,10 +63,6 @@ interface WebServer {
   shutdown: () => Promise<void>;
 }
 
-/**
- * Serve `handleWeb` over a real HTTP server, mounted at `/api` (so the client's
- * `baseUrl` is `http://127.0.0.1:<port>/api`).
- */
 async function startServer(
   handler: (request: Request) => Promise<Response> | Response = (request) =>
     handleWeb(engine, request, { basePath: "/api" }),
@@ -102,17 +94,10 @@ async function collect<T>(
   return values;
 }
 
-// A custom wrapper codec: every value travels inside a `{ wrapped }` object, so
-// we can assert the client and server really are applying `encode` / `decode`
-// (on the JSON-parsed object, before it is JSON-serialized).
 const wrappedCodec: TWebCodec = {
   encode: (value) => ({ wrapped: value }),
   decode: (value) => (value as { wrapped?: unknown }).wrapped,
 };
-
-// ---------------------------------------------------------------------------
-// client — queries & mutations
-// ---------------------------------------------------------------------------
 
 test("web: execQuery GETs short queries with args in the URL", async () => {
   let method: string | null = null;
@@ -158,7 +143,6 @@ test("web: execQuery POSTs when the URL would be too long", async () => {
     const result = await execQuery(q, base);
     assertEquals(result, `${big}|b|c`);
     assertEquals(method, "POST");
-    // Path stays in the URL, args are the raw JSON body.
     assertEquals(body, [big, "b", "c"]);
   } finally {
     await shutdown();
@@ -231,10 +215,6 @@ test("web: execMutation propagates an abort signal", async () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// client — streams
-// ---------------------------------------------------------------------------
-
 test("web: execStream streams every yielded value over SSE", async () => {
   const { base, shutdown } = await startServer();
   try {
@@ -298,10 +278,6 @@ test("web: execStream throws when a failing resolver is delivered as an error ev
     await server.shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// server — handleWeb
-// ---------------------------------------------------------------------------
 
 test("web: handleWeb runs a GET query from JsonURL args in the URL", async () => {
   const request = new Request(`http://localhost/api/Graph.aQuery?${stringifyJsonURL(["foo", 3])}`);
@@ -373,7 +349,6 @@ test("web: handleWeb returns 500 for a failing resolver (server error)", async (
 });
 
 test("web: handleWeb decodes the endpoint path from the full pathname", async () => {
-  // Without a basePath, the whole pathname is decoded as the endpoint path.
   const request = new Request(`http://localhost/Graph.aQuery?${stringifyJsonURL(["root", 1])}`);
   const response = await handleWeb(engine, request);
   assertEquals(response.status, 200);
@@ -395,15 +370,10 @@ test("web: handleWeb streams SSE responses to text/event-stream requests", async
 
   const text = await response.text();
   assertStringIncludes(text, "event: message");
-  // The three streamed values must be present as data lines.
   assertStringIncludes(text, "data: 2");
   assertStringIncludes(text, "data: 3");
   assertStringIncludes(text, "data: 4");
 });
-
-// ---------------------------------------------------------------------------
-// extendsCtx
-// ---------------------------------------------------------------------------
 
 test("web: handleWeb passes extendsCtx to engine.run", async () => {
   const FlagKey = createKey<string>("web-flag");
@@ -458,10 +428,6 @@ test("web: handleWeb passes extendsCtx to engine.runIterable", async () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// codec
-// ---------------------------------------------------------------------------
-
 test("web: execMutation round-trips args and result through the codec", async () => {
   let capturedBody: unknown;
   const server = await serve(async (request) => {
@@ -476,7 +442,6 @@ test("web: execMutation round-trips args and result through the codec", async ()
     const q = client.Graph.aMutation("keep");
     const result = await execMutation(q, base, undefined, wrappedCodec);
     assertEquals(result, true);
-    // The request body is the codec-encoded args, not the raw array.
     assertEquals(capturedBody, JSON.stringify({ wrapped: ["keep"] }));
   } finally {
     await server.shutdown();
@@ -499,8 +464,6 @@ test("web: execQuery GETs short queries with a codec, JsonURL-encoding the wrapp
     const q = client.Graph.aQuery("foo", 123);
     const result = await execQuery(q, base, undefined, wrappedCodec);
     assertEquals(result, { todoName: "foo", done: true });
-    // The codec does not change the transport: short queries still GET, with
-    // the codec-encoded args JsonURL-encoded into the URL.
     assertEquals(method, "GET");
     assertEquals(url, base + "/Graph.aQuery?" + stringifyJsonURL({ wrapped: ["foo", 123] }));
   } finally {
@@ -526,7 +489,6 @@ test("web: execQuery with a codec POSTs when the URL would be too long", async (
     const result = await execQuery(q, base, undefined, wrappedCodec);
     assertEquals(result, `${big}|b|c`);
     assertEquals(method, "POST");
-    // The body is the codec-encoded args, not the raw array.
     assertEquals(capturedBody, JSON.stringify({ wrapped: [big, "b", "c"] }));
   } finally {
     await server.shutdown();
@@ -558,12 +520,10 @@ test("web: handleWeb decodes the wrapped body and encodes the wrapped result", a
     codec: wrappedCodec,
   });
   assertEquals(response.status, 200);
-  // The encoded result is `{ wrapped: true }`, which the client unwraps.
   assertEquals(await response.json(), { wrapped: true });
 });
 
 test("web: handleWeb without a codec still uses plain JSON", async () => {
-  // Regression guard: no codec on either side keeps the plain JSON encoding.
   const { base, shutdown } = await startServer();
   try {
     const q = client.Graph.aMutation("keep");
@@ -573,10 +533,6 @@ test("web: handleWeb without a codec still uses plain JSON", async () => {
     await shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// transport enforcement
-// ---------------------------------------------------------------------------
 
 test("web: handleWeb rejects GET on a mutation", async () => {
   const request = new Request(`http://localhost/api/Graph.aMutation?${stringifyJsonURL(["x"])}`);
@@ -632,7 +588,6 @@ test("web: handleWeb requires Accept: text/event-stream on a stream", async () =
 });
 
 test("web: handleWeb accepts the valid combinations", async () => {
-  // GET query
   const getQuery = await handleWeb(
     engine,
     new Request(`http://localhost/api/Graph.aQuery?${stringifyJsonURL(["foo", 1])}`),
@@ -640,7 +595,6 @@ test("web: handleWeb accepts the valid combinations", async () => {
   );
   assertEquals(getQuery.status, 200);
 
-  // POST query (the client POSTs long queries)
   const postQuery = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.aQuery", {
@@ -652,7 +606,6 @@ test("web: handleWeb accepts the valid combinations", async () => {
   );
   assertEquals(postQuery.status, 200);
 
-  // POST mutation
   const postMutation = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.aMutation", {
@@ -664,7 +617,6 @@ test("web: handleWeb accepts the valid combinations", async () => {
   );
   assertEquals(postMutation.status, 200);
 
-  // POST stream with SSE
   const postStream = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.aStream", {
@@ -741,8 +693,6 @@ test("web: custom types via createWebCodec({ customTypes }) round-trips values",
 });
 
 test("web: queryResolver / mutationResolver / streamResolver", async () => {
-  // The typed resolvers delegate to `fn`, so they behave identically — with
-  // the phantom wrappers unwrapped and the args passed as the second argument.
   const engine = createEngine({
     graph,
     entries: ["Graph"],
@@ -764,7 +714,6 @@ test("web: queryResolver / mutationResolver / streamResolver", async () => {
     ],
   });
 
-  // GET query
   const queryResponse = await handleWeb(
     engine,
     new Request(`http://localhost/api/Graph.aQuery?${stringifyJsonURL(["foo", 1])}`),
@@ -773,7 +722,6 @@ test("web: queryResolver / mutationResolver / streamResolver", async () => {
   assertEquals(queryResponse.status, 200);
   assertEquals(await queryResponse.json(), { todoName: "foo", done: true });
 
-  // POST mutation
   const mutationResponse = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.aMutation", {
@@ -786,7 +734,6 @@ test("web: queryResolver / mutationResolver / streamResolver", async () => {
   assertEquals(mutationResponse.status, 200);
   assertEquals(await mutationResponse.json(), true);
 
-  // SSE stream
   const streamResponse = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.aStream", {
@@ -808,7 +755,6 @@ test("web: queryResolver / mutationResolver / streamResolver", async () => {
 });
 
 test("web: resolver helpers are typed to their endpoint kind", () => {
-  // Correct helpers accept the matching endpoints and unwrap their return type.
   const query = queryResolver(graph.Graph.aQuery, (_ctx, [foo, bar]) => ({
     todoName: foo,
     done: bar > 0,
@@ -824,31 +770,23 @@ test("web: resolver helpers are typed to their endpoint kind", () => {
     })();
   });
 
-  // The `@ts-expect-error` directives below are the type-level assertions:
-  // each line must be rejected at compile time (deno test type-checks the
-  // file, so an unused or un-errored directive fails the suite).
-
-  // MutationResult passed to queryResolver
-  // @ts-expect-error aMutation is a MutationResult, not a QueryResult
+  // @ts-expect-error
   queryResolver(graph.Graph.aMutation, (_ctx, [id]) => id === "keep");
 
-  // QueryResult passed to mutationResolver
-  // @ts-expect-error aQuery is a QueryResult, not a MutationResult
+  // @ts-expect-error
   mutationResolver(graph.Graph.aQuery, (_ctx, [foo, bar]) => ({
     todoName: foo,
     done: bar > 0,
   }));
 
-  // QueryResult passed to streamResolver
-  // @ts-expect-error aQuery is a QueryResult, not a StreamResult
+  // @ts-expect-error
   streamResolver(graph.Graph.aQuery, (_ctx, [foo]) => {
     return (async function* () {
       yield { todoName: foo, done: true };
     })();
   });
 
-  // A namespace passed to queryResolver
-  // @ts-expect-error a namespace is not an endpoint
+  // @ts-expect-error
   queryResolver(graph.Graph, () => undefined as never);
 
   assertEquals(query.kind, "resolver");

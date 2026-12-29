@@ -6,16 +6,13 @@ import {
   type TWebCustomType,
 } from "../codecs/web/mod.ts";
 
-/** Named codecs available in the standard preset, keyed by advertised name. */
 export const standardCodecs: Readonly<Record<"web" | "json", TNamedCodec>> = Object.freeze({
   web: webCodec,
   json: jsonCodec,
 });
 
-/** The standard preset's builtin set (shared with the web transport). */
 export { webBuiltins as standardBuiltins } from "../transports/web/builtins.ts";
 
-/** The standard preset's strict zenjson types (defaults of the `"web"` codec). */
 export const standardZenjsonTypes: readonly TWebCustomType<any, any>[] = webCustomTypes;
 
 export {
@@ -56,5 +53,4 @@ export type {
   TWebCustomType,
   TWebCustomTypeInput,
 } from "../codecs/web/mod.ts";
-/** Compatibility alias for {@link TWebCustomType}. */
 export type { TWebCustomType as TStandardCustomType } from "../codecs/web/mod.ts";

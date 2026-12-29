@@ -3,12 +3,6 @@ import { builtin, type TBuiltinConfig } from "../../server/builtins.ts";
 import { getTemporalKind, type TTemporalTypeName } from "../../utils/temporal.ts";
 import type { MutationResult, QueryResult, StreamResult } from "./types.ts";
 
-/**
- * A phantom-marker builtin's `getSchema` simply forwards the schema of its
- * single type argument (`QueryResult<T>` validates `T`). The marker types must
- * be used with exactly one type argument, so getSchema enforces it here — arity
- * validation is the builtin's own responsibility.
- */
 function phantom(
   name: string,
 ): (params: v.BaseSchema<any, any, any>[]) => v.BaseSchema<any, any, any> {
@@ -46,22 +40,6 @@ export type TWebBuiltins = {
   "Temporal.Duration": TBuiltinConfig<any>;
 };
 
-/**
- * Full web builtin preset owned by the web transport.
- *
- * Builtins are validation-only: they carry no encoding descriptors or
- * transport metadata. Codecs (`webCodec` / `createWebCodec`) own value
- * serialization and endpoint marker kinds live in the fixed `WEB_MARKER_KINDS`
- * mapping.
- *
- * - The three `QueryResult` / `MutationResult` / `StreamResult` markers are
- *   phantom validation-only builtins.
- * - `Date`, `BigInt`, `URL`, `RegExp` and all eight `Temporal.*` types validate
- *   their runtime values.
- *
- * Core `parse` / `parseFromFile` never auto-inject this preset: register it
- * explicitly with `createBuiltins({ ...webBuiltins })`.
- */
 export const webBuiltins: TWebBuiltins = {
   QueryResult: builtin<QueryResult<any>>({
     getSchema: phantom("QueryResult"),

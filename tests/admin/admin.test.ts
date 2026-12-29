@@ -24,9 +24,6 @@ const client = query<AllTypes>();
 
 const graph = parse<AllTypes>(loadSchema(resolve("./tests/admin/graph.ts")));
 
-/**
- * Helper to run a query against an engine and return the raw result.
- */
 function run(engine: ReturnType<typeof createEngine>, q: TQuery<unknown>) {
   const { path, args } = queryToObject(q);
   return engine.run({ path, args });
@@ -37,17 +34,11 @@ test("graph.Admin is the generic alias root.Admin", () => {
   assertEquals(admin[STRUCTURE].kind, "alias");
   assertEquals(admin[STRUCTURE].key, "root.Admin");
 
-  // A property typed `Admin<...>` is a ref to the `Admin` alias; resolving it
-  // lands on the very same `root.Admin` structure, which is why a resolver
-  // registered on `graph.Admin` matches every `Admin<...>` property.
   const resolved = graph.Graph.users.admin[GET](REF);
   assertEquals(resolved[STRUCTURE].key, "root.Admin");
 });
 
 test("getEndpointResponseStructure traverses ref/alias wrappers", () => {
-  // `files.admin` is `Admin<() => null>` and `files.rename` is
-  // `Admin<(id, name) => null>`: the response structure is resolved through
-  // the generic alias on both.
   assertEquals(getEndpointResponseStructure(graph, ["Graph", "files", "admin"]), {
     kind: "literal",
     key: "root.Graph.files.admin.params.0.returns",
@@ -58,7 +49,6 @@ test("getEndpointResponseStructure traverses ref/alias wrappers", () => {
     key: "root.Graph.files.rename.params.0.returns",
     type: null,
   });
-  // A plain endpoint nested in a namespace (no wrapper).
   assertEquals(getEndpointResponseStructure(graph, ["Graph", "status"]), {
     kind: "primitive",
     key: "root.Graph.status.returns",
@@ -180,7 +170,6 @@ test("admin guard composes with a namespace resolver", async () => {
   });
 
   await run(engine, client.Graph.users.admin.delete());
-  // Outer namespace wraps the admin guard, which wraps the endpoint.
   assertEquals(order, ["users-namespace", "admin-guard", "users.delete"]);
 });
 
@@ -240,12 +229,10 @@ test("Admin<() => null>: guard blocks and args validation uses the user-facing p
     ],
   });
 
-  // Guard blocks
   const { path, args } = queryToObject(client.Graph.files.rename(1, "a"));
   const err = await assertRejects(() => engine.run({ path, args }));
   assertEquals((err as Error).message, "Forbidden: admin only");
 
-  // Args validation error references the queried path, not an internal key
   const engine2 = createEngine({
     graph,
     entries: ["Graph"],

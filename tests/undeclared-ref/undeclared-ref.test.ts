@@ -31,7 +31,6 @@ interface AllTypes3 {
 const client = query<AllTypes>();
 const client3 = query<AllTypes3>();
 
-// The type is imported and used in the graph, but never declared as a builtin.
 function parseWith(action: TMissingBuiltinAction | TMissingBuiltinActionConfig = "throw") {
   return parse<AllTypes>(loadSchema(resolve("./tests/undeclared-ref/graph.ts")), {
     missingBuiltinAction: action,
@@ -70,12 +69,10 @@ test("parse with 'ignore' auto-registers missing types as builtins", () => {
   const graph = parseWith("ignore");
   const root = getStructure(graph);
 
-  // Only the locally declared Graph interface is a top-level type.
   assertEquals(
     root.types.map((t) => t.name),
     ["Graph"],
   );
-  // The imported type is auto-registered as a builtin.
   assertEquals(
     root.builtins.map((b) => b.name),
     ["Date", "ImportedType"],
@@ -84,7 +81,6 @@ test("parse with 'ignore' auto-registers missing types as builtins", () => {
 
 test("extractApi resolves auto-registered builtins as builtin", () => {
   const api = extractApi(parseWith("ignore"), ["Graph"]);
-  // The `get` endpoint returns the imported type, auto-registered as a builtin.
   const get = api.entries[0].children.find((c) => c.kind === "endpoint" && c.name === "get");
   assertNotEquals(get, undefined);
   if (get?.kind !== "endpoint") {
@@ -107,8 +103,6 @@ test("auto-registered generic builtin is registered and used with type arguments
   const graph = parseGraph3("ignore");
   const root = getStructure(graph);
 
-  // `ImportedGeneric<Foo>` is undeclared, so it is auto-registered as a builtin
-  // (with an `unknown` schema) that accepts any number of type arguments.
   assertEquals(
     root.builtins.map((b) => b.name),
     ["Date", "ImportedGeneric"],
@@ -116,8 +110,6 @@ test("auto-registered generic builtin is registered and used with type arguments
 });
 
 test("auto-registered generic builtin works as a response type", async () => {
-  // Auto-registered builtins are opaque `unknown` leaves, so the type argument
-  // supplied by `ImportedGeneric<Foo>` is simply ignored.
   const graph = parseGraph3("ignore");
   const engine = createEngine({
     graph,
@@ -196,14 +188,11 @@ test("object config: stricter action wins when a type is used on both sides", ()
     warnings.push(args);
   };
   try {
-    // input: ignore, output: warn.
-    // InputType -> ignore (silent), OutputType -> warn, BothType -> both -> warn.
     const graph = parseGraph2({ input: "ignore", output: "warn" });
     const builtins = getStructure(graph).builtins.map((b) => b.name);
     assertEquals(builtins.includes("InputType"), true);
     assertEquals(builtins.includes("OutputType"), true);
     assertEquals(builtins.includes("BothType"), true);
-    // Two warnings: OutputType and BothType (BothType took the stricter warn).
     assertEquals(warnings.length, 2);
     assertEquals(String(warnings).includes("OutputType"), true);
     assertEquals(String(warnings).includes("BothType"), true);

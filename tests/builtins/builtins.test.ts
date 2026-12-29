@@ -75,7 +75,6 @@ test("validateOutput: false skips return value validation", async () => {
   const q = client.Graph.now();
   const { path, args } = queryToObject(q);
   const result = await engine.run({ path, args });
-  // The invalid (non-string) value is returned as-is, no validation error.
   assertEquals(result, 42);
 });
 

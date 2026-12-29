@@ -95,6 +95,11 @@ and this project adheres to
   fully typed client with one method per endpoint (`Promise` for
   queries/mutations, `AsyncIterable` for streams). The pokedex example uses the
   static typed standard client.
+- **Architecture Decision Records and code-comment ratchet.** Durable design
+  decisions now live under `docs/adr/`; hand-written code comments are removed
+  and `pnpm check` fails on new comments unless explicitly baselined. READMEs
+  are refreshed to describe current behavior only and trimmed to a high-level
+  guide.
 
 ### Changed
 

@@ -1,18 +1,7 @@
-/**
- * The pokedex client.
- *
- * It uses the standard preset's static typed client: {@link createClient}
- * passes the known Graph type to `createStandardClient<{ Graph: Graph }>`,
- * which fetches `GET /api` discovery, resolves the advertised `"web"` codec
- * and returns typed methods for every endpoint. `Date` values survive
- * serialization because the resolved strict web codec matches the server's
- * derived default codec.
- */
 import type { Pokemon } from "../schema.ts";
 import { createClient } from "./api.ts";
 
 export async function main(baseUrl: string): Promise<void> {
-  // Fetch discovery, resolve the codec and build the typed Graph client.
   const api = await createClient(baseUrl);
 
   console.log("Pokedex — standard preset (discovery v2 + strict web codec)\n");

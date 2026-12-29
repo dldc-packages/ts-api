@@ -1,7 +1,6 @@
 import type { TCodec } from "../../codecs/shared/types.ts";
 import { TransportError, encodeErrorPayload, errorPayload } from "./errors.ts";
 
-/** A single Server-Sent Events block. */
 export interface TSseEvent {
   event: string;
   data: string;
@@ -12,10 +11,6 @@ const EVENT_NAME = "message";
 const ERROR_EVENT_NAME = "error";
 const encoder = new TextEncoder();
 
-/**
- * Build the bytes of a single Server-Sent Events block. Multi-line payloads
- * are split into several `data:` lines, joined back with `\n` by receivers.
- */
 export function encodeSseEvent(event: string, data: string): Uint8Array {
   const dataLines = data.split(/\r?\n/);
   let block = `event: ${event}\n`;
@@ -27,8 +22,6 @@ export function encodeSseEvent(event: string, data: string): Uint8Array {
 }
 
 export function serializeSseValue(value: unknown): string {
-  // `JSON.stringify(undefined)` returns `undefined`, not a string; fall back to
-  // `null` so the SSE encoding always receives something it can split.
   return JSON.stringify(value) ?? "null";
 }
 
@@ -39,11 +32,6 @@ const SSE_HEADERS = {
   "X-Accel-Buffering": "no",
 };
 
-/**
- * Create an SSE response streaming an async iterable. Each value is encoded
- * with the codec before being written as a `message` event; a failure yields a
- * single `error` event carrying the codec-encoded `{ message, code? }` payload.
- */
 export function createSseResponse(iterable: AsyncIterable<unknown>, codec: TCodec): Response {
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -63,7 +51,6 @@ export function createSseResponse(iterable: AsyncIterable<unknown>, codec: TCode
   return new Response(stream, { headers: SSE_HEADERS });
 }
 
-/** Create an SSE response containing only an error event. */
 export function createSseErrorResponse(error: unknown, codec: TCodec): Response {
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
@@ -76,11 +63,6 @@ export function createSseErrorResponse(error: unknown, codec: TCodec): Response 
   return new Response(stream, { headers: SSE_HEADERS });
 }
 
-/**
- * Consume an SSE response as an async iterable of decoded values. Message
- * events are JSON-parsed and decoded; error events are decoded with the same
- * codec and thrown as a {@link TransportError}.
- */
 export async function* readSse<T>(
   response: Response,
   decode: (value: unknown) => unknown = (value) => value,
@@ -105,7 +87,6 @@ export async function* readSse<T>(
         yield* applySseEvent<T>(event, decode);
       }
     }
-    // Flush any held multi-byte UTF-8 sequence plus a trailing unterminated block.
     buffer += decoder.decode();
     const split = splitSseBuffer(buffer);
     for (const event of split.events) {

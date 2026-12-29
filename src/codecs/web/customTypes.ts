@@ -11,27 +11,14 @@ export interface TTemporalConstructor {
   from(value: string): unknown;
 }
 
-/**
- * The subset of the `Temporal` namespace needed to restore serialized Temporal
- * values. Passing an explicit namespace lets a web codec restore Temporal
- * values without `globalThis.Temporal` being available.
- */
 export type TTemporalNamespace = {
   readonly [K in TTemporalTypeName]?: TTemporalConstructor | undefined;
 };
 
-/** Context passed to custom type `deserialize` callbacks. */
 export interface TCustomTypeContext {
   readonly temporal?: TTemporalNamespace;
 }
 
-/**
- * Custom type descriptor shape.
- *
- * `tag` is the stable zenjson custom type name, `check` decides whether a
- * value uses this custom type, `serialize` produces its JSON-safe payload and
- * `deserialize` validates that payload and rebuilds the value.
- */
 export interface TCustomTypeDescriptor<T = unknown, Encoded = unknown> {
   readonly tag: string;
   readonly check: (value: unknown) => value is T;
@@ -39,10 +26,6 @@ export interface TCustomTypeDescriptor<T = unknown, Encoded = unknown> {
   readonly deserialize: (value: Encoded, ctx: TCustomTypeContext) => T;
 }
 
-/**
- * A complete web custom type: the `tag` / `serialize` / `deserialize`
- * aliases plus the zenjson `name` / `sanitize` / `restore` callbacks.
- */
 export interface TWebCustomType<T = unknown, Encoded = unknown> extends TCustomTypeDescriptor<
   T,
   Encoded
@@ -52,7 +35,6 @@ export interface TWebCustomType<T = unknown, Encoded = unknown> extends TCustomT
   readonly restore: (value: Encoded, ctx: any) => T;
 }
 
-/** Define a web zenjson type from a custom type descriptor. */
 export function defineCustomType<T, Encoded>(
   descriptor: TCustomTypeDescriptor<T, Encoded>,
 ): TWebCustomType<T, Encoded> {
@@ -70,7 +52,6 @@ export function defineCustomType<T, Encoded>(
   };
 }
 
-/** Whether `value` is a usable custom type descriptor. */
 export function isValidCustomTypeDescriptor(
   value: unknown,
 ): value is TCustomTypeDescriptor<any, any> {
@@ -101,11 +82,6 @@ export interface TNormalizedZenjsonType {
 
 export type TNormalizedCustomType = TNormalizedCustomTypeDescriptor | TNormalizedZenjsonType;
 
-/**
- * Normalize a supplied custom type, accepting both a plain zenjson custom type
- * (`name` / `check` / `sanitize` / `restore`) and the descriptor shape
- * (`tag` / `check` / `serialize` / `deserialize`).
- */
 export function normalizeCustomType(value: unknown, source: string): TNormalizedCustomType {
   if (value !== null && typeof value === "object") {
     const record = value as Record<string, unknown>;
@@ -191,12 +167,6 @@ function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): 
 
 export type TSpecialNumberToken = "NaN" | "Infinity" | "-Infinity" | "NegZero";
 
-/**
- * Special numbers: `NaN`, `Infinity`, `-Infinity` and `-0`.
- *
- * `-0` is emitted as the GET-safe `"NegZero"` token (AQF/JsonURL would mangle
- * `"-0"`), and restore accepts both `"NegZero"` and `"-0"`.
- */
 export const numberCustomType: TWebCustomType<number, TSpecialNumberToken> = defineCustomType({
   tag: "number",
   check: (value): value is number =>
@@ -218,7 +188,6 @@ export const numberCustomType: TWebCustomType<number, TSpecialNumberToken> = def
   },
 });
 
-/** `undefined` (root value, optional object property presence, array slot). */
 export const undefinedCustomType: TWebCustomType<undefined, null> = defineCustomType({
   tag: "undefined",
   check: (value): value is undefined => value === undefined,
@@ -234,7 +203,6 @@ export const undefinedCustomType: TWebCustomType<undefined, null> = defineCustom
   },
 });
 
-/** `Date` as a strict canonical ISO string. */
 export const dateCustomType: TWebCustomType<Date, string> = defineCustomType({
   tag: "date",
   check: (value): value is Date => value instanceof Date,
@@ -287,10 +255,6 @@ export interface TBigIntPayload {
 
 const BIGINT_DIGITS = /^(?:0|[1-9][0-9]*)$/;
 
-/**
- * `BigInt` in a GET-safe payload: `{ negative, digits }` with no leading `-`
- * inside the string (negative-number-looking strings trip AQF/JsonURL).
- */
 export const bigintCustomType: TWebCustomType<bigint, TBigIntPayload> = defineCustomType({
   tag: "bigint",
   check: (value): value is bigint => typeof value === "bigint",
@@ -323,7 +287,6 @@ export const bigintCustomType: TWebCustomType<bigint, TBigIntPayload> = defineCu
   },
 });
 
-/** `URL` as its `href` string. */
 export const urlCustomType: TWebCustomType<URL, string> = defineCustomType({
   tag: "url",
   check: (value): value is URL => typeof URL !== "undefined" && value instanceof URL,
@@ -352,7 +315,6 @@ export interface TRegExpPayload {
   readonly flags: string;
 }
 
-/** `RegExp` as `{ source, flags }`. */
 export const regexpCustomType: TWebCustomType<RegExp, TRegExpPayload> = defineCustomType({
   tag: "regexp",
   check: (value): value is RegExp => value instanceof RegExp,
@@ -391,13 +353,6 @@ function getGlobalTemporal(): TTemporalNamespace | undefined {
   return temporal as TTemporalNamespace;
 }
 
-/**
- * Create the shared `Temporal.*` custom type with an optional injected namespace.
- *
- * All eight `Temporal.*` types travel as `{ kind, value }`. Detection is
- * tag/shape-based; restore uses the injected namespace when present, otherwise
- * falling back lazily to `globalThis.Temporal`.
- */
 export function createTemporalCustomType(
   temporal?: TTemporalNamespace,
 ): TWebCustomType<object, TTemporalPayload> {
@@ -461,13 +416,9 @@ export function createTemporalCustomType(
   });
 }
 
-/** Shared Temporal custom type that falls back lazily to `globalThis.Temporal`. */
 export const temporalCustomType: TWebCustomType<object, TTemporalPayload> =
   createTemporalCustomType();
 
-/**
- * The strict web custom types, in canonical order.
- */
 export const WEB_CUSTOM_TYPES: readonly TWebCustomType<any, any>[] = Object.freeze([
   dateCustomType,
   bigintCustomType,
@@ -478,10 +429,8 @@ export const WEB_CUSTOM_TYPES: readonly TWebCustomType<any, any>[] = Object.free
   undefinedCustomType,
 ]);
 
-/** The strict web custom types, in canonical order (alias of {@link WEB_CUSTOM_TYPES}). */
 export const webCustomTypes: readonly TWebCustomType<any, any>[] = WEB_CUSTOM_TYPES;
 
-/** Names of the web custom types. */
 export const WEB_CUSTOM_TYPE_NAMES: ReadonlySet<string> = new Set(
   WEB_CUSTOM_TYPES.map((type) => type.name),
 );

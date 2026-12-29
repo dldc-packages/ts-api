@@ -40,52 +40,15 @@ import type {
 } from "./structure.types.ts";
 import type { TGraphOf } from "./types.ts";
 
-/**
- * The TypeScript grammar of `@lezer/javascript` compiled as a plain syntactic
- * parser. No type checking, no compiler: we only walk the syntax tree.
- *
- * Note: importing `@lezer/lr` reads `process.env.LOG` in Deno, so the runtime
- * needs `--allow-env=LOG` (scoped to that single variable). This is the price
- * for a ~0.8MB dependency instead of the ~26MB TypeScript compiler.
- */
 const tsParser = parser.configure({ dialect: "ts", strict: true });
 
-/** Options for {@link parse}. */
 export interface TParseOptions {
-  /**
-   * The builtins graph from `createBuiltins`. Defaults to
-   * `DEFAULT_BUILTINS_GRAPH` (includes `Date`).
-   */
   builtins?: TGraphBaseAny;
-  /**
-   * What to do when the schema references a type that is neither declared in
-   * the schema file nor registered as a builtin.
-   *
-   * - `"throw"` (default): fail at parse time.
-   * - `"warn"`: auto-register the type as a builtin and log a warning.
-   * - `"ignore"`: auto-register the type as a builtin without logging.
-   *
-   * May also be `{ input, output }` to use different actions for types used as
-   * function arguments (`input`) vs function return values (`output`). A type
-   * used on both sides uses the stricter of the two.
-   */
   missingBuiltinAction?: TMissingBuiltinActionConfig;
 }
 
 export type { TMissingBuiltinAction, TMissingBuiltinActionConfig };
 
-/**
- * Parse the TypeScript source of a schema and turn it into a graph object.
- *
- * The source is passed as a string, so this function is pure: it does no
- * file-system access and can run anywhere (browser, edge, Deno, Node). Use
- * {@link parseFromFile} (from `@dldc/ts-api/server/filesystem`) when you want
- * `parse` to read the schema file from disk for you.
- *
- * Fails fast by default: it throws if the schema references a type that is
- * neither declared in the file nor registered as a builtin (see
- * {@link TMissingBuiltinAction}).
- */
 export function parse<Types extends TTypesBase>(
   sourceText: string,
   options: TParseOptions = {},
@@ -100,8 +63,6 @@ export function parse<Types extends TTypesBase>(
     throw new Error("Builtins must be in builtins mode");
   }
 
-  // Fresh cloned structures so auto-registering missing builtins never
-  // mutates the shared builtins graph passed in (e.g. DEFAULT_BUILTINS_GRAPH).
   const finalBuiltins = builtinsRootStructure.builtins.map(cloneBuiltinStructure);
   validateBuiltinStructures(finalBuiltins);
   const builtinNames = new Set(finalBuiltins.map((structure) => structure.name));
@@ -114,7 +75,6 @@ export function parse<Types extends TTypesBase>(
     mode: "graph",
   };
 
-  // find all statements in the file
   const topNodes = children(tree.topNode);
   const importedNames = collectImportedNames(tree.topNode, sourceText);
 
@@ -123,7 +83,6 @@ export function parse<Types extends TTypesBase>(
       continue;
     }
     if (node.type.name === ";" || node.type.name === "export") {
-      // Stray tokens at the top level (should not happen on valid input).
       continue;
     }
     let structNode = node;
@@ -168,10 +127,6 @@ function cloneBuiltinStructure(structure: TBuiltinStructure): TBuiltinStructure 
   };
 }
 
-// ---------------------------------------------------------------------------
-// Node → TStructure
-// ---------------------------------------------------------------------------
-
 function parseNode(
   commentsMap: CommentsMap,
   node: SyntaxNode,
@@ -183,7 +138,6 @@ function parseNode(
       return parseNode(commentsMap, requiredType(node, "type"), parentKey, sourceText);
     case "ReadonlyType":
     case "ParenthesizedType":
-      // Transparent wrappers: `readonly X` and `(X)` carry no semantic weight.
       return parseNode(commentsMap, requiredType(node, "type"), parentKey, sourceText);
     case "TypeName":
       return parseTypeName(node, parentKey, sourceText);
@@ -258,9 +212,6 @@ function parseParameterizedType(
       )
     : [];
 
-  // `Array<Foo>` is the generic form of the `Foo[]` array syntax. Parse it as a
-  // native array rather than a ref to the global `Array` type, which is neither
-  // declared in the schema nor registered as a builtin.
   if (refName === "Array") {
     if (paramNodes.length !== 1) {
       throw new Error(`Array<T> must have exactly one type argument, got ${paramNodes.length}`);
@@ -280,10 +231,8 @@ function parseParameterizedType(
 
 function parseIndexedType(node: SyntaxNode, parentKey: string, sourceText: string): TStructure {
   if (hasChild(node, "[")) {
-    // `T["k"]` — indexed access types are not supported.
     return throwUnknown(node, sourceText, "IndexedAccessType");
   }
-  // Qualified name such as `Temporal.PlainDate`.
   return {
     kind: "ref",
     key: parentKey,
@@ -311,7 +260,6 @@ function parseUnionType(
   parentKey: string,
   sourceText: string,
 ): TStructure {
-  // Check if it's a nullable
   const all = children(node).filter((n) => n.type.name !== "LogicOp");
   const hasNull = all.some((n) => n.type.name === "NullType");
   const subTypes = hasNull ? all.filter((n) => n.type.name !== "NullType") : all;
@@ -342,7 +290,6 @@ function parseLiteralType(node: SyntaxNode, parentKey: string, sourceText: strin
     return { kind: "literal", key: parentKey, type: unquote(raw) };
   }
   if (/^[+-]?\d/.test(raw)) {
-    // Handle numeric separators such as `1_000`.
     return {
       kind: "literal",
       key: parentKey,
@@ -365,17 +312,6 @@ function parseObjectType(
   };
 }
 
-/**
- * Parse the members of an object/interface body.
- *
- * - `PropertyType` → a property.
- * - `MethodType` → rejected in interfaces; in inline object types it is
- *   silently ignored (like ts-morph's `getProperties()` used to).
- * - `IndexSignature` → a mapped type (`{ [K in keyof T]: X }`) is rejected;
- *   a plain index signature is ignored (like ts-morph used to).
- * - Everything else that isn't a known separator token is rejected, so
- *   unsupported constructs fail loudly instead of being misread.
- */
 function parseMembers(
   commentsMap: CommentsMap,
   node: SyntaxNode,
@@ -394,14 +330,10 @@ function parseMembers(
           "Methods are not supported yet, please use `property: () => void;` instead.",
         );
       }
-      // Inline object method signatures are ignored, like ts-morph's
-      // `getProperties()` used to.
     } else if (name === "IndexSignature") {
       if (hasChild(member, "in")) {
-        // `{ [K in keyof T]: X }` — mapped types are not supported.
         return throwUnknown(member, sourceText, "MappedType");
       }
-      // Plain index signatures are ignored, like ts-morph used to.
     } else if (name !== "{" && name !== "}" && name !== ";" && name !== ",") {
       return throwUnknown(member, sourceText);
     }
@@ -425,8 +357,6 @@ function parsePropertyType(
       n.type.name !== "TypeAnnotation" && n.type.name !== "Optional" && n.type.name !== "readonly",
   );
   if (!keyNode || keyNode.type.isError) {
-    // A Lezer error node (`⚠`) inside the property means a syntax construct we
-    // can't interpret — fail loudly instead of misreading the member.
     throwUnknown(keyNode ?? member, sourceText);
   }
   const propName =

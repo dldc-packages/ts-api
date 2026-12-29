@@ -36,7 +36,6 @@ interface HttpServer {
   shutdown: () => Promise<void>;
 }
 
-/** Serve the http transport's `handleQuery` over a real HTTP server. */
 async function startServer(
   handler: (request: Request) => Promise<Response> | Response = async (request) =>
     Response.json(await handleQuery(engine, request)),
@@ -55,10 +54,6 @@ function jsonRequest(body: unknown): Request {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
-
-// ---------------------------------------------------------------------------
-// client
-// ---------------------------------------------------------------------------
 
 test("http: execQuery returns the result of a query", async () => {
   const { base, shutdown } = await startServer();
@@ -130,7 +125,6 @@ test("http: execQuery throws on a non-ok status", async () => {
 
 test("http: execQuery propagates an abort signal", async () => {
   const { base, shutdown } = await startServer(async () => {
-    // Keep the request pending so the client-side abort wins the race.
     await new Promise((resolvePromise) => setTimeout(resolvePromise, 500));
     return Response.json({ ok: true });
   });
@@ -144,10 +138,6 @@ test("http: execQuery propagates an abort signal", async () => {
     await shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// server
-// ---------------------------------------------------------------------------
 
 test("http: handleQuery runs a query from a JSON body", async () => {
   const result = await handleQuery(engine, jsonRequest({ path: ["Graph", "config"], args: [] }));
@@ -186,10 +176,6 @@ test("http: handleQuery rejects when a resolver throws", async () => {
   );
   assertEquals((err as Error).message, "boom");
 });
-
-// ---------------------------------------------------------------------------
-// parseBody
-// ---------------------------------------------------------------------------
 
 test("http: parseBody accepts a valid body", () => {
   const body = { path: ["Graph", "config"], args: [1, "two", null] };

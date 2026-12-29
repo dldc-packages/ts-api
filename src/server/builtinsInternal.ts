@@ -13,9 +13,6 @@ export function createBuiltinStructure<T>(
   };
 }
 
-/**
- * Validate a final builtin registry: names must be unique.
- */
 export function validateBuiltinStructures(structures: readonly TBuiltinStructure[]): void {
   const names = new Set<string>();
 

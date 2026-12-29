@@ -99,14 +99,16 @@
     "test:watch": "vp test",
     "test:coverage": "vp test run --coverage",
     "test:update-snapshots": "vp test run -u",
-    "check": "vp check",
+    "check": "vp check && tsx scripts/comment-ratchet.ts",
+    "check:comments": "tsx scripts/comment-ratchet.ts",
+    "check:comments:update": "tsx scripts/comment-ratchet.ts --update",
     "lint": "vp lint",
     "format": "vp fmt",
     "pack": "vp pack",
     "example:family-planner": "tsx examples/family-planner/main.ts",
     "example:pokedex": "tsx examples/pokedex/main.ts",
     "example:pokedex:server": "tsx examples/pokedex/server/index.ts",
-    "release:check": "vp check && vp test run && vp pack",
+    "release:check": "vp check && tsx scripts/comment-ratchet.ts && vp test run && vp pack",
     "release": "bumpp --execute \"npm run release:check\""
   },
   "dependencies": {

@@ -42,19 +42,12 @@ test("comments: property comments across all comment styles", () => {
   const root = graph[ROOT] as TRootStructure;
   const user = inter(root, "User");
 
-  // plain single-line block
   assertEquals(prop(user, "age").comment, "Single line comment");
-  // plain multi-line block (alignment dedented)
   assertEquals(prop(user, "group").comment, "Inline multi-line\ncomment");
-  // run of line comments
   assertEquals(prop(user, "maybeGroup").comment, "Multiple\nsingle line\ncomments");
-  // multi-line JSDoc with markdown bullets
   assertEquals(prop(user, "tags").comment, "list:\n- one\n- two");
-  // single-line JSDoc
   assertEquals(prop(user, "label").comment, "Inline single-line JSDoc");
-  // plain block without stars
   assertEquals(prop(user, "code").comment, "Block comment without JSDoc stars");
-  // line comment
   assertEquals(prop(inter(root, "Group"), "users").comment, "line comment for the users property");
 });
 
@@ -106,7 +99,6 @@ test("comments: a dangling comment does not leak to the next declaration", () =>
 test("comments: exposed via extractApi", () => {
   const api = extractApi(graph, ["Graph"]);
 
-  // root namespace comment comes from the entry declaration
   assertEquals(api.entries[0].kind, "namespace");
   assertEquals(api.entries[0].name, "Graph");
   assertEquals(api.entries[0].comment, "Main Graph entry");
@@ -126,35 +118,28 @@ test("comments: exposed via extractApi", () => {
     return node;
   };
 
-  // endpoint comments
   assertEquals(endpoint("group").comment, "Retrieves the main group");
   assertEquals(endpoint("login").comment, "Logs a user in");
 
-  // argument comments
   assertEquals(endpoint("login").arguments[1].comment, "the password");
   assertEquals(endpoint("login").arguments[0].comment, undefined);
 
-  // namespace comments (the property comment where it is referenced)
   const admin = namespace("admin");
   assertEquals(admin.comment, "Administration endpoints");
   const wipe = admin.children.find((c) => c.name === "wipe");
   if (!wipe || wipe.kind !== "endpoint") throw new Error("no endpoint wipe");
   assertEquals(wipe.comment, "Deletes everything");
 
-  // type declaration comments
   const type = (name: string) => api.types.find((t) => t.name === name)!;
   assertEquals(type("Graph").comment, "Main Graph entry");
   assertEquals(type("Role").comment, "A single-line JSDoc comment");
   assertEquals(type("User").comment, "User of the system");
 
-  // property comments on type declarations
   const usersProp = type("Group").properties!.find((p) => p.name === "users")!;
   assertEquals(usersProp.comment, "line comment for the users property");
 
-  // code fences survive in endpoint comments
   assertEquals(endpoint("version").comment, "```ts\nconst v = Graph.version();\n```");
 
-  // nodes without comments always carry the field, with an undefined value
   const withTrailingFirst = type("WithTrailing").properties![0];
   assertEquals(withTrailingFirst.comment, undefined);
   assertEquals("comment" in withTrailingFirst, true);

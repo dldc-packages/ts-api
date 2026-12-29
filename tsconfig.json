@@ -23,5 +23,5 @@
     "isolatedModules": true,
     "useDefineForClassFields": true
   },
-  "include": ["src", "tests", "examples", "vite.config.ts"]
+  "include": ["src", "tests", "examples", "scripts", "vite.config.ts"]
 }

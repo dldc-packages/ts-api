@@ -35,10 +35,6 @@ import { loadSchema } from "../utils/loadSchema.ts";
 import { serve } from "../utils/serve.ts";
 import type { WebTypes } from "./web.types.ts";
 
-// ---------------------------------------------------------------------------
-// Shared graph, engine and server helpers
-// ---------------------------------------------------------------------------
-
 const graph = parse<WebTypes>(loadSchema(resolve("./tests/transports/web.ts")), {
   builtins: createBuiltins({ ...webBuiltins }),
 });
@@ -119,7 +115,6 @@ async function withoutGlobalTemporal<T>(fn: () => Promise<T>): Promise<T> {
   }
 }
 
-// Rich graph: every standard web custom type is reachable from the API.
 interface RichPayload {
   date: Date;
   plainDate: Temporal.PlainDate;
@@ -169,7 +164,6 @@ const richEngine = createEngine({
   ],
 });
 
-// Custom builtin graph.
 class Point {
   constructor(
     public x: number,
@@ -272,8 +266,6 @@ const strictOutputGraph = parse<{ Graph: StrictOutputGraph }>(
   { builtins: createBuiltins({ ...webBuiltins }) },
 );
 
-// `validateOutput: false` lets the resolver return values the strict codec
-// must reject (Map/Set/Error) so we can test the server 500 path.
 const strictOutputEngine = createEngine({
   graph: strictOutputGraph,
   entries: ["Graph"],
@@ -322,10 +314,6 @@ const deepEngine = createEngine({
   resolvers: [queryResolver(deepGraph.Graph.deep, () => ({ a: { b: { c: { d: "ok" } } } }))],
 });
 
-// ---------------------------------------------------------------------------
-// Discovery v2
-// ---------------------------------------------------------------------------
-
 const EXPECTED_DEFAULT_CUSTOM_TYPES = [
   "date",
   "bigint",
@@ -351,7 +339,6 @@ test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl an
     assertEquals("customTypes" in discovery, false);
     assertEquals("builtins" in discovery, false);
     assertEquals("markers" in discovery, false);
-    // Plain JSON, never wrapped by the endpoint codec.
     assertEquals(discovery.json, undefined);
     assertEquals(discovery.meta, undefined);
 
@@ -369,7 +356,6 @@ test("standard: discovery v2 returns exact plain JSON metadata on GET baseUrl an
     const fetched = await fetchDiscovery(base);
     assertEquals(fetched, discovery);
 
-    // Discovery is cached per engine (createStandardDiscovery returns the same document).
     const first = createStandardDiscovery(engine);
     const second = createStandardDiscovery(engine);
     assertEquals(first === second, true);
@@ -459,7 +445,6 @@ test("standard: static typed client exposes Graph endpoints as typed methods", a
     }
     assertEquals(values, [2, 3, 4]);
 
-    // Dynamic escape hatches remain available on the typed client.
     assertEquals(await client.exec(["Graph", "aQuery"], ["bar", 0]), {
       todoName: "bar",
       done: false,
@@ -493,10 +478,6 @@ test("standard: static typed client automatically resolves a non-default adverti
     await shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// Web codec round-trips, GET encoding and POST fallback
-// ---------------------------------------------------------------------------
 
 test("standard: default web codec round-trips rich values over GET without globalThis.Temporal", async () => {
   const value: RichPayload = {
@@ -636,10 +617,6 @@ test("standard: mutation uses POST and stream uses SSE", async () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Custom builtins and schema-less client resolution
-// ---------------------------------------------------------------------------
-
 test("standard: derived customTypes option works with explicit client custom type descriptors without discovery metadata", async () => {
   const { base, shutdown } = await startStandardServer(
     { basePath: "/api", customTypes: [pointCustomType] },
@@ -650,12 +627,9 @@ test("standard: derived customTypes option works with explicit client custom typ
     assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    // Custom type descriptors are not advertised; a client without the matching
-    // descriptor cannot encode the custom value.
     const unsupported = await createStandardClient(base);
     await assertRejects(() => unsupported.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]));
 
-    // A matching custom codec override also works.
     const explicitCodec = createWebCodec({ customTypes: [pointCustomType] });
     const overrideClient = await createStandardClient(base, {
       codecs: { web: explicitCodec },
@@ -664,7 +638,6 @@ test("standard: derived customTypes option works with explicit client custom typ
     assertEquals(viaOverride instanceof Point, true);
     assertEquals([viaOverride.x, viaOverride.y], [3, 4]);
 
-    // The schema-less client can build the codec from supplied custom type descriptors.
     const client = await createStandardClient(base, { customTypes: [pointCustomType] });
     const result = await client.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]);
     assertEquals(result instanceof Point, true);
@@ -703,10 +676,6 @@ test("standard: custom codec advertised by name works with client codecs overrid
     await shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// Discovery validation and protocol/codec/custom-type errors
-// ---------------------------------------------------------------------------
 
 test("standard: fetchDiscovery validates protocol version and document structure", async () => {
   const oldVersion = await startDocServer(baseDiscovery({ protocolVersion: 1 }));
@@ -786,10 +755,6 @@ test("standard: client rejects unsupported codecs", async () => {
   }
 });
 
-// ---------------------------------------------------------------------------
-// Strict codec rejections, json codec and error surfacing
-// ---------------------------------------------------------------------------
-
 test("standard: strict codec rejects Map/Set/Error resolver outputs with 500", async () => {
   const { base, shutdown } = await startStandardServer({ basePath: "/api" }, strictOutputEngine);
   try {
@@ -865,8 +830,6 @@ test("standard: json codec is permissive identity", async () => {
       done: true,
     });
 
-    // Per the design jsonCodec is permissive identity: it does not reject
-    // non-JSON resolver values the way the strict web codec does.
     const permissiveEngine = createEngine({
       graph: strictOutputGraph,
       entries: ["Graph"],
@@ -943,7 +906,6 @@ test("standard: client surfaces server status, message, body and code", async ()
 
     const streamError = await assertRejects(async () => {
       for await (const _value of client.stream<number>(["Graph", "failStream"])) {
-        // Consume until the error event is received.
       }
     });
     assertStringIncludes((streamError as Error).message, "boom-stream");
@@ -964,10 +926,6 @@ test("standard: client surfaces server status, message, body and code", async ()
     await notFound.shutdown();
   }
 });
-
-// ---------------------------------------------------------------------------
-// Limits and isolation
-// ---------------------------------------------------------------------------
 
 test("standard: server maxBodyBytes/maxUrlLength limits apply and client maxDepth/maxNodes limits work", async () => {
   const limited = await startStandardServer(
@@ -1012,8 +970,6 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
   assertEquals(standardCodecs.web, webCodec);
   assertEquals(standardCodecs.json, jsonCodec);
 
-  // A codec built with an explicit custom type includes its tag; the
-  // shared default codec does not, and building it does not mutate the default.
   const pointCodec = createWebCodec({ customTypes: [pointCustomType] });
   assertEquals(pointCodec.customTypes, [...EXPECTED_DEFAULT_CUSTOM_TYPES, "point"]);
   assertEquals(webCodec.customTypes, EXPECTED_DEFAULT_CUSTOM_TYPES);
@@ -1033,7 +989,6 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
   assertEquals(pointDiscovery.codec, "web");
   assertEquals(baseDiscoveryDoc.codec, "web");
   assertEquals(pointDiscovery === baseDiscoveryDoc, false);
-  // Discovery caching is keyed by engine and codec identity.
   assertEquals(
     createStandardDiscovery(pointEngine, { codec: pointCodec }) === pointDiscovery,
     true,

@@ -5,9 +5,6 @@ import type { TRootStructure, TStructureKind } from "./structure.types.ts";
 
 export interface TSchemaContext {
   rootStructure: TRootStructure;
-  /**
-   * Cache of already resolved schemas for each graph node to avoid redundant computations.
-   */
   cache: WeakMap<TGraphBaseAny, v.BaseSchema<any, any, any>>;
 }
 
@@ -115,18 +112,13 @@ const SCHEMA_BY_STRUCTURE: TByStructureKind = {
     if (structure.kind !== "builtin") {
       throw new Error("Invalid structure kind");
     }
-    // Resolve each supplied type argument through the same graph navigation a
-    // body uses to read its fields — `resolveRef` bound them positionally into
-    // `localTypes`. A builtin used with no type arguments receives an empty
-    // array; enforcing an exact arity (or allowing omitted ones) is up to the
-    // builtin's getSchema.
     const paramSchemas: v.BaseSchema<any, any, any>[] = [];
     for (let index = 0; ; index += 1) {
       let paramGraph: TGraphBaseAny;
       try {
         paramGraph = graph[GET](String(index));
       } catch {
-        break; // no type argument at this index
+        break;
       }
       paramSchemas.push(getStructureSchema(context, paramGraph));
     }
@@ -142,8 +134,6 @@ export function getStructureSchema(
   if (cached !== undefined) {
     return cached;
   }
-  // Recursive types are rejected at parse time (see `validateNoRecursiveTypes`
-  // in `parse.ts`), so schema resolution is guaranteed to terminate here.
   const schema = SCHEMA_BY_STRUCTURE[graph[STRUCTURE].kind](context, graph);
   context.cache.set(graph, schema);
   return schema;

@@ -22,14 +22,6 @@ import {
 } from "../codecs/web/mod.ts";
 import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
 
-/**
- * Fetch and validate the standard preset's discovery document from
- * `baseUrl` (a plain `GET` with no endpoint path).
- *
- * @param baseUrl The API base URL (e.g. `https://api.example.com/api`).
- * @param init Optional fetch options (headers, signal, ...).
- * @returns The parsed protocol v2 discovery document.
- */
 export async function fetchDiscovery(
   baseUrl: string,
   init?: RequestInit,
@@ -90,48 +82,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-/** Options for {@link createStandardClient}. */
 export interface TStandardClientOptions {
-  /**
-   * Codec implementations keyed by advertised name. Entries override the
-   * built-in `"web"` / `"json"` codecs or supply a custom codec advertised by
-   * the server.
-   */
   codecs?: Readonly<Record<string, TNamedCodec | TWebCodec>>;
-  /** Temporal constructors used when auto-building the `"web"` codec. */
   temporal?: TTemporalNamespace;
-  /** Extra custom type descriptors for the auto-built `"web"` codec. */
   customTypes?: readonly TWebCustomTypeInput[];
-  /** Fetch options used for the discovery request (headers, signal, ...). */
   init?: RequestInit;
-  /** Maximum nesting depth for codec encode/decode limits. */
   maxDepth?: number;
-  /** Maximum node count for codec encode/decode limits. */
   maxNodes?: number;
 }
 
-/**
- * A client for a standard preset server, built from its discovery
- * document. It can execute any endpoint by its `path` and `args` without
- * importing the API's TypeScript types.
- */
 export interface TStandardClient {
   readonly baseUrl: string;
   readonly discovery: TStandardDiscovery;
-  /**
-   * Execute a query or mutation endpoint by path, returning its decoded
-   * result. Uses the standard endpoint markers to choose GET/URL-encoded args
-   * (query) or POST (mutation).
-   */
   exec<T = unknown>(path: string[], args?: unknown[], init?: RequestInit): Promise<T>;
-  /**
-   * Execute a stream endpoint by path and consume its values over
-   * Server-Sent Events.
-   */
   stream<T = unknown>(path: string[], args?: unknown[], init?: RequestInit): AsyncIterable<T>;
 }
 
-/** Map an endpoint marker result type to its typed client call result. */
 type TStandardEndpointResult<R> =
   R extends QueryResult<infer T>
     ? Promise<T>
@@ -141,24 +107,12 @@ type TStandardEndpointResult<R> =
         ? AsyncIterable<T>
         : never;
 
-/**
- * Map a static Graph type (root namespaces → endpoint functions wrapped in
- * standard marker types) to the corresponding fully typed client API.
- *
- * Query and mutation endpoints become `(...args) => Promise<Result>`; stream
- * endpoints become `(...args) => AsyncIterable<Result>`.
- */
 export type TStandardTypedClientOf<T> = T extends (...args: infer A) => infer R
   ? (...args: A) => TStandardEndpointResult<R>
   : T extends Record<string, any>
     ? { [K in keyof T]: TStandardTypedClientOf<T[K]> }
     : never;
 
-/**
- * A standard client driven by a known Graph type at compile time, while still
- * exposing the dynamic client's `baseUrl`, `discovery`, `exec` and `stream`
- * escape hatches.
- */
 export type TStandardTypedClient<Types extends TTypesBase> = TStandardClient &
   TStandardTypedClientOf<Types>;
 
@@ -195,20 +149,6 @@ function createTypedClientProxy<Types extends TTypesBase>(
   }) as TStandardTypedClient<Types>;
 }
 
-/**
- * Fetch the discovery document from `baseUrl`, resolve the codec it
- * advertises, and return a standard client.
- *
- * Two consumption modes are available:
- *
- * - **Dynamic** (`createStandardClient(baseUrl)`): a schema-less client with
- *   raw `exec` / `stream` calls keyed by endpoint path, for servers discovered
- *   at runtime.
- * - **Static** (`createStandardClient<{ Graph: Graph }>(baseUrl)`): a fully
- *   typed client generated from the known Graph type; query/mutation endpoints
- *   return `Promise<Result>` and stream endpoints return
- *   `AsyncIterable<Result>`.
- */
 export function createStandardClient(
   baseUrl: string,
   options?: TStandardClientOptions,

@@ -5,16 +5,6 @@ import { graphInternal } from "./graph.ts";
 import type { TBuiltinStructure, TRootStructure } from "./structure.types.ts";
 import type { TBuiltinsFromConfig, TGraphBuiltins } from "./types.ts";
 
-/**
- * Builds the valibot schema validating a builtin's values.
- *
- * `params` holds the valibot schemas of the builtin's type arguments, in the
- * order they appear in the schema (e.g. for `Page<string>` the schema of
- * `string`). A builtin used with no type arguments receives an empty array.
- * Whether an exact arity is required — and whether type parameters may be
- * omitted (e.g. defaults) — is the builtin's own responsibility: `getSchema`
- * should validate `params.length` when it cares.
- */
 export type TBuiltinGetSchema = (
   params: v.BaseSchema<any, any, any>[],
 ) => v.BaseSchema<any, any, any>;

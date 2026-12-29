@@ -17,24 +17,11 @@ export function parseBody(body: unknown): { path: string[]; args: unknown[] } {
   return v.parse(apiBodySchema, body);
 }
 
-/** Options for {@link handleQuery}. */
 export interface THttpHandleOptions {
-  /** Codec applied to `args` and the result (envelope/path stay plain). */
   codec?: TCodec;
-  /** Optional maximum request body size in bytes (413 when exceeded). */
   maxBodyBytes?: number;
 }
 
-/**
- * @param engine The engine instance used to run the query.
- * @param request The HTTP request containing the query.
- * @param options Optional codec and request-size limit.
- * @returns The encoded result of executing the query.
- *
- * Malformed bodies or codec decode failures throw a {@link TransportError}
- * with status 400, oversized bodies status 413 and resolver/encode failures
- * status 500. On success the encoded result value is returned.
- */
 export async function handleQuery(
   engine: TEngine,
   request: Request,

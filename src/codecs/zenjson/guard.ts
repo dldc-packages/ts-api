@@ -24,16 +24,6 @@ interface TStackEntry {
   readonly path: string;
 }
 
-/**
- * Iterative depth/node guard.
- *
- * It walks the value without recursion so pathologically deep inputs cannot
- * overflow the call stack before the codec enforces its limits. It deliberately
- * does not validate JSON-compatibility (zenjson's strict mode does that, and
- * encode inputs may contain custom values) nor throw on cycles: a shared `seen`
- * set keeps the traversal finite so cycle detection remains delegated to
- * zenjson and surfaces as a wrapped `CycleDetected` error.
- */
 export function guardDepthAndNodes(value: unknown, limits: TGuardLimits): void {
   const { maxDepth, maxNodes } = limits;
   const stack: TStackEntry[] = [{ value, depth: 0, path: "$" }];
@@ -68,7 +58,6 @@ export function guardDepthAndNodes(value: unknown, limits: TGuardLimits): void {
     seen.add(object);
 
     if (Array.isArray(current)) {
-      // Push in reverse order so traversal visits items left-to-right.
       for (let index = current.length - 1; index >= 0; index -= 1) {
         stack.push({
           value: current[index],

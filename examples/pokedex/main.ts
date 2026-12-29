@@ -1,9 +1,3 @@
-/**
- * Run the whole pokedex example end-to-end: boot the standard preset server on
- * port 8000, let the discovery client connect over HTTP, then stop.
- *
- *   pnpm example:pokedex
- */
 import { main } from "./client/index.ts";
 import { startServer } from "./server/index.ts";
 

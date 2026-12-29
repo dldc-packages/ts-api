@@ -28,18 +28,14 @@ test("jsonurl: primitives and empty composites", () => {
 });
 
 test("jsonurl: ordinary negative numbers parse as numbers, negative-looking strings stay strings", () => {
-  // Ordinary negative numbers are emitted without the string-escape "!" prefix.
   assertEquals(stringifyJsonURL([-1, -1.5, -123, -1e3]), "(-1,-1.5,-123,-1000)");
   const numbers = parseJsonURL("(-1,-1.5,-123,-1e3)");
   assertEquals(numbers, [-1, -1.5, -123, -1000]);
   for (const value of numbers) {
     assertEquals(typeof value, "number");
   }
-  // "-0" parses to the negative-zero number, preserving its sign.
   assertEquals(Object.is(parseJsonURL("-0"), -0), true);
 
-  // Negative-number-looking strings use the AQF "!" literal prefix and must
-  // round-trip as strings (upstream decoded "!-" to "," — regression guard).
   const negativeStrings = ["-0", "-1", "-1.5", "-123", "-1e3"];
   assertEquals(stringifyJsonURL(negativeStrings), "(!-0,!-1,!-1.5,!-123,!-1e3)");
   const parsed = parseJsonURL("(!-0,!-1,!-1.5,!-123,!-1e3)");
@@ -47,13 +43,11 @@ test("jsonurl: ordinary negative numbers parse as numbers, negative-looking stri
   for (const value of parsed) {
     assertEquals(typeof value, "string");
   }
-  // Explicitly guard against the upstream bug output ",1".
   assertEquals(parseJsonURL("!-1"), "-1");
   assertEquals(parseJsonURL("(!-0)"), ["-0"]);
   assertEquals(parseJsonURL("(!-1.5)"), ["-1.5"]);
   assertEquals(parseJsonURL("(!!-1)"), ["!-1"]);
 
-  // String vs number distinction for positive-number-looking strings too.
   assertEquals(stringifyJsonURL("0"), "!0");
   assertEquals(parseJsonURL("!0"), "0");
   assertEquals(parseJsonURL("0"), 0);
@@ -77,7 +71,6 @@ test("jsonurl: boolean/null-like and plus/exponent strings", () => {
     assertEquals(stringifyJsonURL(value), encoded);
     assertEquals(parseJsonURL(encoded), value);
   }
-  // Literal numeric-looking strings without escapes stay strings on round-trip.
   for (const value of ["true", "false", "null", "0", "1", "01", "1e3", "-1e3"]) {
     assertEquals(roundTrip(value), value);
   }
@@ -288,7 +281,6 @@ test("jsonurl: percent-decoding and AQF escapes are parsed", () => {
   assertEquals(parseJsonURL("a%20b"), "a b");
   assertEquals(parseJsonURL("%21%21"), "!");
 
-  // Escaped structure/space characters.
   assertEquals(parseJsonURL("(a%3A1)"), { a: 1 });
   assertEquals(parseJsonURL("(1%2C2)"), [1, 2]);
   assertEquals(parseJsonURL("a+b"), "a b");
@@ -347,19 +339,14 @@ test("jsonurl: malformed input throws SyntaxError", () => {
 });
 
 test("jsonurl: depth, length and value guards", () => {
-  // Nested composites deeper than the parse depth limit.
   const tooDeep = "(".repeat(200) + ")".repeat(200);
   assertThrows(() => parseJsonURL(tooDeep), Error, "MaxParseDepth");
 
-  // Inputs longer than the parse character limit.
   assertThrows(() => parseJsonURL("a".repeat((1 << 15) + 1)), Error, "MaxParseChars");
 
-  // More values than the parse value limit.
   const tooManyValues = "(" + Array.from({ length: 5000 }, () => "0").join(",") + ")";
   assertThrows(() => parseJsonURL(tooManyValues), Error, "MaxParseValues");
 
-  // Cyclic values and excessive stringify depth are rejected rather than
-  // overflowing the call stack.
   const cyclicArray: unknown[] = [];
   cyclicArray.push(cyclicArray);
   assertThrows(() => stringifyJsonURL(cyclicArray), TypeError);
@@ -373,7 +360,6 @@ test("jsonurl: depth, length and value guards", () => {
   }
   assertThrows(() => stringifyJsonURL(tooDeepToEncode), RangeError);
 
-  // Reasonable nesting within the limits still round-trips.
   let nested: unknown = "leaf";
   for (let index = 0; index < 100; index++) {
     nested = [nested];

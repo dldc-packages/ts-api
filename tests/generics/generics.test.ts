@@ -221,8 +221,6 @@ test("nested declared generic: Paginated<Paginated<TodoItem>> resolves", async (
 });
 
 test("nested declared generic output is validated deeply", async () => {
-  // The inner `Paginated<TodoItem>` is validated too: `done` is a boolean, so
-  // the resolver returning a string must be rejected.
   const engine = createEngine({
     graph,
     entries: ["Graph"],

@@ -144,12 +144,8 @@ test("getEndpointResponseStructure resolves an endpoint's return", () => {
 });
 
 test("getEndpointResponseStructure returns undefined for non-endpoints", () => {
-  // An interface is not a function endpoint.
   assertEquals(getEndpointResponseStructure(graph, ["User"]), undefined);
-  // Empty path.
   assertEquals(getEndpointResponseStructure(graph, []), undefined);
-  // Unknown root type.
   assertEquals(getEndpointResponseStructure(graph, ["Nope"]), undefined);
-  // Unknown property.
   assertEquals(getEndpointResponseStructure(graph, ["Graph", "nope"]), undefined);
 });

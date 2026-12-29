@@ -15,10 +15,6 @@ export function payloadTooLarge(maxBodyBytes: number): TransportError {
   });
 }
 
-/**
- * Read a request body as text, enforcing an optional byte limit while reading
- * (checking Content-Length early as a fast path and counting actual bytes).
- */
 export async function readBodyText(request: Request, maxBodyBytes?: number): Promise<string> {
   if (maxBodyBytes !== undefined) {
     const contentLength = request.headers.get("content-length");
@@ -56,9 +52,7 @@ export async function readBodyText(request: Request, maxBodyBytes?: number): Pro
   } finally {
     try {
       reader.releaseLock();
-    } catch {
-      // Reader may already be released/cancelled.
-    }
+    } catch {}
   }
 
   if (chunks.length === 0) {
@@ -76,11 +70,6 @@ export async function readBodyText(request: Request, maxBodyBytes?: number): Pro
   return new TextDecoder().decode(merged);
 }
 
-/**
- * Parse the plain `{ path, args }` transport envelope. `args` is intentionally
- * unvalidated here because non-identity codecs may encode the args array into
- * any JSON-compatible value; callers decode it and verify it is an array.
- */
 export function parseEnvelope(body: unknown): { path: string[]; args: unknown } {
   return v.parse(envelopeSchema, body);
 }

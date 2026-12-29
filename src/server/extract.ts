@@ -3,28 +3,10 @@ import type { TGraphBaseAny } from "./graph.ts";
 import type { TRootStructure, TStructure, TTopLevelStructure } from "./structure.types.ts";
 import type { TLocalTypes } from "./types.ts";
 
-/**
- * Extract the raw parsed structure from a graph returned by {@link parse}.
- *
- * This gives full access to the internal parse tree (`TRootStructure`),
- * including all top-level interfaces and type aliases, their properties,
- * and registered builtins. Use this when you need low-level access that
- * {@link extractApi} does not provide.
- *
- * @param graph The graph object returned by `parse`.
- * @returns The root structure containing all parsed types and builtins.
- */
 export function getStructure(graph: TGraphBaseAny): TRootStructure {
   return graph[ROOT];
 }
 
-/**
- * A serializable representation of a TypeScript type in the schema.
- *
- * This discriminated union covers every type construct ts-api supports:
- * primitives, literals, arrays, nullable, unions, objects, references,
- * builtins, and functions.
- */
 export type ApiType =
   | { kind: "primitive"; type: "string" | "number" | "boolean" }
   | { kind: "literal"; value: string | number | boolean | null }
@@ -40,9 +22,6 @@ export type ApiType =
       returns: ApiType;
     };
 
-/**
- * A property of an inline object type (e.g. `{ name: string }`).
- */
 export interface ApiObjectProperty {
   name: string;
   type: ApiType;
@@ -50,111 +29,46 @@ export interface ApiObjectProperty {
   comment?: string;
 }
 
-/**
- * A function argument in an endpoint.
- */
 export interface ApiArgument {
   name: string;
   type: ApiType;
   optional: boolean;
-  /** The JSDoc comment attached to this argument, if any. */
   comment?: string;
 }
 
-/**
- * A node in the API tree — either a {@link ApiNamespace} or an {@link ApiEndpoint}.
- */
 export type ApiNode = ApiNamespace | ApiEndpoint;
 
-/**
- * A namespace node in the API tree. Namespaces contain nested endpoints
- * and/or sub-namespaces.
- */
 export interface ApiNamespace {
   kind: "namespace";
   name: string;
   path: string[];
-  /** The JSDoc comment attached where this namespace is referenced, if any. */
   comment?: string;
   children: ApiNode[];
 }
 
-/**
- * An endpoint (function) node in the API tree. Each endpoint corresponds
- * to one RPC function in the schema.
- */
 export interface ApiEndpoint {
   kind: "endpoint";
   name: string;
   path: string[];
-  /** The JSDoc comment attached to this endpoint, if any. */
   comment?: string;
   arguments: ApiArgument[];
   returns: ApiType;
 }
 
-/**
- * A top-level type declaration (interface or type alias) from the schema file.
- */
 export interface ApiTypeDeclaration {
   name: string;
   kind: "interface" | "alias";
   parameters: string[];
-  /** The JSDoc comment attached to this declaration, if any. */
   comment?: string;
   properties?: ApiObjectProperty[];
   type?: ApiType;
 }
 
-/**
- * The full API tree extracted from a schema by {@link extractApi}.
- */
 export interface ApiTree {
-  /**
-   * The root namespaces (one per `entries` argument, in order), each
-   * containing all its endpoints and sub-namespaces.
-   */
   entries: ApiNamespace[];
-  /** All top-level type declarations from the schema file. */
   types: ApiTypeDeclaration[];
 }
 
-/**
- * Extract a serializable API tree from a parsed graph.
- *
- * Walks the graph from the given entry interfaces and returns one clean tree
- * of namespaces and endpoints per entry (in the same order as `entries`),
- * plus a flat list of all type declarations. The result is fully
- * JSON-serializable (no symbols, no circular references) and is suitable for
- * documentation generation, introspection, or any tooling that needs to
- * understand the API structure.
- *
- * Refs are preserved as `{ kind: "ref", name, params }` so that types like
- * `Paginated<TodoItem>` can be cross-referenced via the `types` array.
- * Builtins (e.g. `Date`) are resolved to `{ kind: "builtin", name }`.
- * Circular interface references are handled by returning an empty namespace.
- *
- * @param graph The graph object returned by `parse`.
- * @param entries The names of the root interfaces to walk from (e.g. `["Graph"]`).
- *   One root namespace is produced per entry, in the given order.
- * @returns The extracted API tree.
- *
- * @example
- * ```ts
- * const graph = parse<AllTypes>(resolve("./api/graph.ts"));
- * const api = extractApi(graph, ["Graph"]);
- *
- * // Walk all endpoints
- * function visit(node: ApiNode) {
- *   if (node.kind === "endpoint") {
- *     console.log(node.path.join("."), node.arguments, node.returns);
- *   } else {
- *     node.children.forEach(visit);
- *   }
- * }
- * api.entries.forEach(visit);
- * ```
- */
 export function extractApi(graph: TGraphBaseAny, entries: string[]): ApiTree {
   const rootStructure = graph[ROOT];
 

@@ -1,11 +1,3 @@
-/**
- * Endpoint implementations, using the web transport's typed resolver helpers.
- *
- * `queryResolver` / `mutationResolver` / `streamResolver` are `fn` with the
- * phantom `QueryResult` / `MutationResult` / `StreamResult` wrappers unwrapped:
- * the resolver receives the typed `args` as its second argument and returns
- * the plain value (no `getInputOrFail` dance needed).
- */
 import {
   mutationResolver,
   queryResolver,
@@ -33,15 +25,9 @@ const releaseResolver = mutationResolver(graph.Graph.pokedex.release, (_ctx, [id
   return pokemon ? toPokemon(pokemon) : null;
 });
 
-/**
- * `streamResolver` (for `StreamResult` endpoints) resolves to an async
- * generator: every yielded value is streamed to the client as a Server-Sent
- * Events message.
- */
 const searchResolver = streamResolver(graph.Graph.pokedex.search, (_ctx, [name]) => {
   return (async function* () {
     for (const pokemon of db.listPokemon({ search: name })) {
-      // Emulate a slow radar sweep so the client sees several events arrive.
       await new Promise((resolve) => setTimeout(resolve, 200));
       yield toPokemon(pokemon);
     }

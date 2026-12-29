@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "file": "src/transports/web/helpers/jsonurl.ts",
+      "comment": "/*\n  Internal AQF-only JsonURL codec derived from @jsonurl/jsonurl 1.1.8.\n\n  MIT License\n\n  Copyright (c) 2020 David MacCormack\n\n  Permission is hereby granted, free of charge, to any person obtaining a copy\n  of this software and associated documentation files (the \"Software\"), to deal\n  in the Software without restriction, including without limitation the rights\n  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell\n  copies of the Software, and to permit persons to whom the Software is\n  furnished to do so, subject to the following conditions:\n\n  The above copyright notice and this permission notice shall be included in all\n  copies or substantial portions of the Software.\n\n  THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\n  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\n  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\n  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\n  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\n  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\n  SOFTWARE.\n\n  Modifications for ts-api:\n  - AQF-only (options AQF: true, noEmptyComposite: true built in), with no\n    prototype patching and no generic options/callback machinery.\n  - Fixes upstream `!-` decoding: it now unescapes to a literal \"-\", so strings\n    such as \"-0\", \"-1\", \"-1.5\", \"-123\" and \"-1e3\" round-trip as strings.\n  - Fixes `+` space/plus disambiguation after an escaped bang (`!!+`), by\n    checking the parity of the preceding bang tokens instead of only looking at\n    the immediately preceding character.\n  - Adds parse depth/char/value limits and stringify cycle/depth guards.\n*/",
+      "count": 1
+    },
+    {
+      "file": "tests/transports/web.test.ts",
+      "comment": "// @ts-expect-error",
+      "count": 4
+    }
+  ]
+}

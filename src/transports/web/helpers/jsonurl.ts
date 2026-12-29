@@ -35,22 +35,17 @@
 */
 
 export interface TJsonURLLimits {
-  /** Maximum number of input characters accepted by the parser. */
   readonly maxChars: number;
-  /** Maximum number of values accepted by the parser. */
   readonly maxValues: number;
-  /** Maximum composite nesting depth accepted by the parser. */
   readonly maxDepth: number;
 }
 
-/** Default parser limits. */
 export const JSONURL_LIMITS: TJsonURLLimits = {
   maxChars: 1 << 15,
   maxValues: 1 << 12,
   maxDepth: 128,
 };
 
-/** Maximum composite nesting depth accepted by the stringifier. */
 const MAX_STRINGIFY_DEPTH = 512;
 
 const MSG_EXPECT_STRUCTCHAR = "JSON->URL: expected comma, open paren, or close paren";
@@ -90,10 +85,6 @@ const CHAR_UNDERSCORE = 0x5f;
 function fmt(msg: string, pos?: number): string {
   return pos === undefined ? msg : `${msg} at position ${pos}`;
 }
-
-// ---------------------------------------------------------------------------
-// Encoding (AQF stringify)
-// ---------------------------------------------------------------------------
 
 const EMPTY_STRING_AQF = "!e";
 const AQF_ENCODE_REGEX = /[!(),:]|%2[01489BC]|%3[AB]/gi;
@@ -135,7 +126,6 @@ function stringifyString(text: string, isKey: boolean): string {
     return EMPTY_STRING_AQF;
   }
   if (isBoolNullNoPlusNumber(text)) {
-    // Keys are assumed to be strings by the grammar, so only values need the "!" prefix.
     return isKey ? text : "!" + text;
   }
   if (RX_ENCODE_NUMBER_PLUS.test(text)) {
@@ -161,7 +151,6 @@ function stringifyValue(value: unknown, depth: number, ancestors: WeakSet<object
     case "undefined":
       return "null";
     case "function":
-      // Matches the upstream container behavior with callFunctions disabled.
       return "undefined";
     case "bigint":
     case "symbol":
@@ -217,10 +206,6 @@ function stringifyValue(value: unknown, depth: number, ancestors: WeakSet<object
   }
 }
 
-/**
- * Stringify a JSON-compatible value to the AQF format.
- * Returns `undefined` when the top-level value is `undefined`.
- */
 export function stringifyJsonURL(value: unknown): string | undefined {
   if (value === undefined) {
     return undefined;
@@ -230,10 +215,6 @@ export function stringifyJsonURL(value: unknown): string | undefined {
   }
   return stringifyValue(value, 0, new WeakSet<object>());
 }
-
-// ---------------------------------------------------------------------------
-// Parsing (AQF parse)
-// ---------------------------------------------------------------------------
 
 const RX_AQF_DECODE_ESCAPE = /(![\s\S]?)/g;
 
@@ -287,7 +268,6 @@ function hexDigit(text: string, pos: number): number {
   throw new SyntaxError(fmt(MSG_BAD_PCTENC, pos));
 }
 
-/** Decode one AQF unit (a raw char or a %XX escape) at `pos`. */
 function decodeAt(text: string, pos: number, end: number): TDecodedChar {
   const code = text.charCodeAt(pos);
   if (code === CHAR_PERCENT) {
@@ -310,19 +290,19 @@ function isRawLiteralSafe(code: number): boolean {
   }
   switch (code) {
     case CHAR_BANG:
-    case 0x24: // $
+    case 0x24:
     case CHAR_PERCENT:
-    case 0x27: // '
-    case 0x2a: // *
+    case 0x27:
+    case 0x2a:
     case CHAR_PLUS:
     case CHAR_DASH:
     case CHAR_DOT:
-    case 0x2f: // /
-    case 0x3b: // ;
-    case 0x3f: // ?
-    case 0x40: // @
+    case 0x2f:
+    case 0x3b:
+    case 0x3f:
+    case 0x40:
     case CHAR_UNDERSCORE:
-    case 0x7e: // ~
+    case 0x7e:
       return true;
     default:
       return false;
@@ -338,10 +318,6 @@ function isStructuralCode(code: number): boolean {
   );
 }
 
-/**
- * Find the raw end index of the literal starting at `start`.
- * Structural characters end the literal; `!` escapes the next decoded unit.
- */
 function findLiteralEnd(ctx: TParseContext, start: number): number {
   const text = ctx.text;
   const end = ctx.end;
@@ -353,7 +329,6 @@ function findLiteralEnd(ctx: TParseContext, start: number): number {
     }
     const rawCode = text.charCodeAt(pos);
     if (!isRawLiteralSafe(rawCode) && !isStructuralCode(rawCode)) {
-      // Includes raw spaces, quotes, '&', '=', non-ASCII and control chars.
       throw new SyntaxError(fmt(MSG_BADCHAR, ret));
     }
     const decoded = decodeAt(text, pos, end);
@@ -365,7 +340,6 @@ function findLiteralEnd(ctx: TParseContext, start: number): number {
       if (pos === end) {
         throw new SyntaxError(fmt(MSG_BAD_ESCAPE, ret));
       }
-      // Consume the escaped decoded unit (it may itself be percent-encoded).
       pos = decodeAt(text, pos, end).next;
       ret = pos;
       continue;
@@ -374,7 +348,6 @@ function findLiteralEnd(ctx: TParseContext, start: number): number {
   }
 }
 
-/** Peek the decoded char at `pos`, or `undefined` at end of input. */
 function peekDecodedCode(ctx: TParseContext, pos: number): TDecodedChar | undefined {
   if (pos >= ctx.end) {
     return undefined;
@@ -528,11 +501,6 @@ function parseNumberLiteral(
   };
 }
 
-/**
- * Whether the raw `+` at `offset` in `raw` is escaped to mean a literal `+`
- * (as opposed to a space). Bangs in AQF are escaped by pairing (`!!`, `%21`),
- * so only an odd count of immediately preceding bang tokens escapes the `+`.
- */
 function plusIsEscaped(raw: string, offset: number): boolean {
   let index = offset;
   let bangs = 0;
@@ -624,12 +592,10 @@ function parseComposite(ctx: TParseContext, pos: number): { value: unknown; next
     if (pos >= ctx.end) {
       throw new SyntaxError(fmt(MSG_STILLOPEN, pos));
     }
-    // Empty array: ()
     const emptyArrayEnd = consumeCode(ctx, pos, CHAR_PAREN_CLOSE);
     if (emptyArrayEnd !== undefined) {
       return { value: [], next: emptyArrayEnd };
     }
-    // Empty object: (:)
     const afterColon = consumeCode(ctx, pos, CHAR_COLON);
     if (afterColon !== undefined) {
       const emptyObjectEnd = consumeCode(ctx, afterColon, CHAR_PAREN_CLOSE);
@@ -638,7 +604,6 @@ function parseComposite(ctx: TParseContext, pos: number): { value: unknown; next
       }
     }
 
-    // First token: a nested composite (always an array element) or a literal.
     const firstDecoded = decodeAt(ctx.text, pos, ctx.end);
     if (firstDecoded.code === CHAR_PAREN_OPEN) {
       const first = parseComposite(ctx, firstDecoded.next);
@@ -658,19 +623,15 @@ function parseComposite(ctx: TParseContext, pos: number): { value: unknown; next
     }
     switch (nextDecoded.code) {
       case CHAR_PAREN_CLOSE:
-        // Single-element array: (value)
         return { value: [firstLiteral], next: nextDecoded.next };
       case CHAR_COMMA: {
-        // Multi-element array: (value, ...)
         const array = [firstLiteral];
         const secondValue = parseValueAt(ctx, nextDecoded.next);
         array.push(secondValue.value);
         return finishArray(ctx, array, secondValue.next);
       }
       case CHAR_COLON: {
-        // Object: (key:value, ...)
         if (typeof firstLiteral !== "string") {
-          // Keys are always parsed with forceString; this is unreachable.
           throw new SyntaxError(fmt(MSG_EXPECT_OBJVALUE, pos));
         }
         const object: Record<string, unknown> = {};
@@ -743,10 +704,6 @@ function finishObject(
   }
 }
 
-/**
- * Parse AQF text into a JavaScript value. A single leading `?` is ignored
- * so callers can pass either a bare query string or `URL.search`.
- */
 export function parseJsonURL(text: string, limits: TJsonURLLimits = JSONURL_LIMITS): any {
   if (text === undefined || text === null) {
     return undefined;
