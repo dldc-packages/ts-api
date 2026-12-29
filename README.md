@@ -343,6 +343,10 @@ file needs a **builtin** so ts-api knows how to validate it at runtime — for
 example globals like `Date`, imported types like `Temporal.PlainDate`, or opaque
 aliases.
 
+An imported type is treated as a builtin: ts-api does not follow imports into
+other files, so a type imported from another module must be registered by the
+name used in the schema, just like a global type.
+
 A builtin provides a valibot schema for runtime validation. The type is opaque to
 ts-api (treated as a leaf, not introspected). Builtins are **validation-only**:
 they carry no serialization or transport metadata.
@@ -417,13 +421,30 @@ as an interface/type alias in the schema file (declared types win).
 ### Missing builtins
 
 If a referenced type is neither declared in the file nor registered as a
-builtin, `parse` fails fast by default:
+builtin, `parse` fails fast by default. Both imported and global types count as
+builtins:
+
+```ts
+// schema.ts
+import type { Pokemon } from "./types.ts";
+
+export interface Graph {
+  getPokemon: (id: string) => Pokemon; // imported type → builtin "Pokemon"
+  source: () => URL; // global type → builtin "URL"
+}
+```
+
+With no builtins registered, this schema fails:
 
 ```ts
 parse(source);
-// Error: Missing builtin type: PlainDate. Register them with createBuiltins()
+// Error: Missing builtin types: Pokemon, URL. Register them with createBuiltins()
 // or set missingBuiltinAction to 'warn' or 'ignore'.
 ```
+
+Both `Pokemon` (imported) and `URL` (global) need builtins here. `Date` is the
+only builtin provided by default; the web and standard presets provide `URL`
+and the other web types via `webBuiltins` / `standardBuiltins`.
 
 Use `missingBuiltinAction` to opt out:
 
