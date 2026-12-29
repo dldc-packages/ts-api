@@ -59,15 +59,16 @@ and this project adheres to
   metadata route. `@dldc/ts-api/standard/codecs` re-exports the web codec APIs
   for compatibility and owns `standardCodecs`, `standardBuiltins` and
   `standardZenjsonTypes`.
-- **Standard preset defaults to the strict web `"web"` codec.** It uses
+- **Web transport and standard preset default to the strict web `"web"`
+  codec.** The web transport uses `webCodec` when no `codec` is supplied,
+  supporting `Date`, `BigInt`, `URL`, `RegExp`, special numbers/`-0`,
+  `undefined` and `Temporal.*`, rejecting `Map`/`Set`/`Error`/unknown tags and
+  restoring Temporal values via an injected namespace or lazy
+  `globalThis.Temporal` (no polyfill import required). The standard preset uses
   the strict web custom types (`webCustomTypes`, aliased as
   `standardZenjsonTypes`) plus any explicit `customTypes` option (or an
-  explicit `codec` override), supports `Date`, `BigInt`, `URL`, `RegExp`,
-  special numbers/`-0`, `undefined` and `Temporal.*`, rejects
-  `Map`/`Set`/`Error`/unknown tags, and restores Temporal values via an injected
-  namespace or lazy `globalThis.Temporal` (no polyfill import required). The
-  web/http/sse codecs remain explicit identity defaults unless `webCodec` /
-  `createWebCodec(...)` is passed.
+  explicit `codec` override). `http` and `sse` remain identity (`jsonCodec`)
+  defaults unless `webCodec` / `createWebCodec(...)` is passed.
 
 ### Added
 
@@ -77,9 +78,9 @@ and this project adheres to
   custom type helpers/descriptors and `CodecErreur`). `webCodec.name` stays
   `"web"` with default custom types `["date", "bigint", "url", "regexp",
   "number", "temporal", "undefined"]`; there is no `builtins` option. It
-  remains the standard preset's default codec and is re-exported from
-  `@dldc/ts-api/standard/codecs` for compatibility while all existing public
-  subpaths stay intact.
+  is the default codec for both the web transport and the standard preset and
+  is re-exported from `@dldc/ts-api/standard/codecs` for compatibility while
+  all existing public subpaths stay intact.
 - **Optional codec support across http, sse and web transports**, including
   codec-encoded error payloads, typed `TransportError` status/body/code/message
   surfacing, and configurable body/URL limits (413/414).

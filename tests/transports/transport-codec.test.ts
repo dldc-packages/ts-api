@@ -38,7 +38,7 @@ import {
 } from "@dldc/ts-api/transports/web/resolvers";
 import { query } from "../../src/client/mod.ts";
 import { createBuiltins, createEngine, parse } from "../../src/server/mod.ts";
-import { createWebCodec } from "../../src/codecs/web/mod.ts";
+import { createWebCodec, webCodec } from "../../src/codecs/web/mod.ts";
 import { tryBuildGetUrl } from "../../src/transports/web/helpers/getUrl.ts";
 import { stringifyJsonURL } from "../../src/transports/web/utils.ts";
 import { serve } from "../utils/serve.ts";
@@ -174,7 +174,7 @@ const wrappedCodec: TWebCodec = {
   decode: (value) => (value as { wrapped?: unknown }).wrapped,
 };
 
-function webCodec(): TWebCodec {
+function temporalWebCodec(): TWebCodec {
   return createWebCodec({ temporal: Temporal as any });
 }
 
@@ -219,7 +219,7 @@ function jsonRequest(body: unknown): Request {
 }
 
 test("transports: http optional codec round-trips rich values", async () => {
-  const codec = webCodec();
+  const codec = temporalWebCodec();
   const server = await serve(httpHandler({ codec }));
   try {
     const payload = makePayload();
@@ -315,7 +315,7 @@ test("transports: http handleQuery maps decode/limit/resolver/encode errors to s
 });
 
 test("transports: http client surfaces server status, decoded body/message and code", async () => {
-  const codec = webCodec();
+  const codec = temporalWebCodec();
   const server = await serve(httpHandler({ codec }));
   try {
     const err = (await assertRejects(() =>
@@ -357,7 +357,7 @@ test("transports: http client surfaces server status, decoded body/message and c
 });
 
 test("transports: sse optional codec round-trips streamed rich values", async () => {
-  const codec = webCodec();
+  const codec = temporalWebCodec();
   const server = await serve(sseHandler({ codec }));
   try {
     const payload = makePayload();
@@ -446,7 +446,7 @@ test("transports: sse maxBodyBytes returns 413 surfaced by the client", async ()
 });
 
 test("transports: web query/mutation/stream round-trip rich values through the codec", async () => {
-  const codec = webCodec();
+  const codec = temporalWebCodec();
   const server = await serve(webHandler({ codec }));
   const base = `${server.baseUrl}/api`;
   try {
@@ -480,7 +480,7 @@ test("transports: web query/mutation/stream round-trip rich values through the c
 });
 
 test("transports: web GET preserves negative-looking strings and negative BigInt with web codec", async () => {
-  const codec = webCodec();
+  const codec = temporalWebCodec();
   let method: string | null = null;
   const server = await serve(async (request) => {
     method = request.method;
@@ -571,28 +571,32 @@ test("transports: web handleWeb enforces limits and malformed/decode 400s", asyn
   const defaultLongUrl = new Request("http://localhost/api/Graph.simple?" + "a".repeat(9000));
   const defaultLongUrlResponse = await handleWeb(engine, defaultLongUrl, { basePath: "/api" });
   assertEquals(defaultLongUrlResponse.status, 414);
-  const defaultLongUrlBody = await defaultLongUrlResponse.json();
+  const defaultLongUrlBody = webCodec.decode(await defaultLongUrlResponse.json()) as {
+    message: string;
+  };
   assertStringIncludes(defaultLongUrlBody.message, "maximum length");
 
   const tooLong = await handleWeb(
     engine,
-    new Request(`http://localhost/api/Graph.simple?${stringifyJsonURL(["hello"])}`),
+    new Request(
+      `http://localhost/api/Graph.simple?${stringifyJsonURL(webCodec.encode(["hello"]))}`,
+    ),
     { basePath: "/api", maxUrlLength: 10 },
   );
   assertEquals(tooLong.status, 414);
-  assertEquals((await tooLong.json()).code, "UriTooLong");
+  assertEquals((webCodec.decode(await tooLong.json()) as { code?: string }).code, "UriTooLong");
 
   const tooBig = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.simple", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(["hello"]),
+      body: JSON.stringify(webCodec.encode(["hello"])),
     }),
     { basePath: "/api", maxBodyBytes: 5 },
   );
   assertEquals(tooBig.status, 413);
-  assertEquals((await tooBig.json()).code, "PayloadTooLarge");
+  assertEquals((webCodec.decode(await tooBig.json()) as { code?: string }).code, "PayloadTooLarge");
 
   const defaultTooBig = await handleWeb(
     engine,

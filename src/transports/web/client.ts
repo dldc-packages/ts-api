@@ -1,8 +1,8 @@
 import { queryToObject } from "../../client/query.ts";
 import type { TQuery } from "../../client/query.types.ts";
 import type { TCodec } from "../../codecs/shared/types.ts";
+import { webCodec } from "../../codecs/web/mod.ts";
 import { buildTransportHeaders, decodeJsonResponse } from "../core/client.ts";
-import { resolveCodec } from "../core/codec.ts";
 import { checkResponse } from "../core/errors.ts";
 import { readSse } from "../core/sse.ts";
 import { DEFAULT_MAX_URL_LENGTH } from "./constants.ts";
@@ -44,7 +44,7 @@ export async function execWebQuery<T>({
   codec,
   maxUrlLength,
 }: TWebEndpointRequest): Promise<T> {
-  const resolvedCodec = resolveCodec(codec);
+  const resolvedCodec = codec ?? webCodec;
   const encodedArgs = resolvedCodec.encode(args);
   const getUrl = tryBuildGetUrl(baseUrl, path, encodedArgs, {
     maxUrlLength: maxUrlLength ?? DEFAULT_MAX_URL_LENGTH,
@@ -67,7 +67,7 @@ export async function execWebMutation<T>({
   init,
   codec,
 }: TWebEndpointRequest): Promise<T> {
-  const resolvedCodec = resolveCodec(codec);
+  const resolvedCodec = codec ?? webCodec;
   const encodedArgs = resolvedCodec.encode(args);
   return postEncodedJson<T>(buildEndpointUrl(baseUrl, path), encodedArgs, init, resolvedCodec);
 }
@@ -79,7 +79,7 @@ export async function* execWebStream<T>({
   init,
   codec,
 }: TWebEndpointRequest): AsyncIterable<T> {
-  const resolvedCodec = resolveCodec(codec);
+  const resolvedCodec = codec ?? webCodec;
   const encodedArgs = resolvedCodec.encode(args);
   const response = await fetch(buildEndpointUrl(baseUrl, path), {
     ...init,

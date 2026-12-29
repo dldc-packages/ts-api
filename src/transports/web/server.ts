@@ -1,8 +1,8 @@
 import type { TQueryRequest } from "../../client/query.types.ts";
+import { webCodec } from "../../codecs/web/mod.ts";
 import type { TEngine, TExtendsContext } from "../../server/engine.ts";
 import { GraphClientErreur } from "../../server/erreur.ts";
 import { getEndpointResponseStructure } from "../../server/graph.ts";
-import { resolveCodec } from "../core/codec.ts";
 import { TransportError, jsonErrorResponse } from "../core/errors.ts";
 import { parseJsonText, readBodyText } from "../core/http.ts";
 import { createSseErrorResponse, createSseResponse } from "../core/sse.ts";
@@ -27,7 +27,7 @@ export async function handleWeb(
   const url = new URL(request.url);
   const path = decodeRequestPath(url.pathname, options.basePath);
   const streaming = acceptsEventStream(request);
-  const codec = resolveCodec(options.codec);
+  const codec = options.codec ?? webCodec;
   const maxBodyBytes = options.maxBodyBytes ?? DEFAULT_MAX_BODY_BYTES;
   const maxUrlLength = options.maxUrlLength ?? DEFAULT_WEB_MAX_URL_LENGTH;
 

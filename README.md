@@ -643,10 +643,10 @@ Each transport is split into `client` and `server` subpaths and is optional:
 | **`sse`**  | streaming endpoints (async generator resolvers) | `AsyncIterable<R>`                 |
 | **`web`**  | queries, mutations and streams behind one URL   | `Promise<R>` or `AsyncIterable<R>` |
 
-All three transports accept an optional codec; the default is `jsonCodec`
-(identity JSON). The `standard` preset is not a transport: it builds on `web`,
-adding discovery and the strict web codec. See
-[The `standard` preset](#the-standard-preset).
+All three transports accept an optional codec: `http` and `sse` default to
+`jsonCodec` (identity JSON), while `web` defaults to the strict `webCodec`.
+The `standard` preset is not a transport: it builds on `web`, adding discovery
+and the strict web codec. See [The `standard` preset](#the-standard-preset).
 
 #### The `http` transport
 
@@ -798,8 +798,8 @@ async function handler(request: Request): Promise<Response> {
 ```
 
 `handleWeb` options: `basePath`, `extendsCtx` (forwarded to `engine.run` /
-`engine.runIterable`), `codec`, `maxBodyBytes` (default 1 MiB) and
-`maxUrlLength` (default 8192). Client: `execQuery`, `execMutation` and
+`engine.runIterable`), `codec` (defaults to `webCodec`), `maxBodyBytes` (default
+1 MiB) and `maxUrlLength` (default 8192). Client: `execQuery`, `execMutation` and
 `execStream` from `@dldc/ts-api/transports/web/client`; each takes an optional
 4th `codec` argument. `execQuery` encodes args once, builds an AQF GET URL and
 self-checks that it round-trips, falling back to POST with the already-encoded
@@ -814,15 +814,16 @@ Transports send JSON; a codec's `encode`/`decode` bridge non-JSON values. The
 independent codec subpaths are:
 
 - **`jsonCodec`** — `@dldc/ts-api/codecs/json`: permissive identity codec, the
-  default for `http`, `sse` and `web`.
+  default for `http` and `sse`.
 - **`createZenjsonCodec(zenjsonTypes, options?)` / `zenjsonCodec`** —
   `@dldc/ts-api/codecs/zenjson`: strict zenjson-backed codec built from
   explicit zenjson custom types (`{ name, check, sanitize, restore }`), with
   optional `maxDepth` / `maxNodes` limits.
 - **`webCodec` / `createWebCodec(options?)` / `webCustomTypes`** —
-  `@dldc/ts-api/codecs/web`: the strict codec named `"web"`. It handles plain
-  JSON plus `Date`, `BigInt`, `URL`, `RegExp`, special numbers (`NaN`,
-  `Infinity`, `-Infinity`, `-0`), `undefined` and the eight `Temporal.*` types.
+  `@dldc/ts-api/codecs/web`: the strict codec named `"web"` and the default
+  for the `web` transport. It handles plain JSON plus `Date`, `BigInt`, `URL`,
+  `RegExp`, special numbers (`NaN`, `Infinity`, `-Infinity`, `-0`),
+  `undefined` and the eight `Temporal.*` types.
   `Map`, `Set`, `Error`, unknown tags and other non-JSON values are rejected
   with `CodecErreur` data (`code`, optional `tag`/`path`).
 
@@ -833,7 +834,9 @@ via `customTypes`. The strict `"web"` codec is canonical in
 `@dldc/ts-api/codecs/web`; `@dldc/ts-api/standard/codecs` owns the standard
 preset exports and re-exports the codec APIs.
 
-For `http`, `sse` and `web`, the codec is explicit and must match on both sides:
+The codec must match on both sides. `http` and `sse` default to `jsonCodec`,
+while `web` defaults to `webCodec`; pass matching codecs explicitly when
+overriding the default or adding custom types:
 
 ```ts
 import { webCodec } from "@dldc/ts-api/codecs/web";

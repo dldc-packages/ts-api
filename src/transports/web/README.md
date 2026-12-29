@@ -114,28 +114,27 @@ Options:
 - **`extendsCtx`** — forwarded to `engine.run` / `engine.runIterable` for
   request-scoped context.
 - **`codec`** — transforms values to/from JSON-compatible objects; must match
-  the client codec. Defaults to identity JSON (`jsonCodec` from
-  `@dldc/ts-api/codecs/json`). Strict codecs are available from
-  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`) and
-  `@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec`, `zenjsonCodec`).
+  the client codec. Defaults to the strict `webCodec` from
+  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`). Use `jsonCodec` from
+  `@dldc/ts-api/codecs/json` for identity JSON, or a custom codec such as
+  `createZenjsonCodec`.
 - **`maxBodyBytes`** / **`maxUrlLength`** — bound bodies (413) and GET URLs
   (414). Defaults are 1 MiB and 8192 characters.
 
-`webCodec` handles plain JSON plus `Date`, `BigInt`, `URL`, `RegExp`, special
-numbers, `undefined` and the eight `Temporal.*` types; `Map`, `Set`, `Error`
-and unknown tags are rejected. It has no `builtins` option; custom types are
-passed explicitly via `createWebCodec({ customTypes: [pointCustomType] })`
-(using `defineCustomType` from `@dldc/ts-api/codecs/web`) and paired with a
-validation-only builtin (`builtin({ getSchema })`).
+The default `webCodec` handles plain JSON plus `Date`, `BigInt`, `URL`,
+`RegExp`, special numbers, `undefined` and the eight `Temporal.*` types;
+`Map`, `Set`, `Error` and unknown tags are rejected. It has no `builtins`
+option; custom types are passed explicitly via
+`createWebCodec({ customTypes: [pointCustomType] })` (using `defineCustomType`
+from `@dldc/ts-api/codecs/web`) and paired with a validation-only builtin
+(`builtin({ getSchema })`). Pass a `codec` explicitly on both sides when
+overriding the default or using custom types.
 
 ```ts
-import { webCodec } from "@dldc/ts-api/codecs/web";
-
 hono.post("/api/:path", (c) =>
   handleWeb(engine, c.request, {
     basePath: "/api",
     extendsCtx: (ctx) => ctx, // inject request-scoped data
-    codec: webCodec,
   }),
 );
 ```
@@ -165,8 +164,9 @@ for await (const value of execStream(client.Graph.aStream("topic"), baseUrl)) {
 
 `execQuery` and `execMutation` resolve to the returned value; `execStream`
 returns an `AsyncIterable` of the values streamed by the server. Each accepts an
-optional 4th `codec` argument that must match the server's codec, for example
-`execMutation(query, baseUrl, undefined, webCodec)`.
+optional 4th `codec` argument; by default both client and server use
+`webCodec`. Pass the same codec explicitly on both sides when overriding it
+(for example `jsonCodec`).
 
 `execQuery` encodes args once, builds an AQF GET URL and self-checks that it
 round-trips; it falls back to POST with the already-encoded args when the URL

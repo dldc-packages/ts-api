@@ -10,8 +10,8 @@
  *
  * It also uses the `Date` builtin (provided by `standardBuiltins`, registered
  * explicitly in `server/graph.ts`); `caughtAt` survives serialization because
- * the server derives its default strict zenjson codec and the client resolves
- * the same `"web"` codec from discovery.
+ * the server uses its default strict web codec and the client resolves the
+ * same `"web"` codec from discovery.
  */
 
 import type { MutationResult, QueryResult, StreamResult } from "../../src/transports/web/types.ts";

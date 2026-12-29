@@ -11,6 +11,7 @@ import { handleWeb } from "@dldc/ts-api/transports/web/server";
 import {
   createWebCodec,
   defineCustomType,
+  webCodec,
   type TCustomTypeDescriptor,
 } from "@dldc/ts-api/codecs/web";
 import type { QueryResult, StreamResult, TWebCodec } from "@dldc/ts-api/transports/web/types";
@@ -99,6 +100,10 @@ const wrappedCodec: TWebCodec = {
   decode: (value) => (value as { wrapped?: unknown }).wrapped,
 };
 
+async function readWebJson(response: Response): Promise<unknown> {
+  return webCodec.decode(await response.json());
+}
+
 test("web: execQuery GETs short queries with args in the URL", async () => {
   let method: string | null = null;
   let url: string | null = null;
@@ -112,7 +117,7 @@ test("web: execQuery GETs short queries with args in the URL", async () => {
     const result = await execQuery(q, base);
     assertEquals(result, { todoName: "foo", done: true });
     assertEquals(method, "GET");
-    assertEquals(url, base + "/Graph.aQuery?" + stringifyJsonURL(["foo", 123]));
+    assertEquals(url, base + "/Graph.aQuery?" + stringifyJsonURL(webCodec.encode(["foo", 123])));
   } finally {
     await shutdown();
   }
@@ -143,7 +148,7 @@ test("web: execQuery POSTs when the URL would be too long", async () => {
     const result = await execQuery(q, base);
     assertEquals(result, `${big}|b|c`);
     assertEquals(method, "POST");
-    assertEquals(body, [big, "b", "c"]);
+    assertEquals(body, webCodec.encode([big, "b", "c"]));
   } finally {
     await shutdown();
   }
@@ -164,7 +169,7 @@ test("web: execMutation POSTs with args as the JSON body", async () => {
     const result = await execMutation(q, base);
     assertEquals(result, true);
     assertEquals(method, "POST");
-    assertEquals(body, ["keep"]);
+    assertEquals(body, webCodec.encode(["keep"]));
     assertEquals(contentType, "application/json");
   } finally {
     await shutdown();
@@ -241,7 +246,7 @@ test("web: execStream uses POST with args as the JSON body", async () => {
     const values = await collect(base, q);
     assertEquals(values, [2, 3, 4]);
     assertEquals(method, "POST");
-    assertEquals(body, ["ab"]);
+    assertEquals(body, webCodec.encode(["ab"]));
     assertEquals(accept, "text/event-stream");
   } finally {
     await shutdown();
@@ -280,28 +285,32 @@ test("web: execStream throws when a failing resolver is delivered as an error ev
 });
 
 test("web: handleWeb runs a GET query from JsonURL args in the URL", async () => {
-  const request = new Request(`http://localhost/api/Graph.aQuery?${stringifyJsonURL(["foo", 3])}`);
+  const request = new Request(
+    `http://localhost/api/Graph.aQuery?${stringifyJsonURL(webCodec.encode(["foo", 3]))}`,
+  );
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 200);
-  assertEquals(await response.json(), { todoName: "foo", done: true });
+  assertEquals(await response.json(), webCodec.encode({ todoName: "foo", done: true }));
 });
 
-test("web: handleWeb runs a POST query from a JSON args body", async () => {
+test("web: handleWeb runs a POST mutation from a JSON args body", async () => {
   const request = new Request("http://localhost/api/Graph.aMutation", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(["keep"]),
+    body: JSON.stringify(webCodec.encode(["keep"])),
   });
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 200);
-  assertEquals(await response.json(), true);
+  assertEquals(await response.json(), webCodec.encode(true));
 });
 
 test("web: handleWeb rejects non-array GET args with a 400", async () => {
-  const request = new Request("http://localhost/api/Graph.aQuery?notanarray");
+  const request = new Request(
+    `http://localhost/api/Graph.aQuery?${stringifyJsonURL(webCodec.encode("notanarray"))}`,
+  );
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 400);
-  assertEquals(await response.json(), {
+  assertEquals(await readWebJson(response), {
     message: "Query args in the URL must be an array",
   });
 });
@@ -317,11 +326,11 @@ test("web: handleWeb rejects a malformed JSON body with a 400", async () => {
 
 test("web: handleWeb returns 400 for invalid arguments (client error)", async () => {
   const request = new Request(
-    `http://localhost/api/Graph.aQuery?${stringifyJsonURL(["only-one"])}`,
+    `http://localhost/api/Graph.aQuery?${stringifyJsonURL(webCodec.encode(["only-one"]))}`,
   );
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 400);
-  assertEquals(await response.json(), {
+  assertEquals(await readWebJson(response), {
     message: "Invalid arguments passed to root.Graph.aQuery",
   });
 });
@@ -339,20 +348,22 @@ test("web: handleWeb returns 500 for a failing resolver (server error)", async (
   const request = new Request("http://localhost/api/Graph.aMutation", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(["x"]),
+    body: JSON.stringify(webCodec.encode(["x"])),
   });
   const response = await handleWeb(failingEngine, request, {
     basePath: "/api",
   });
   assertEquals(response.status, 500);
-  assertEquals(await response.json(), { message: "boom-json" });
+  assertEquals(await readWebJson(response), { message: "boom-json" });
 });
 
 test("web: handleWeb decodes the endpoint path from the full pathname", async () => {
-  const request = new Request(`http://localhost/Graph.aQuery?${stringifyJsonURL(["root", 1])}`);
+  const request = new Request(
+    `http://localhost/Graph.aQuery?${stringifyJsonURL(webCodec.encode(["root", 1]))}`,
+  );
   const response = await handleWeb(engine, request);
   assertEquals(response.status, 200);
-  assertEquals(await response.json(), { todoName: "root", done: true });
+  assertEquals(await readWebJson(response), { todoName: "root", done: true });
 });
 
 test("web: handleWeb streams SSE responses to text/event-stream requests", async () => {
@@ -362,7 +373,7 @@ test("web: handleWeb streams SSE responses to text/event-stream requests", async
       "Content-Type": "application/json",
       Accept: "text/event-stream",
     },
-    body: JSON.stringify(["ab"]),
+    body: JSON.stringify(webCodec.encode(["ab"])),
   });
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 200);
@@ -370,9 +381,9 @@ test("web: handleWeb streams SSE responses to text/event-stream requests", async
 
   const text = await response.text();
   assertStringIncludes(text, "event: message");
-  assertStringIncludes(text, "data: 2");
-  assertStringIncludes(text, "data: 3");
-  assertStringIncludes(text, "data: 4");
+  assertStringIncludes(text, `data: ${JSON.stringify(webCodec.encode(2))}`);
+  assertStringIncludes(text, `data: ${JSON.stringify(webCodec.encode(3))}`);
+  assertStringIncludes(text, `data: ${JSON.stringify(webCodec.encode(4))}`);
 });
 
 test("web: handleWeb passes extendsCtx to engine.run", async () => {
@@ -523,14 +534,73 @@ test("web: handleWeb decodes the wrapped body and encodes the wrapped result", a
   assertEquals(await response.json(), { wrapped: true });
 });
 
-test("web: handleWeb without a codec still uses plain JSON", async () => {
-  const { base, shutdown } = await startServer();
+test("web: handleWeb and client default to webCodec", async () => {
+  let body: unknown;
+  const { base, shutdown } = await startServer(async (request) => {
+    body = await request.clone().json();
+    return await handleWeb(engine, request, { basePath: "/api" });
+  });
   try {
     const q = client.Graph.aMutation("keep");
     const result = await execMutation(q, base);
     assertEquals(result, true);
+    assertEquals(body, webCodec.encode(["keep"]));
   } finally {
     await shutdown();
+  }
+});
+
+test("web: default webCodec round-trips Date, BigInt, URL and RegExp", async () => {
+  interface RichValue {
+    date: Date;
+    count: bigint;
+    url: URL;
+    pattern: RegExp;
+  }
+  interface RichGraph {
+    echo: (value: RichValue) => QueryResult<RichValue>;
+  }
+  const richGraph = parse<{ Graph: RichGraph }>(
+    `
+    import type { QueryResult } from "@dldc/ts-api/transports/web/types";
+    export interface RichValue {
+      date: Date;
+      count: BigInt;
+      url: URL;
+      pattern: RegExp;
+    }
+    export interface Graph {
+      echo: (value: RichValue) => QueryResult<RichValue>;
+    }
+  `,
+    { builtins: createBuiltins({ ...webBuiltins }) },
+  );
+  const richEngine = createEngine({
+    graph: richGraph,
+    entries: ["Graph"],
+    resolvers: [queryResolver(richGraph.Graph.echo, (_ctx, [value]) => value)],
+  });
+  const server = await serve((request) => handleWeb(richEngine, request, { basePath: "/api" }));
+  const base = `http://127.0.0.1:${server.port}/api`;
+  try {
+    const richClient = query<{ Graph: RichGraph }>();
+    const value: RichValue = {
+      date: new Date("2024-01-15T00:00:00.000Z"),
+      count: 12345678901234567890n,
+      url: new URL("https://example.com/path?x=1"),
+      pattern: /ab+c/gi,
+    };
+    const result = await execQuery(richClient.Graph.echo(value), base);
+    assertEquals(result.date instanceof Date, true);
+    assertEquals(result.date.toISOString(), value.date.toISOString());
+    assertEquals(result.count, value.count);
+    assertEquals(result.url instanceof URL, true);
+    assertEquals(result.url.href, value.url.href);
+    assertEquals(result.pattern instanceof RegExp, true);
+    assertEquals(result.pattern.source, value.pattern.source);
+    assertEquals(result.pattern.flags, value.pattern.flags);
+  } finally {
+    await server.shutdown();
   }
 });
 
@@ -538,7 +608,7 @@ test("web: handleWeb rejects GET on a mutation", async () => {
   const request = new Request(`http://localhost/api/Graph.aMutation?${stringifyJsonURL(["x"])}`);
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 405);
-  assertEquals(await response.json(), {
+  assertEquals(await readWebJson(response), {
     message: "MutationResult endpoints only accept POST requests",
   });
 });
@@ -547,7 +617,7 @@ test("web: handleWeb rejects GET on a stream", async () => {
   const request = new Request("http://localhost/api/Graph.aStream");
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 405);
-  assertEquals(await response.json(), {
+  assertEquals(await readWebJson(response), {
     message: "StreamResult endpoints only accept POST requests",
   });
 });
@@ -568,7 +638,7 @@ test("web: handleWeb rejects streaming a non-stream endpoint", async () => {
     });
     const response = await handleWeb(engine, request, { basePath: "/api" });
     assertEquals(response.status, 406, `expected 406 for ${path}`);
-    assertEquals(await response.json(), {
+    assertEquals(await readWebJson(response), {
       message: "Only StreamResult endpoints can be streamed",
     });
   }
@@ -578,11 +648,11 @@ test("web: handleWeb requires Accept: text/event-stream on a stream", async () =
   const request = new Request("http://localhost/api/Graph.aStream", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(["ab"]),
+    body: JSON.stringify(webCodec.encode(["ab"])),
   });
   const response = await handleWeb(engine, request, { basePath: "/api" });
   assertEquals(response.status, 406);
-  assertEquals(await response.json(), {
+  assertEquals(await readWebJson(response), {
     message: "StreamResult endpoints must be called with Accept: text/event-stream",
   });
 });
@@ -590,7 +660,9 @@ test("web: handleWeb requires Accept: text/event-stream on a stream", async () =
 test("web: handleWeb accepts the valid combinations", async () => {
   const getQuery = await handleWeb(
     engine,
-    new Request(`http://localhost/api/Graph.aQuery?${stringifyJsonURL(["foo", 1])}`),
+    new Request(
+      `http://localhost/api/Graph.aQuery?${stringifyJsonURL(webCodec.encode(["foo", 1]))}`,
+    ),
     { basePath: "/api" },
   );
   assertEquals(getQuery.status, 200);
@@ -600,7 +672,7 @@ test("web: handleWeb accepts the valid combinations", async () => {
     new Request("http://localhost/api/Graph.aQuery", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(["foo", 1]),
+      body: JSON.stringify(webCodec.encode(["foo", 1])),
     }),
     { basePath: "/api" },
   );
@@ -611,7 +683,7 @@ test("web: handleWeb accepts the valid combinations", async () => {
     new Request("http://localhost/api/Graph.aMutation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(["keep"]),
+      body: JSON.stringify(webCodec.encode(["keep"])),
     }),
     { basePath: "/api" },
   );
@@ -625,7 +697,7 @@ test("web: handleWeb accepts the valid combinations", async () => {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
       },
-      body: JSON.stringify(["ab"]),
+      body: JSON.stringify(webCodec.encode(["ab"])),
     }),
     { basePath: "/api" },
   );
@@ -716,23 +788,25 @@ test("web: queryResolver / mutationResolver / streamResolver", async () => {
 
   const queryResponse = await handleWeb(
     engine,
-    new Request(`http://localhost/api/Graph.aQuery?${stringifyJsonURL(["foo", 1])}`),
+    new Request(
+      `http://localhost/api/Graph.aQuery?${stringifyJsonURL(webCodec.encode(["foo", 1]))}`,
+    ),
     { basePath: "/api" },
   );
   assertEquals(queryResponse.status, 200);
-  assertEquals(await queryResponse.json(), { todoName: "foo", done: true });
+  assertEquals(await readWebJson(queryResponse), { todoName: "foo", done: true });
 
   const mutationResponse = await handleWeb(
     engine,
     new Request("http://localhost/api/Graph.aMutation", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(["keep"]),
+      body: JSON.stringify(webCodec.encode(["keep"])),
     }),
     { basePath: "/api" },
   );
   assertEquals(mutationResponse.status, 200);
-  assertEquals(await mutationResponse.json(), true);
+  assertEquals(await readWebJson(mutationResponse), true);
 
   const streamResponse = await handleWeb(
     engine,
@@ -742,13 +816,13 @@ test("web: queryResolver / mutationResolver / streamResolver", async () => {
         "Content-Type": "application/json",
         Accept: "text/event-stream",
       },
-      body: JSON.stringify(["ab"]),
+      body: JSON.stringify(webCodec.encode(["ab"])),
     }),
     { basePath: "/api" },
   );
   assertEquals(streamResponse.status, 200);
   const values: unknown[] = [];
-  for await (const value of readSSE(streamResponse)) {
+  for await (const value of readSSE(streamResponse, (value) => webCodec.decode(value))) {
     values.push(value);
   }
   assertEquals(values, [2, 3, 4]);

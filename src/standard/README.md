@@ -189,10 +189,11 @@ const client = await createStandardClient(baseUrl, {
 });
 ```
 
-For web/http/sse, pass an explicit
+For `web`, `webCodec` is already the default; pass the same
 `createWebCodec({ customTypes: [pointCustomType] })` instance (or equivalent)
-to both sides. The standard server caches its derived codec per engine and
-`customTypes` array identity.
+explicitly on both sides when adding custom types. For `http` and `sse`, pass
+an explicit web codec on both sides when you need non-JSON values. The standard
+server caches its derived codec per engine and `customTypes` array identity.
 
 Pass an explicit `codec` to `handleStandard` to advertise a different codec,
 for example `jsonCodec` or `createWebCodec({ customTypes: [pointCustomType] })`.
