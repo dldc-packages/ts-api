@@ -26,7 +26,7 @@ and the strict web custom types (`standardZenjsonTypes`, an alias of
   `@dldc/ts-api/standard/types`). Clients reject unknown versions with
   `Unsupported standard protocol version ...`.
 - **`codec`** is the codec name for endpoint calls, not for the discovery
-  document: `"web"` by default, `"json"`, or a custom name.
+  document: `"web"` by default or `"json"`.
 - **`api`** is the `ApiTree` from `extractApi(graph, engine.entries)`:
   entries, endpoints, arguments, return types, comments and type declarations.
   Generic arguments are preserved in `params`; builtins appear as
@@ -97,10 +97,10 @@ async function handler(request: Request): Promise<Response> {
   request-scoped context.
 - **`maxBodyBytes`** / **`maxUrlLength`** — forwarded to `handleWeb` (413/414;
   defaults 1 MiB and 8192 characters).
-- **`codec`** — a named `TNamedCodec` for endpoint calls; its `name` is
-  advertised in discovery. If omitted, the server derives
-  `createWebCodec({ temporal, customTypes })` (strict web defaults plus any
-  explicit descriptors).
+- **`codec`** — a `TStandardCodec` for endpoint calls; its `name` must be
+  `"web"` or `"json"` and is advertised in discovery. If omitted, the server
+  derives `createWebCodec({ temporal, customTypes })` (strict web defaults plus
+  any explicit descriptors).
 - **`customTypes`** — extra `TCustomTypeDescriptor` descriptors enabled by the
   derived `"web"` codec (ignored when an explicit `codec` is supplied).
 - **`temporal`** — optional `TTemporalNamespace` for restoring `Temporal.*`
@@ -195,12 +195,15 @@ explicitly on both sides when adding custom types. For `http` and `sse`, pass
 an explicit web codec on both sides when you need non-JSON values. The standard
 server caches its derived codec per engine and `customTypes` array identity.
 
-Pass an explicit `codec` to `handleStandard` to advertise a different codec,
-for example `jsonCodec` or `createWebCodec({ customTypes: [pointCustomType] })`.
-A custom codec can be any `TNamedCodec`; clients supply it by advertised name
-via `options.codecs`. The discovery document stays plain JSON even for custom
-codecs; only endpoint requests/responses use the codec. Error responses use the
-same codec when encodable, falling back to minimal safe JSON.
+Pass an explicit `codec` to `handleStandard` to use `jsonCodec` or a
+configured web codec, for example
+`createWebCodec({ customTypes: [pointCustomType] })`. Discovery only advertises
+the closed codec enum `"web" | "json"`; codec names outside that set are
+rejected. To use a custom implementation under one of those names, pass it as
+`codec` on the server and override the matching `options.codecs.web` or
+`options.codecs.json` on the client. The discovery document stays plain JSON;
+only endpoint requests/responses use the codec. Error responses use the same
+codec when encodable, falling back to minimal safe JSON.
 
 ## Client
 
@@ -209,8 +212,9 @@ same codec when encodable, falling back to minimal safe JSON.
 `TStandardTypedClientOf` and `TStandardClientOptions`.
 
 - **`fetchDiscovery(baseUrl, init?)`** GETs `baseUrl`, validates
-  `protocolVersion === 1`, a non-empty `codec` string and the `api` tree, and
-  rejects unknown versions. Non-2xx responses and network failures throw
+  `protocolVersion === 1`, `codec` is `"web"` or `"json"`, and the `api` tree;
+  it rejects unknown versions and other codec names. Non-2xx responses and
+  network failures throw
   `TransportError` with `status`, `body`, `code` and `message`.
 - **`createStandardClient(baseUrl, options?)`** fetches discovery, resolves
   the advertised codec automatically and returns a client in one of two modes.
@@ -276,10 +280,9 @@ for await (const value of client.stream<number>(
 
 `TStandardClientOptions`:
 
-- **`codecs`** — `{ [name]: TNamedCodec | TWebCodec }` overrides `"web"` /
-  `"json"` or supplies custom codecs advertised by the server. A custom codec's
-  implementation cannot travel in discovery; an unsupplied unknown name throws
-  `Unsupported codec "<name>"`.
+- **`codecs`** — `{ web?, json? }` overrides the `"web"` or `"json"` codec
+  implementation. Discovery only advertises those two names; any other name is
+  rejected as unsupported.
 - **`temporal`** — Temporal namespace for the auto-built `"web"` codec.
 - **`customTypes`** — extra custom type descriptors for the auto-built `"web"`
   codec.
@@ -292,8 +295,8 @@ for await (const value of client.stream<number>(
 
 Codec resolution: `"web"` uses `options.codecs.web` or
 `createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`; `"json"` uses
-`options.codecs.json` or `jsonCodec`; any other name requires
-`options.codecs[name]`. Endpoint kinds come from the fixed `WEB_MARKER_KINDS`
+`options.codecs.json` or `jsonCodec`. The discovery `codec` is restricted to
+`"web" | "json"` and other names are rejected. Endpoint kinds come from the fixed `WEB_MARKER_KINDS`
 mapping (and from Graph markers at compile time in static mode), not from
 discovery or builtin metadata. `exec` rejects stream endpoints with a hint to
 use `stream()`. Client-side codec decode is strict; full schema validation
@@ -318,4 +321,4 @@ codec name and API graph, not the ts-api package version.
 | `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
 | `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardTypedClient`, `TStandardTypedClientOf`, `TStandardClientOptions` |
 | `@dldc/ts-api/standard/codecs` | `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, codec API re-exports, custom type helpers/types |
-| `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TNamedCodec`, `TStandardDiscovery` |
+| `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TNamedCodec`, `TStandardCodecName`, `TStandardCodec`, `TStandardDiscovery` |

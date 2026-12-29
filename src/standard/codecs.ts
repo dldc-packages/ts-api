@@ -1,12 +1,8 @@
 import { jsonCodec } from "../codecs/json/mod.ts";
-import {
-  webCodec,
-  webCustomTypes,
-  type TNamedCodec,
-  type TWebCustomType,
-} from "../codecs/web/mod.ts";
+import { webCodec, webCustomTypes, type TWebCustomType } from "../codecs/web/mod.ts";
+import type { TStandardCodec, TStandardCodecName } from "./types.ts";
 
-export const standardCodecs: Readonly<Record<"web" | "json", TNamedCodec>> = Object.freeze({
+export const standardCodecs: Readonly<Record<TStandardCodecName, TStandardCodec>> = Object.freeze({
   web: webCodec,
   json: jsonCodec,
 });

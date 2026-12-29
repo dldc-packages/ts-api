@@ -21,7 +21,7 @@ import {
   streamResolver,
 } from "@dldc/ts-api/transports/web/resolvers";
 import type { QueryResult, StreamResult } from "@dldc/ts-api/transports/web/types";
-import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
+import { assertEquals, assertRejects, assertStringIncludes, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
 import {
@@ -389,15 +389,22 @@ test("standard: discovery supports trailing slash, root mount and rejects non-GE
   }
 });
 
-test("standard: createStandardDiscovery supports codec override", () => {
+test("standard: createStandardDiscovery supports closed codec names", () => {
   const jsonDiscovery = createStandardDiscovery(engine, { codec: jsonCodec });
   assertEquals(jsonDiscovery.codec, "json");
   assertEquals(Object.keys(jsonDiscovery).sort(), ["api", "codec", "protocolVersion"]);
 
-  const explicitCodec = createWebCodec({ name: "custom-web", customTypes: [pointCustomType] });
+  const explicitCodec = createWebCodec({ customTypes: [pointCustomType] });
   const explicitDiscovery = createStandardDiscovery(engine, { codec: explicitCodec });
-  assertEquals(explicitDiscovery.codec, "custom-web");
+  assertEquals(explicitDiscovery.codec, "web");
   assertEquals(Object.keys(explicitDiscovery).sort(), ["api", "codec", "protocolVersion"]);
+
+  const customNamed = createWebCodec({ name: "custom-web", customTypes: [pointCustomType] });
+  assertThrows(
+    () => createStandardDiscovery(engine, { codec: customNamed as never }),
+    Error,
+    'Unsupported codec "custom-web" (expected "web" or "json")',
+  );
 });
 
 test("standard: client executes query, mutation and stream endpoints", async () => {
@@ -647,34 +654,17 @@ test("standard: derived customTypes option works with explicit client custom typ
   }
 });
 
-test("standard: custom codec advertised by name works with client codecs override", async () => {
-  const wrappedCodec = {
-    name: "wrapped",
-    encode: (value: unknown) => ({ wrapped: value }),
-    decode: (value: unknown) => (value as { wrapped?: unknown }).wrapped,
-  };
-  const { base, shutdown } = await startStandardServer({
-    basePath: "/api",
-    codec: wrappedCodec,
-  });
-  try {
-    const discovery = await fetchDiscovery(base);
-    assertEquals(discovery.codec, "wrapped");
-    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
-
-    const err = await assertRejects(() => createStandardClient(base));
-    assertStringIncludes((err as Error).message, 'Unsupported codec "wrapped"');
-
-    const client = await createStandardClient(base, {
-      codecs: { wrapped: wrappedCodec },
-    });
-    assertEquals(await client.exec(["Graph", "aQuery"], ["foo", 1]), {
-      todoName: "foo",
-      done: true,
-    });
-  } finally {
-    await shutdown();
-  }
+test("standard: handleStandard rejects codec names outside web and json", async () => {
+  const wrappedCodec = createWebCodec({ name: "wrapped" });
+  await assertRejects(
+    () =>
+      handleStandard(engine, new Request("http://localhost/api"), {
+        basePath: "/api",
+        codec: wrappedCodec as never,
+      }),
+    Error,
+    'Unsupported codec "wrapped" (expected "web" or "json")',
+  );
 });
 
 test("standard: fetchDiscovery validates protocol version and document structure", async () => {
@@ -745,11 +735,14 @@ test("standard: discovery accepts unknown extra fields for forward compatibility
   }
 });
 
-test("standard: client rejects unsupported codecs", async () => {
+test("standard: client rejects codec names outside web and json", async () => {
   const unsupportedCodec = await startDocServer(baseDiscovery({ codec: "custom-unknown" }));
   try {
     const err = await assertRejects(() => createStandardClient(unsupportedCodec.base));
-    assertStringIncludes((err as Error).message, 'Unsupported codec "custom-unknown"');
+    assertStringIncludes(
+      (err as Error).message,
+      'Unsupported codec "custom-unknown" (expected "web" or "json")',
+    );
   } finally {
     await unsupportedCodec.shutdown();
   }
@@ -859,9 +852,8 @@ test("standard: json codec is permissive identity", async () => {
   }
 });
 
-test("standard: explicit codec is advertised by name without graph coverage checks", async () => {
+test("standard: explicit codec override keeps a closed advertised name without graph coverage checks", async () => {
   const limitedCodec = createWebCodec({
-    name: "limited",
     includeDefaults: false,
     customTypes: [dateCustomType],
   });
@@ -871,14 +863,11 @@ test("standard: explicit codec is advertised by name without graph coverage chec
   );
   try {
     const discovery = await fetchDiscovery(base);
-    assertEquals(discovery.codec, "limited");
+    assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    const unknownCodec = await assertRejects(() => createStandardClient(base));
-    assertStringIncludes((unknownCodec as Error).message, 'Unsupported codec "limited"');
-
     const client = await createStandardClient(base, {
-      codecs: { limited: limitedCodec },
+      codecs: { web: limitedCodec },
     });
     assertEquals(await client.exec<string>(["Graph", "negativeString"], ["-1"]), "-1");
   } finally {

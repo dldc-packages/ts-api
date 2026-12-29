@@ -20,7 +20,11 @@ import {
   type TTemporalNamespace,
   type TWebCustomTypeInput,
 } from "../codecs/web/mod.ts";
-import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
+import {
+  STANDARD_PROTOCOL_VERSION,
+  type TStandardCodecName,
+  type TStandardDiscovery,
+} from "./types.ts";
 
 export async function fetchDiscovery(
   baseUrl: string,
@@ -63,6 +67,9 @@ function parseDiscovery(value: unknown): TStandardDiscovery {
   if (typeof value.codec !== "string" || value.codec.trim().length === 0) {
     throw new Error("Invalid standard discovery document: codec must be a non-empty string");
   }
+  if (value.codec !== "web" && value.codec !== "json") {
+    throw new Error(`Unsupported codec "${value.codec}" (expected "web" or "json")`);
+  }
   if (
     !isRecord(value.api) ||
     !Array.isArray(value.api.entries) ||
@@ -83,7 +90,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export interface TStandardClientOptions {
-  codecs?: Readonly<Record<string, TNamedCodec | TWebCodec>>;
+  codecs?: Readonly<Partial<Record<TStandardCodecName, TNamedCodec | TWebCodec>>>;
   temporal?: TTemporalNamespace;
   customTypes?: readonly TWebCustomTypeInput[];
   init?: RequestInit;
@@ -207,18 +214,11 @@ function resolveClientCodec(
       maxNodes: options.maxNodes,
     });
   }
-  if (advertised === "json") {
-    const override = options.codecs?.json;
-    if (override) {
-      return override;
-    }
-    return jsonCodec;
+  const override = options.codecs?.json;
+  if (override) {
+    return override;
   }
-  const custom = options.codecs?.[advertised];
-  if (!custom) {
-    throw new Error(`Unsupported codec "${advertised}"`);
-  }
-  return custom;
+  return jsonCodec;
 }
 
 function toQuery<R>(path: string[], args: unknown[]): TQuery<R> {

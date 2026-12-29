@@ -918,7 +918,8 @@ async function handler(req: Request): Promise<Response> {
 
 `handleStandard(engine, request, options)` accepts the `handleWeb` options plus
 `temporal` and `customTypes` for the derived default `"web"` codec, and
-`codec` to advertise a different named codec. Discovery is returned for
+`codec` to use `jsonCodec` or a configured web/json-named codec (`"web"` or
+`"json"`). Discovery is returned for
 `GET /api` or `GET /api/`; other methods on that URL return `405` with
 `Allow: GET`. `createStandardDiscovery(engine, options?)` returns the discovery
 document directly.
@@ -935,8 +936,8 @@ The protocol v1 discovery document is minimal and always plain JSON:
 
 - `protocolVersion` is `STANDARD_PROTOCOL_VERSION` (`1` from
   `@dldc/ts-api/standard/types`); clients reject unknown versions.
-- `codec` is the codec name for endpoint calls (`"web"` by default, `"json"`,
-  or a custom name). It does not apply to the discovery document itself.
+- `codec` is the codec name for endpoint calls (`"web"` by default, or
+  `"json"`). It does not apply to the discovery document itself.
 - `api` is the `ApiTree` produced by `extractApi(graph, engine.entries)`.
 
 Endpoint marker kinds and the standard web custom types are fixed by the
@@ -996,18 +997,19 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 
 `createStandardClient` options (`TStandardClientOptions`):
 
-- `codecs` — implementations keyed by advertised name, overriding `"web"` /
-  `"json"` or supplying a custom codec.
+- `codecs` — implementations keyed by advertised name, overriding `"web"`
+  or `"json"`.
 - `temporal`, `customTypes`, `maxDepth`, `maxNodes` — used when auto-building
   the `"web"` codec.
 - `init` — fetch options for the discovery request.
 
 Codec resolution: `"web"` uses `codecs.web` or
 `createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`; `"json"` uses
-`codecs.json` or `jsonCodec`; any other name requires `codecs[name]`, otherwise
-creation throws `Unsupported codec "<name>"`. On the server, `handleStandard`
-derives the default `"web"` codec from the web custom types plus `customTypes`
-(explicit `codec` overrides it). `exec` chooses GET/POST for queries and POST for
+`codecs.json` or `jsonCodec`. Discovery only advertises the `"web" | "json"`
+codec enum; any other name is rejected as unsupported, and an explicit server
+`codec` must use one of those names. On the server, `handleStandard` derives the
+default `"web"` codec from the web custom types plus `customTypes` (explicit
+`codec` overrides it). `exec` chooses GET/POST for queries and POST for
 mutations; `stream` uses SSE. Server errors surface as `TransportError` with
 `status`, `body`, `code` and `message`. The discovery URL exposes the full API
 description, so protect it at the HTTP layer if it should not be public.

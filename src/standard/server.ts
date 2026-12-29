@@ -7,23 +7,28 @@ import {
   type TTemporalNamespace,
   type TWebCustomTypeInput,
 } from "../codecs/web/mod.ts";
-import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
+import {
+  STANDARD_PROTOCOL_VERSION,
+  type TStandardCodec,
+  type TStandardCodecName,
+  type TStandardDiscovery,
+} from "./types.ts";
 
 export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec"> {
-  codec?: TNamedCodec;
+  codec?: TStandardCodec;
   temporal?: TTemporalNamespace;
   customTypes?: readonly TWebCustomTypeInput[];
 }
 
 interface TCustomTypeCodecCache {
-  defaultCodec?: TNamedCodec;
-  temporalCodecs?: WeakMap<object, TNamedCodec>;
+  defaultCodec?: TStandardCodec;
+  temporalCodecs?: WeakMap<object, TStandardCodec>;
 }
 
 interface TEngineCache {
   api?: ApiTree;
-  defaultCodec?: TNamedCodec;
-  temporalCodecs?: WeakMap<object, TNamedCodec>;
+  defaultCodec?: TStandardCodec;
+  temporalCodecs?: WeakMap<object, TStandardCodec>;
   customTypeCodecs?: WeakMap<readonly TWebCustomTypeInput[], TCustomTypeCodecCache>;
   discoveryByCodec?: WeakMap<object, TStandardDiscovery>;
 }
@@ -47,11 +52,22 @@ function getApiTree(engine: TEngine): ApiTree {
   return cache.api;
 }
 
+function isStandardCodecName(name: string): name is TStandardCodecName {
+  return name === "web" || name === "json";
+}
+
+function assertStandardCodec(codec: TNamedCodec): TStandardCodec {
+  if (isStandardCodecName(codec.name)) {
+    return codec as TStandardCodec;
+  }
+  throw new Error(`Unsupported codec "${codec.name}" (expected "web" or "json")`);
+}
+
 function getDerivedCodec(
   engine: TEngine,
   temporal?: TTemporalNamespace,
   customTypes?: readonly TWebCustomTypeInput[],
-): TNamedCodec {
+): TStandardCodec {
   const cache = cacheFor(engine);
   if (customTypes !== undefined) {
     if (!cache.customTypeCodecs) {
@@ -102,7 +118,7 @@ function getDerivedCodec(
   return createWebCodec({ temporal });
 }
 
-function buildDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDiscovery {
+function buildDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDiscovery {
   return {
     protocolVersion: STANDARD_PROTOCOL_VERSION,
     codec: codec.name,
@@ -110,7 +126,7 @@ function buildDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDiscovery
   };
 }
 
-function getCachedDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDiscovery {
+function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDiscovery {
   const cache = cacheFor(engine);
   if (!cache.discoveryByCodec) {
     cache.discoveryByCodec = new WeakMap();
@@ -126,10 +142,10 @@ function getCachedDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDisco
 export function createStandardDiscovery(
   engine: TEngine,
   options: {
-    codec?: TNamedCodec;
+    codec?: TStandardCodec;
   } = {},
 ): TStandardDiscovery {
-  const codec = options.codec ?? getDerivedCodec(engine);
+  const codec = assertStandardCodec(options.codec ?? getDerivedCodec(engine));
   return getCachedDiscovery(engine, codec);
 }
 
@@ -138,7 +154,9 @@ export async function handleStandard(
   request: Request,
   options: TStandardHandleOptions = {},
 ): Promise<Response> {
-  const codec = options.codec ?? getDerivedCodec(engine, options.temporal, options.customTypes);
+  const codec = assertStandardCodec(
+    options.codec ?? getDerivedCodec(engine, options.temporal, options.customTypes),
+  );
 
   if (isDiscoveryPath(new URL(request.url), options.basePath)) {
     if (request.method !== "GET") {

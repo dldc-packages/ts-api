@@ -20,8 +20,8 @@ export interface TNamedCodec extends TCodec {
 
 export type TWebCustomTypeInput = TCustomTypeDescriptor<any, any> | ICustomType<any, any>;
 
-export interface TWebCodecOptions {
-  name?: string;
+export interface TWebCodecOptions<Name extends string = string> {
+  name?: Name;
   temporal?: TTemporalNamespace;
   customTypes?: readonly TWebCustomTypeInput[];
   includeDefaults?: boolean;
@@ -60,7 +60,9 @@ function addType(
   );
 }
 
-export function createWebCodec(options: TWebCodecOptions = {}): TNamedCodec & TZenjsonCodec {
+export function createWebCodec<Name extends string = "web">(
+  options: TWebCodecOptions<Name> = {},
+): TNamedCodec & TZenjsonCodec & { readonly name: Name } {
   const registry = new Map<string, TRegisteredCustomType>();
   const temporalType =
     options.temporal !== undefined
@@ -131,10 +133,10 @@ export function createWebCodec(options: TWebCodecOptions = {}): TNamedCodec & TZ
     maxDepth: options.maxDepth,
     maxNodes: options.maxNodes,
   });
-  return { ...codec, name };
+  return { ...codec, name: name as Name };
 }
 
-export const webCodec: TNamedCodec & TZenjsonCodec = createWebCodec();
+export const webCodec: TNamedCodec & TZenjsonCodec & { readonly name: "web" } = createWebCodec();
 
 export {
   bigintCustomType,
