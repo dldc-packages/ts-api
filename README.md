@@ -582,21 +582,20 @@ try {
 
 ## Transport and encoding
 
-ts-api's core is transport-agnostic and does not serialize values itself. The
+### On top of the core
+
+On top of the core (`parse`, `createEngine`, `builtins`), ts-api provides
+optional layers that can be used independently:
+
+- **Transports** — ease sending and receiving queries and results over HTTP.
+- **Codecs** — transform values and allow you to use non-JSON data over HTTP.
+- **Standard presets** — combine the `web` transport, the strict `"web"` codec,
+  validation-only `standardBuiltins` and discovery into a ready-to-use setup.
+
+The core itself is transport-agnostic and does not serialize values itself. The
 client produces a `TQuery<R>` which you turn into `{ path, args }` with
 `queryToObject`; `engine.run` accepts `{ path, args }` and returns a plain
-value. The layers are separate:
-
-1. **Core** (`@dldc/ts-api/server`): schema parsing, validation-only builtins,
-   graph and engine. No dependency on codecs or transports.
-2. **Codecs**: the `encode`/`decode` boundary, with independent subpaths
-   `@dldc/ts-api/codecs/{json,web,zenjson}`.
-3. **Transports** (`@dldc/ts-api/transports/{http,sse,web}`): message framing,
-   routing and optional codecs. The `web` transport also owns the fixed
-   `WEB_MARKER_KINDS` mapping and the web builtin preset.
-4. **Standard** (`@dldc/ts-api/standard`): a preset combining the web transport,
-   the strict `"web"` codec, validation-only `standardBuiltins` and the
-   protocol v1 discovery route.
+value.
 
 > **Security:** ts-api validates the structure of incoming `args` against your
 > schema, but does not impose payload-size, rate or path-length limits itself.
