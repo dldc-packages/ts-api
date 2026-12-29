@@ -1674,44 +1674,47 @@ descriptors are passed via `customTypes` to `createWebCodec` /
 `handleStandard`, and `createBuiltins` also lets you remove an entry with
 `Name: null` or override it by name.
 
-Client side there are two options, depending on whether the API's `Graph` type
-is known ahead of time:
+Client side, `createStandardClient` can be used in two modes, depending on
+whether the API's `Graph` type is known ahead of time.
 
-**Static typed client (Graph known ahead of time)** — use the web transport's
-typed helpers with the canonical `webCodec`; no discovery request is needed:
+**Static typed client (Graph known ahead of time)** — pass the Graph type as a
+type argument. It still fetches `GET <baseUrl>` discovery and automatically
+resolves the advertised codec (no `webCodec` or codec selection needed), then
+returns one fully typed method per endpoint: `Promise<Result>` for
+`QueryResult` / `MutationResult` endpoints and `AsyncIterable<Result>` for
+`StreamResult` endpoints:
 
 ```ts
-import { query } from "@dldc/ts-api/client";
-import { webCodec } from "@dldc/ts-api/codecs/web";
-import {
-  execMutation,
-  execQuery,
-  execStream,
-} from "@dldc/ts-api/transports/web/client";
+import { createStandardClient } from "@dldc/ts-api/standard/client";
 import type { Graph } from "./schema.ts";
 
-const client = query<{ Graph: Graph }>();
 const baseUrl = "https://api.example.com/api";
+const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
 
-const result = await execQuery(client.Graph.aQuery("foo", 123), baseUrl, undefined, webCodec);
-const mutationResult = await execMutation(
-  client.Graph.aMutation("id"),
-  baseUrl,
-  undefined,
-  webCodec,
-);
-for await (const value of execStream(client.Graph.aStream("topic"), baseUrl, undefined, webCodec)) {
-  console.log(value);
+// Query / mutation endpoints return Promise<Result>.
+const result = await client.Graph.aQuery("foo", 123); // string
+const mutationResult = await client.Graph.aMutation("id"); // boolean
+
+// Stream endpoints return AsyncIterable<Result>.
+for await (const value of client.Graph.aStream("topic")) {
+  console.log(value); // number
 }
 ```
 
-If the server uses a different codec, `temporal`, `customTypes` or limits, pass
-the matching codec instance as the fourth argument.
+The static client keeps `baseUrl`, `discovery`, and the dynamic `exec` /
+`stream` escape hatches. If the server uses a different codec, `temporal`,
+`customTypes` or limits, pass the matching options to `createStandardClient`
+(for example `{ customTypes: [pointCustomType] }` or `{ codecs: { name:
+codec } }`); the advertised codec name is still resolved automatically. The
+lower-level web transport helpers (`query<Types>()` + `execQuery` /
+`execMutation` / `execStream` with an explicit `webCodec`) remain available
+when you do not want a discovery request, but `createStandardClient<Types>` is
+the typed standard client mode.
 
-**Dynamic schema-less client (server/API known at runtime)** — `fetchDiscovery`
-reads and strictly validates the document, and `createStandardClient(baseUrl)`
-executes endpoints by raw path and args without importing the API's TypeScript
-types:
+**Dynamic schema-less client (server/API known at runtime)** — call
+`createStandardClient(baseUrl)` without a type argument. `fetchDiscovery`
+reads and strictly validates the document, and the returned client executes
+endpoints by raw path and args without importing the API's TypeScript types:
 
 ```ts
 import {
@@ -1736,8 +1739,8 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 }
 ```
 
-`createStandardClient` automatically resolves the codec advertised by the
-discovery document without a codec argument:
+Both modes fetch discovery and `createStandardClient` automatically resolves the
+codec advertised by the discovery document without a codec argument:
 
 - `"web"` uses `options.codecs.web` if supplied, otherwise
   `createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`.
@@ -1749,7 +1752,8 @@ discovery document without a codec argument:
 The dynamic client exposes `exec(path, args?, init?)` (query GET/POST or
 mutation POST, chosen from `apiEndpointKinds(discovery.api, WEB_MARKER_KINDS)`)
 and `stream(path, args?, init?)` (SSE), both using the resolved codec for
-arguments and results. Custom type descriptors for a custom server type are
+arguments and results. The static typed client exposes the same escape hatches
+plus one typed method per endpoint. Custom type descriptors for a custom server type are
 passed via `customTypes: [pointCustomType]`; a custom codec's implementation cannot be
 serialized in discovery, so pass it by name when creating the client:
 
@@ -1771,7 +1775,9 @@ Package subpaths: `@dldc/ts-api/codecs/json` (`jsonCodec`),
 custom type helpers/descriptors, `CodecErreur`),
 `@dldc/ts-api/codecs/zenjson` (`createZenjsonCodec`, `zenjsonCodec`,
 `CodecErreur`), `@dldc/ts-api/standard/server` (`handleStandard`,
-`createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`),
+`createStandardDiscovery`), `/client` (`fetchDiscovery`, `createStandardClient`,
+`TStandardClient`, `TStandardTypedClient`, `TStandardTypedClientOf`,
+`TStandardClientOptions`),
 `/codecs` (`standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, web
 codec and generic codec re-exports, `CodecErreur`, custom type helpers/types)
 and `/types` (`STANDARD_PROTOCOL_VERSION`, `TNamedCodec`, `TStandardDiscovery`).
@@ -1791,9 +1797,11 @@ pnpm example:family-planner
 
 The `pokedex` example shows the **standard preset**: `handleStandard` serves
 protocol v2 discovery alongside queries, mutations and SSE streams, the derived
-strict zenjson codec keeps `Date` values intact on both sides, and the
-ahead-of-time-known Graph uses the static typed web helpers with `webCodec`
-(server and client are separate files). Run it with:
+strict web codec keeps `Date` values intact on both sides, and the
+ahead-of-time-known Graph uses the static typed standard client
+(`createStandardClient<{ Graph: Graph }>`), which fetches discovery and
+resolves the advertised codec automatically (server and client are separate
+files). Run it with:
 
 ```sh
 pnpm example:pokedex

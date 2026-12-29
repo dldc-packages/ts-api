@@ -97,7 +97,7 @@ export interface Graph {
 
 Each endpoint's return wrapper is matched against the standard marker kinds
 (`QueryResult` → `"query"`, `MutationResult` → `"mutation"`, `StreamResult` →
-`"stream"`); the standard server and schema-less clients both use those fixed
+`"stream"`); the standard server and standard clients both use those fixed
 markers to choose GET/POST query, POST mutation or SSE stream handling.
 
 ## Server
@@ -364,55 +364,6 @@ back to minimal safe JSON.
 
 ## Client
 
-There are two ways to consume a standard server, depending on whether the API's
-`Graph` type is known ahead of time:
-
-### Static typed client (Graph known ahead of time)
-
-When you have the `Graph` type at compile time, use the web transport's typed
-helpers (`query<Types>()` + `execQuery` / `execMutation` / `execStream`) with the
-canonical `webCodec` (from `@dldc/ts-api/codecs/web`, also re-exported by the
-standard preset for compatibility). This gives full compile-time typing for
-arguments and results without a discovery request; each helper is constrained to
-its marker kind (`QueryResult`, `MutationResult`, `StreamResult`):
-
-```ts
-import { query } from "@dldc/ts-api/client";
-import { webCodec } from "@dldc/ts-api/codecs/web";
-import {
-  execMutation,
-  execQuery,
-  execStream,
-} from "@dldc/ts-api/transports/web/client";
-import type { Graph } from "./schema.ts";
-
-const baseUrl = "https://api.example.com/api";
-const client = query<{ Graph: Graph }>();
-
-// Query / mutation endpoints resolve to their typed result.
-const result = await execQuery(client.Graph.aQuery("foo", 123), baseUrl, undefined, webCodec);
-const changed = await execMutation(client.Graph.aMutation("id"), baseUrl, undefined, webCodec);
-
-// Stream endpoints return AsyncIterable<Result>.
-for await (const value of execStream(client.Graph.aStream("topic"), baseUrl, undefined, webCodec)) {
-  console.log(value);
-}
-```
-
-`webCodec` matches the standard server's derived default `"web"` codec. If
-the server is configured with `temporal`, `customTypes`, a different codec
-(`jsonCodec`, a custom named codec) or different limits, pass the matching
-codec instance (for example `createWebCodec({ temporal, customTypes })`)
-as the fourth argument to `execQuery` / `execMutation` / `execStream`. No
-discovery call is needed in static mode — the Graph type supplies argument and
-result types, and the marker names select query/mutation/stream helpers.
-
-Using the web transport helpers directly (instead of a separate static standard
-client) keeps one typed client implementation and avoids duplicating the web
-functions; the standard preset adds discovery and codec defaults on top.
-
-### Dynamic schema-less client (server/API known at runtime)
-
 `@dldc/ts-api/standard/client` exports:
 
 - **`fetchDiscovery(baseUrl, init?)`** — performs `GET baseUrl` and strictly
@@ -421,8 +372,66 @@ functions; the standard preset adds discovery and codec defaults on top.
   Non-2xx/network failures throw a `TransportError` with
   `status`/`body`/`code`/`message`.
 - **`createStandardClient(baseUrl, options?)`** — fetches discovery, resolves
-  the advertised codec and returns a schema-less client with raw `exec` /
-  `stream` methods keyed by endpoint path:
+  the advertised codec automatically, and returns a client. There are two
+  consumption modes, both using the same discovery document and codec
+  resolution.
+- **`TStandardClient`** — the dynamic schema-less client interface with raw
+  `exec` / `stream` methods keyed by endpoint path.
+- **`TStandardTypedClient<Types>`** — a standard client typed from a known
+  Graph type map at compile time, combining `TStandardClient` with
+  `TStandardTypedClientOf<Types>`.
+- **`TStandardTypedClientOf<T>`** — maps a Graph type to typed endpoint methods:
+  `Promise<Result>` for `QueryResult` / `MutationResult` endpoints and
+  `AsyncIterable<Result>` for `StreamResult` endpoints.
+- **`TStandardClientOptions`** — options shared by both modes.
+
+### Static typed client (Graph known ahead of time)
+
+When the API's Graph type is known at compile time, pass it as the type argument
+(`createStandardClient<{ Graph: Graph }>`). The client still fetches discovery
+and resolves the advertised codec automatically — the caller does not pass a
+codec. Every endpoint becomes a fully typed method: query and mutation
+endpoints return `Promise<Result>`, stream endpoints return
+`AsyncIterable<Result>`, and arguments/results are inferred from the schema.
+
+```ts
+import { createStandardClient } from "@dldc/ts-api/standard/client";
+import type { Graph } from "./schema.ts";
+
+const baseUrl = "https://api.example.com/api";
+const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
+
+// Query / mutation endpoints return Promise<Result>.
+const result = await client.Graph.aQuery("foo", 123); // string
+const changed = await client.Graph.aMutation("id"); // boolean
+
+// Stream endpoints return AsyncIterable<Result>.
+for await (const value of client.Graph.aStream("topic")) {
+  console.log(value); // number
+}
+```
+
+The static client also keeps `client.baseUrl`, `client.discovery`, and the
+dynamic `client.exec` / `client.stream` escape hatches. The `Graph` type can be
+the same schema interface used on the server (for example imported from
+`./schema.ts`); endpoint markers (`QueryResult`, `MutationResult`,
+`StreamResult`) determine whether a method returns a `Promise` or an
+`AsyncIterable`. If the server uses `temporal`, `customTypes`, a different codec
+or different limits, pass the matching options (`temporal`, `customTypes`,
+`codecs`, `maxDepth`, `maxNodes`) to `createStandardClient`; the advertised
+codec name is still resolved automatically.
+
+The lower-level web transport helpers (`query<Types>()` + `execQuery` /
+`execMutation` / `execStream` with an explicit `webCodec` from
+`@dldc/ts-api/codecs/web`) remain available when you do not want a discovery
+request, but `createStandardClient<Types>` is the typed standard client mode.
+
+### Dynamic schema-less client (server/API known at runtime)
+
+When the server is only known at runtime (or the client should not import the
+API types), call `createStandardClient(baseUrl, options?)` without a type
+argument. It returns a schema-less client with raw `exec` / `stream` methods
+keyed by endpoint path:
 
 ```ts
 import {
@@ -474,13 +483,13 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
   `Unsupported codec "<name>"`.
 
 Endpoint kinds are resolved from the fixed `WEB_MARKER_KINDS` mapping (and from
-the helper/marker type at compile time in static mode), not discovery metadata
+the Graph marker types at compile time in static mode), not discovery metadata
 or builtin metadata:
 
 - query (`QueryResult`) → GET with defensive AQF self-check and POST fallback.
 - mutation (`MutationResult`) → POST.
 - stream (`StreamResult`) → SSE; the dynamic `exec` rejects with a hint to use
-  `stream()`, while static mode calls `execStream` directly.
+  `stream()`, while the static typed method returns `AsyncIterable<Result>`.
 - marker kinds are fixed by the web transport and standard preset; custom
   markers are not configurable.
 
@@ -511,6 +520,6 @@ errors are `error` events decoded with the codec).
 | `@dldc/ts-api/codecs/web` | `webCodec`, `createWebCodec`, `webCustomTypes`, `TNamedCodec`, `TWebCodecOptions`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, `TWebCustomType`, web descriptors), `CodecErreur`, `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecErreur`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
 | `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
-| `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
+| `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardTypedClient`, `TStandardTypedClientOf`, `TStandardClientOptions` |
 | `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`), web codec re-exports (`webCodec`, `createWebCodec`, `webCustomTypes`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, web descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TNamedCodec`, `TStandardDiscovery` |

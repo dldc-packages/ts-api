@@ -1,6 +1,7 @@
 import { ARGS, PATH } from "../client/constants.ts";
 import type { TQuery } from "../client/query.types.ts";
 import type { ApiNode, ApiTree, ApiType } from "../server/extract.ts";
+import type { TTypesBase } from "../utils/types.ts";
 import { checkResponse } from "../transports/core/errors.ts";
 import { execMutation, execQuery, execStream } from "../transports/web/client.ts";
 import {
@@ -130,15 +131,92 @@ export interface TStandardClient {
   stream<T = unknown>(path: string[], args?: unknown[], init?: RequestInit): AsyncIterable<T>;
 }
 
+/** Map an endpoint marker result type to its typed client call result. */
+type TStandardEndpointResult<R> =
+  R extends QueryResult<infer T>
+    ? Promise<T>
+    : R extends MutationResult<infer T>
+      ? Promise<T>
+      : R extends StreamResult<infer T>
+        ? AsyncIterable<T>
+        : never;
+
+/**
+ * Map a static Graph type (root namespaces → endpoint functions wrapped in
+ * standard marker types) to the corresponding fully typed client API.
+ *
+ * Query and mutation endpoints become `(...args) => Promise<Result>`; stream
+ * endpoints become `(...args) => AsyncIterable<Result>`.
+ */
+export type TStandardTypedClientOf<T> = T extends (...args: infer A) => infer R
+  ? (...args: A) => TStandardEndpointResult<R>
+  : T extends Record<string, any>
+    ? { [K in keyof T]: TStandardTypedClientOf<T[K]> }
+    : never;
+
+/**
+ * A standard client driven by a known Graph type at compile time, while still
+ * exposing the dynamic client's `baseUrl`, `discovery`, `exec` and `stream`
+ * escape hatches.
+ */
+export type TStandardTypedClient<Types extends TTypesBase> = TStandardClient &
+  TStandardTypedClientOf<Types>;
+
+function createTypedClientProxy<Types extends TTypesBase>(
+  client: TStandardClient,
+  endpointKinds: Map<string, TWebEndpointKind | undefined>,
+): TStandardTypedClient<Types> {
+  const pathProxy = (path: string[]): unknown =>
+    new Proxy(() => {}, {
+      get(_target, prop) {
+        if (typeof prop !== "string" || prop === "then") {
+          return undefined;
+        }
+        return pathProxy([...path, prop]);
+      },
+      apply(_target, _thisArg, args) {
+        const kind = endpointKinds.get(endpointPathKey(path));
+        if (kind === "stream") {
+          return client.stream(path, args as unknown[]);
+        }
+        return client.exec(path, args as unknown[]);
+      },
+    });
+  return new Proxy(client, {
+    get(target, prop, receiver) {
+      if (Reflect.has(target, prop)) {
+        return Reflect.get(target, prop, receiver);
+      }
+      if (typeof prop !== "string" || prop === "then") {
+        return undefined;
+      }
+      return pathProxy([prop]);
+    },
+  }) as TStandardTypedClient<Types>;
+}
+
 /**
  * Fetch the discovery document from `baseUrl`, resolve the codec it
- * advertises, and return a schema-less client with raw `exec` / `stream`
- * operations keyed by endpoint path.
+ * advertises, and return a standard client.
  *
- * For a Graph type known ahead of time, use the typed web transport helpers
- * (`query<Types>()` + `execQuery` / `execMutation` / `execStream`) with
- * `webCodec` instead; this client is for runtime-defined APIs.
+ * Two consumption modes are available:
+ *
+ * - **Dynamic** (`createStandardClient(baseUrl)`): a schema-less client with
+ *   raw `exec` / `stream` calls keyed by endpoint path, for servers discovered
+ *   at runtime.
+ * - **Static** (`createStandardClient<{ Graph: Graph }>(baseUrl)`): a fully
+ *   typed client generated from the known Graph type; query/mutation endpoints
+ *   return `Promise<Result>` and stream endpoints return
+ *   `AsyncIterable<Result>`.
  */
+export function createStandardClient(
+  baseUrl: string,
+  options?: TStandardClientOptions,
+): Promise<TStandardClient>;
+export function createStandardClient<Types extends TTypesBase>(
+  baseUrl: string,
+  options?: TStandardClientOptions,
+): Promise<TStandardTypedClient<Types>>;
 export async function createStandardClient(
   baseUrl: string,
   options: TStandardClientOptions = {},
@@ -147,7 +225,7 @@ export async function createStandardClient(
   const codec = resolveClientCodec(discovery, options);
   const endpointKinds = apiEndpointKinds(discovery.api, WEB_MARKER_KINDS);
 
-  return {
+  const client: TStandardClient = {
     baseUrl,
     discovery,
     async exec<T = unknown>(path: string[], args: unknown[] = [], init?: RequestInit): Promise<T> {
@@ -168,6 +246,8 @@ export async function createStandardClient(
       return execStream<T>(toQuery<StreamResult<T>>(path, args), baseUrl, init, codec);
     },
   };
+
+  return createTypedClientProxy<TTypesBase>(client, endpointKinds);
 }
 
 function resolveClientCodec(

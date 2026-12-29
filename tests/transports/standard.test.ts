@@ -31,8 +31,6 @@ import {
   parse,
   type TEngine,
 } from "../../src/server/mod.ts";
-import { query } from "../../src/client/mod.ts";
-import { execMutation, execQuery, execStream } from "../../src/transports/web/client.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import { serve } from "../utils/serve.ts";
 import type { WebTypes } from "./web.types.ts";
@@ -441,38 +439,56 @@ test("standard: client executes query, mutation and stream endpoints", async () 
   }
 });
 
-test("standard: static typed client uses web transport functions with webCodec", async () => {
+test("standard: static typed client exposes Graph endpoints as typed methods", async () => {
   const { base, shutdown } = await startStandardServer();
   try {
-    const client = query<WebTypes>();
+    const client = await createStandardClient<WebTypes>(base);
+    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    assertEquals(client.discovery.codec, "web");
 
-    const todo: { todoName: string; done: boolean } = await execQuery(
-      client.Graph.aQuery("foo", 123),
-      base,
-      undefined,
-      webCodec,
-    );
+    const todo: { todoName: string; done: boolean } = await client.Graph.aQuery("foo", 123);
     assertEquals(todo, { todoName: "foo", done: true });
 
-    const ok: boolean = await execMutation(
-      client.Graph.aMutation("keep"),
-      base,
-      undefined,
-      webCodec,
-    );
+    const ok: boolean = await client.Graph.aMutation("keep");
     assertEquals(ok, true);
 
-    const stream: AsyncIterable<number> = execStream(
-      client.Graph.aStream("ab"),
-      base,
-      undefined,
-      webCodec,
-    );
+    const stream: AsyncIterable<number> = client.Graph.aStream("ab");
     const values: number[] = [];
     for await (const value of stream) {
       values.push(value);
     }
     assertEquals(values, [2, 3, 4]);
+
+    // Dynamic escape hatches remain available on the typed client.
+    assertEquals(await client.exec(["Graph", "aQuery"], ["bar", 0]), {
+      todoName: "bar",
+      done: false,
+    });
+    const dynamicValues: number[] = [];
+    for await (const value of client.stream<number>(["Graph", "aStream"], ["ab"])) {
+      dynamicValues.push(value);
+    }
+    assertEquals(dynamicValues, [2, 3, 4]);
+  } finally {
+    await shutdown();
+  }
+});
+
+test("standard: static typed client automatically resolves a non-default advertised codec", async () => {
+  const { base, shutdown } = await startStandardServer({
+    basePath: "/api",
+    codec: jsonCodec,
+  });
+  try {
+    const client = await createStandardClient<WebTypes>(base);
+    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    assertEquals(client.discovery.codec, "json");
+
+    const todo: { todoName: string; done: boolean } = await client.Graph.aQuery("foo", 123);
+    assertEquals(todo, { todoName: "foo", done: true });
+
+    const ok: boolean = await client.Graph.aMutation("keep");
+    assertEquals(ok, true);
   } finally {
     await shutdown();
   }
