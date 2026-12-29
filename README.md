@@ -828,9 +828,8 @@ independent codec subpaths are:
   with `CodecErreur` data (`code`, optional `tag`/`path`).
 
 `createWebCodec(options?)` accepts `{ name?, temporal?, customTypes?,
-includeDefaults?, allowTags?, maxDepth?, maxNodes? }`. It has no `builtins`
-option: builtins are validation-only, and custom types are passed explicitly
-via `customTypes`. The strict `"web"` codec is canonical in
+includeDefaults?, allowTags?, maxDepth?, maxNodes? }`. Custom types are passed
+explicitly via `customTypes`. The strict `"web"` codec is canonical in
 `@dldc/ts-api/codecs/web`; `@dldc/ts-api/standard/codecs` owns the standard
 preset exports and re-exports the codec APIs.
 

@@ -138,8 +138,8 @@ maxNodes? }`. `customTypes` accepts zenjson custom types or descriptors from
 `defineCustomType`, added after `webCustomTypes` unless `includeDefaults:
 false`; `allowTags` restricts encode/decode to an allowlist. Invalid types,
 duplicate tags with different objects and conflicts with default tags fail fast
-at construction. There is no `builtins` option: builtins are validation-only,
-and custom types are passed explicitly via `customTypes`. Temporal values
+at construction. Custom types are passed explicitly via `customTypes`.
+Temporal values
 restore through `temporal` or lazily through `globalThis.Temporal`; if
 unavailable, `CodecErreur` reports `TemporalUnavailable`. ts-api never imports
 a Temporal polyfill at runtime.

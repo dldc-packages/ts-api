@@ -123,12 +123,10 @@ Options:
 
 The default `webCodec` handles plain JSON plus `Date`, `BigInt`, `URL`,
 `RegExp`, special numbers, `undefined` and the eight `Temporal.*` types;
-`Map`, `Set`, `Error` and unknown tags are rejected. It has no `builtins`
-option; custom types are passed explicitly via
-`createWebCodec({ customTypes: [pointCustomType] })` (using `defineCustomType`
-from `@dldc/ts-api/codecs/web`) and paired with a validation-only builtin
-(`builtin({ getSchema })`). Pass a `codec` explicitly on both sides when
-overriding the default or using custom types.
+`Map`, `Set`, `Error` and unknown tags are rejected. Custom types are passed
+explicitly via `createWebCodec({ customTypes: [pointCustomType] })` (using
+`defineCustomType` from `@dldc/ts-api/codecs/web`). Pass a `codec` explicitly
+on both sides when overriding the default or using custom types.
 
 ```ts
 hono.post("/api/:path", (c) =>

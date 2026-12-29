@@ -46,7 +46,7 @@ and this project adheres to
   `@dldc/ts-api/codecs/web` (and re-exported from
   `@dldc/ts-api/standard/codecs` for compatibility; not from
   `@dldc/ts-api/server`). `createWebCodec({ customTypes })` accepts custom
-  type descriptors (there is no `builtins` codec option); the standard server
+  type descriptors; the standard server
   accepts `customTypes` to extend its derived `"web"` codec, but they are not
   advertised in discovery. Endpoint marker kinds are fixed by the web transport
   (`WEB_MARKER_KINDS`, `webKindFromStructure` in
@@ -78,8 +78,8 @@ and this project adheres to
   `webCustomTypes`, `TNamedCodec`, `TWebCodecOptions`, `TWebCustomTypeInput`,
   custom type helpers/descriptors and `CodecErreur`). `webCodec.name` stays
   `"web"` with default custom types `["date", "bigint", "url", "regexp",
-  "number", "temporal", "undefined"]`; there is no `builtins` option. It
-  is the default codec for both the web transport and the standard preset and
+  "number", "temporal", "undefined"]`. It is the default codec for both the
+  web transport and the standard preset and
   is re-exported from `@dldc/ts-api/standard/codecs` for compatibility while
   all existing public subpaths stay intact.
 - **Optional codec support across http, sse and web transports**, including
