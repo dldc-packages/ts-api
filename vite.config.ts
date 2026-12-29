@@ -15,6 +15,10 @@ export default defineConfig({
         replacement: resolve(root, "src/codecs/json/mod.ts"),
       },
       {
+        find: "@dldc/ts-api/codecs/web",
+        replacement: resolve(root, "src/codecs/web/mod.ts"),
+      },
+      {
         find: "@dldc/ts-api/codecs/zenjson",
         replacement: resolve(root, "src/codecs/zenjson/mod.ts"),
       },
@@ -84,6 +88,7 @@ export default defineConfig({
       server: "src/server/mod.ts",
       "server/filesystem": "src/server/filesystem.ts",
       "codecs/json": "src/codecs/json/mod.ts",
+      "codecs/web": "src/codecs/web/mod.ts",
       "codecs/zenjson": "src/codecs/zenjson/mod.ts",
       "transports/http/client": "src/transports/http/client.ts",
       "transports/http/server": "src/transports/http/server.ts",

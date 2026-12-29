@@ -5,7 +5,7 @@
  * serves the API with the standard preset: `handleStandard` serves discovery
  * on `GET /api` and delegates `/api/*` to the web transport for GET queries,
  * POST mutations and SSE streams. The derived default `"web"` codec encodes
- * and decodes every value with the strict standard zenjson custom types.
+ * and decodes every value with the strict web zenjson custom types.
  */
 import { createServer, type Server } from "node:http";
 import { type AddressInfo } from "node:net";
@@ -29,7 +29,7 @@ const engine = createEngine({
  * delegated to the web transport, which picks the right behaviour from the
  * request: the endpoint path travels in the URL, the args come from the JsonURL
  * query string (GET) or the JSON body (POST), and streams are selected by
- * `Accept: text/event-stream` — all decoded with the derived standard codec.
+ * `Accept: text/event-stream` — all decoded with the derived web codec.
  */
 export async function handler(request: Request): Promise<Response> {
   const url = new URL(request.url);

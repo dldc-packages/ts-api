@@ -38,11 +38,13 @@ and this project adheres to
   name, or remove an entry via `createBuiltins({ Name: null })`. Declared
   schema/builtin name collisions fail at parse time.
 - **Custom type descriptors are explicit; endpoint marker kinds are fixed.**
-  `TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, `TTemporalNamespace` and the
-  standard `dateCustomType`/`bigintCustomType`/`urlCustomType`/`regexpCustomType`/`numberCustomType`/
+  `TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, `TTemporalNamespace`,
+  the strict web codec (`webCodec`, `createWebCodec`) and the
+  `dateCustomType`/`bigintCustomType`/`urlCustomType`/`regexpCustomType`/`numberCustomType`/
   `temporalCustomType`/`undefinedCustomType` descriptors are exported from
-  `@dldc/ts-api/standard/codecs` (not from
-  `@dldc/ts-api/server`). `createStandardCodec({ customTypes })` accepts custom
+  `@dldc/ts-api/codecs/web` (and re-exported from
+  `@dldc/ts-api/standard/codecs` for compatibility; not from
+  `@dldc/ts-api/server`). `createWebCodec({ customTypes })` accepts custom
   type descriptors (there is no `builtins` codec option); the standard server
   accepts `customTypes` to extend its derived `"web"` codec, but they are not
   advertised in discovery. Endpoint marker kinds are fixed by the web transport
@@ -53,19 +55,31 @@ and this project adheres to
 - **Standard preset moved out of transports.** The preset now lives in
   `src/standard` with public subpaths `@dldc/ts-api/standard/{client,codecs,server,types}`
   (replacing `@dldc/ts-api/transports/standard/*`). It is not a transport:
-  it combines the web transport, the strict zenjson codec and the discovery
-  metadata route.
-- **Standard preset defaults to the strict zenjson `"web"` codec.** It uses
-  the strict standard custom types plus any explicit `customTypes` option (or an
+  it combines the web transport, the strict web codec and the discovery
+  metadata route. `@dldc/ts-api/standard/codecs` re-exports the web codec APIs
+  for compatibility and owns `standardCodecs`, `standardBuiltins` and
+  `standardZenjsonTypes`.
+- **Standard preset defaults to the strict web `"web"` codec.** It uses
+  the strict web custom types (`webCustomTypes`, aliased as
+  `standardZenjsonTypes`) plus any explicit `customTypes` option (or an
   explicit `codec` override), supports `Date`, `BigInt`, `URL`, `RegExp`,
   special numbers/`-0`, `undefined` and `Temporal.*`, rejects
   `Map`/`Set`/`Error`/unknown tags, and restores Temporal values via an injected
   namespace or lazy `globalThis.Temporal` (no polyfill import required). The
-  web/http/sse codecs remain explicit identity defaults unless
-  `standardCodec` / `createStandardCodec(...)` is passed.
+  web/http/sse codecs remain explicit identity defaults unless `webCodec` /
+  `createWebCodec(...)` is passed.
 
 ### Added
 
+- **New `@dldc/ts-api/codecs/web` subpath** (`src/codecs/web/mod.ts`): canonical
+  home of the strict `"web"` codec (`webCodec`, `createWebCodec`,
+  `webCustomTypes`, `TNamedCodec`, `TWebCodecOptions`, `TWebCustomTypeInput`,
+  custom type helpers/descriptors and `CodecErreur`). `webCodec.name` stays
+  `"web"` with default custom types `["date", "bigint", "url", "regexp",
+  "number", "temporal", "undefined"]`; there is no `builtins` option. It
+  remains the standard preset's default codec and is re-exported from
+  `@dldc/ts-api/standard/codecs` for compatibility while all existing public
+  subpaths stay intact.
 - **Optional codec support across http, sse and web transports**, including
   codec-encoded error payloads, typed `TransportError` status/body/code/message
   surfacing, and configurable body/URL limits (413/414).
@@ -76,27 +90,30 @@ and this project adheres to
 - **Schema-less standard client** with strict discovery validation, automatic
   codec resolution, standard-marker endpoint kind detection, and depth/node
   limit enforcement. For a Graph type known ahead of time, use the web
-  transport's typed helpers with `standardCodec` instead (no discovery fetch).
+  transport's typed helpers with `webCodec` instead (no discovery fetch).
 
 ### Changed
 
 - **Codec and transport layers split for isolation.** Core schema parsing,
   builtins, graph and engine live in `src/server` with no codec or transport
-  dependencies. Generic codecs live in one folder per codec under `src/codecs`
-  (`json/mod.ts`, `zenjson/mod.ts`, shared internals; no root barrel) with
-  independent package subpaths for tree shaking: `@dldc/ts-api/codecs/json`
-  (`jsonCodec`, identity) and `@dldc/ts-api/codecs/zenjson`
+  dependencies. Codecs live in one folder per codec under `src/codecs`
+  (`json/mod.ts`, `web/mod.ts`, `zenjson/mod.ts`, shared internals; no root
+  barrel) with independent package subpaths for tree shaking:
+  `@dldc/ts-api/codecs/json` (`jsonCodec`, identity),
+  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`, `webCustomTypes`,
+  `CodecErreur`) and `@dldc/ts-api/codecs/zenjson`
   (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`, `CodecErreur`). Codec
   failures are plain `Error`s tagged in the readonly `CodecErreur` store from
   `@dldc/erreur` (no custom error class). The
-  standard `@dldc/ts-api/standard/codecs` subpath re-exports them alongside the
-  standard preset (`src/standard`).
+  standard `@dldc/ts-api/standard/codecs` subpath re-exports the web and generic
+  codecs alongside the standard preset (`src/standard`), owning
+  `standardCodecs`, validation-only `standardBuiltins` (alias of `webBuiltins`)
+  and `standardZenjsonTypes` (alias of `webCustomTypes`).
   The `http`, `sse` and `web` transports take a codec and define their own message
   framing; `web` owns the internal JsonURL implementation in
   `src/transports/web/helpers/jsonurl.ts` and the GET fallback helper.
-  `standard` is a preset built on the web transport and `createZenjsonCodec`,
-  bundling validation-only `standardBuiltins` (alias of `webBuiltins`) and
-  `standardZenjsonTypes` with `standardCodec` / `createStandardCodec`.
+  `standard` is a preset built on the web transport and the strict `"web"`
+  codec (`webCodec` / `createWebCodec`).
 - **Internal AQF-only JsonURL implementation** replaces `@jsonurl/jsonurl`
   (same `AQF: true`/`noEmptyComposite: true` serialized format, MIT attribution
   retained) and fixes upstream `!-` decoding so negative-looking strings such

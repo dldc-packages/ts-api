@@ -5,6 +5,7 @@ import { resolve } from "node:path";
 import * as v from "valibot";
 import * as server from "../../src/server/mod.ts";
 import * as jsonCodecsMod from "@dldc/ts-api/codecs/json";
+import * as webCodecsMod from "@dldc/ts-api/codecs/web";
 import * as zenjsonCodecsMod from "@dldc/ts-api/codecs/zenjson";
 import * as standardClient from "@dldc/ts-api/standard/client";
 import * as standardCodecsMod from "@dldc/ts-api/standard/codecs";
@@ -28,6 +29,7 @@ test("public API: package exports and vite entry map keep existing subpaths", ()
   assertEquals(Object.keys(pkg.exports).sort(), [
     "./client",
     "./codecs/json",
+    "./codecs/web",
     "./codecs/zenjson",
     "./server",
     "./server/filesystem",
@@ -47,6 +49,8 @@ test("public API: package exports and vite entry map keep existing subpaths", ()
   ]);
   assertEquals(pkg.exports["./standard/codecs"]?.default, "./dist/standard/codecs.mjs");
   assertEquals(pkg.exports["./codecs/json"]?.default, "./dist/codecs/json.mjs");
+  assertEquals(pkg.exports["./codecs/web"]?.default, "./dist/codecs/web.mjs");
+  assertEquals(pkg.exports["./codecs/web"]?.types, "./dist/codecs/web.d.mts");
   assertEquals(pkg.exports["./codecs/zenjson"]?.default, "./dist/codecs/zenjson.mjs");
 });
 
@@ -74,8 +78,41 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(typeof standardClient.fetchDiscovery, "function");
   assertEquals(standardTypes.STANDARD_PROTOCOL_VERSION, 2);
 
-  assertEquals(typeof standardCodecsMod.createStandardCodec, "function");
-  assertEquals(standardCodecsMod.standardCodec.name, "web");
+  assertEquals(typeof webCodecsMod.createWebCodec, "function");
+  assertEquals(webCodecsMod.webCodec.name, "web");
+  assertEquals(webCodecsMod.webCodec.customTypes, [
+    "date",
+    "bigint",
+    "url",
+    "regexp",
+    "number",
+    "temporal",
+    "undefined",
+  ]);
+  assertEquals("CodecError" in webCodecsMod, false);
+  for (const name of [
+    "CodecErreur",
+    "defineCustomType",
+    "getTemporalKind",
+    "isTemporalTypeName",
+    "TEMPORAL_TYPE_NAMES",
+    "dateCustomType",
+    "bigintCustomType",
+    "urlCustomType",
+    "regexpCustomType",
+    "numberCustomType",
+    "temporalCustomType",
+    "undefinedCustomType",
+    "webCustomTypes",
+  ] as const) {
+    assertEquals(name in webCodecsMod, true, `missing codecs/web export ${name}`);
+  }
+
+  assertEquals(typeof standardCodecsMod.createWebCodec, "function");
+  assertEquals(standardCodecsMod.createWebCodec, webCodecsMod.createWebCodec);
+  assertEquals(standardCodecsMod.webCodec, webCodecsMod.webCodec);
+  assertEquals("standardCodec" in standardCodecsMod, false);
+  assertEquals("createStandardCodec" in standardCodecsMod, false);
   assertEquals(standardCodecsMod.jsonCodec.name, "json");
   assertEquals(jsonCodecsMod.jsonCodec, standardCodecsMod.jsonCodec);
   assertEquals(typeof zenjsonCodecsMod.createZenjsonCodec, "function");
@@ -85,7 +122,7 @@ test("public API: expected runtime exports exist on public subpaths", () => {
   assertEquals(zenjsonCodecsMod.createZenjsonCodec, standardCodecsMod.createZenjsonCodec);
   assertEquals(zenjsonCodecsMod.zenjsonCodec, standardCodecsMod.zenjsonCodec);
   assertEquals(Object.keys(standardCodecsMod.standardCodecs), ["web", "json"]);
-  assertEquals(standardCodecsMod.standardCodecs.web, standardCodecsMod.standardCodec);
+  assertEquals(standardCodecsMod.standardCodecs.web, standardCodecsMod.webCodec);
   assertEquals(standardCodecsMod.standardCodecs.json, standardCodecsMod.jsonCodec);
   assertEquals("CodecError" in standardCodecsMod, false);
   for (const name of [
@@ -101,6 +138,9 @@ test("public API: expected runtime exports exist on public subpaths", () => {
     "numberCustomType",
     "temporalCustomType",
     "undefinedCustomType",
+    "webCodec",
+    "createWebCodec",
+    "webCustomTypes",
   ] as const) {
     assertEquals(name in standardCodecsMod, true, `missing standard/codecs export ${name}`);
   }
@@ -166,7 +206,7 @@ test("public API: userland custom builtin + explicit customTypes + custom marker
       public y: number,
     ) {}
   }
-  const pointCustomType = standardCodecsMod.defineCustomType<RpcPoint, [number, number]>({
+  const pointCustomType = webCodecsMod.defineCustomType<RpcPoint, [number, number]>({
     tag: "userland-rpc-point",
     check: (value): value is RpcPoint => value instanceof RpcPoint,
     serialize: (value) => [value.x, value.y],
@@ -208,7 +248,7 @@ test("public API: userland custom builtin + explicit customTypes + custom marker
     assertEquals("transportKind" in builtin!, false);
   }
 
-  const codec = standardCodecsMod.createStandardCodec({ customTypes: [pointCustomType] });
+  const codec = webCodecsMod.createWebCodec({ customTypes: [pointCustomType] });
   const encoded = codec.encode(new RpcPoint(1, 2));
   const decoded = codec.decode(JSON.parse(JSON.stringify(encoded))) as RpcPoint;
   assertEquals(decoded instanceof RpcPoint, true);

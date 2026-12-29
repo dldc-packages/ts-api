@@ -9,10 +9,10 @@ import {
 } from "@dldc/ts-api/transports/web/resolvers";
 import { handleWeb } from "@dldc/ts-api/transports/web/server";
 import {
-  createStandardCodec,
+  createWebCodec,
   defineCustomType,
   type TCustomTypeDescriptor,
-} from "@dldc/ts-api/standard/codecs";
+} from "@dldc/ts-api/codecs/web";
 import type { QueryResult, StreamResult, TWebCodec } from "@dldc/ts-api/transports/web/types";
 import { assertEquals, assertRejects, assertStringIncludes } from "@std/assert";
 import { resolve } from "@std/path";
@@ -681,7 +681,7 @@ test("web: handleWeb accepts the valid combinations", async () => {
   assertEquals(postStream.headers.get("content-type"), "text/event-stream");
 });
 
-test("web: custom types via createStandardCodec({ customTypes }) round-trips values", async () => {
+test("web: custom types via createWebCodec({ customTypes }) round-trips values", async () => {
   class Point {
     constructor(
       public x: number,
@@ -720,7 +720,7 @@ test("web: custom types via createStandardCodec({ customTypes }) round-trips val
     entries: ["Graph"],
     resolvers: [queryResolver(pointGraph.Graph.echoPoint, (_ctx, [point]) => point)],
   });
-  const codec = createStandardCodec({ customTypes: [pointCustomType] });
+  const codec = createWebCodec({ customTypes: [pointCustomType] });
   const server = await serve((request) =>
     handleWeb(pointEngine, request, { basePath: "/api", codec }),
   );

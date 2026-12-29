@@ -4,13 +4,13 @@ import { jsonCodec } from "@dldc/ts-api/codecs/json";
 import { createStandardClient, fetchDiscovery } from "@dldc/ts-api/standard/client";
 import {
   CodecErreur,
-  createStandardCodec,
+  createWebCodec,
   dateCustomType,
   defineCustomType,
-  standardCodec,
-  standardCodecs,
+  webCodec,
   type TCustomTypeDescriptor,
-} from "@dldc/ts-api/standard/codecs";
+} from "@dldc/ts-api/codecs/web";
+import { standardCodecs } from "@dldc/ts-api/standard/codecs";
 import { createStandardDiscovery, handleStandard } from "@dldc/ts-api/standard/server";
 import { STANDARD_PROTOCOL_VERSION } from "@dldc/ts-api/standard/types";
 import { webBuiltins } from "@dldc/ts-api/transports/web/builtins";
@@ -410,7 +410,7 @@ test("standard: createStandardDiscovery supports codec override", () => {
   assertEquals(jsonDiscovery.codec, "json");
   assertEquals(Object.keys(jsonDiscovery).sort(), ["api", "codec", "protocolVersion"]);
 
-  const explicitCodec = createStandardCodec({ name: "custom-web", customTypes: [pointCustomType] });
+  const explicitCodec = createWebCodec({ name: "custom-web", customTypes: [pointCustomType] });
   const explicitDiscovery = createStandardDiscovery(engine, { codec: explicitCodec });
   assertEquals(explicitDiscovery.codec, "custom-web");
   assertEquals(Object.keys(explicitDiscovery).sort(), ["api", "codec", "protocolVersion"]);
@@ -441,7 +441,7 @@ test("standard: client executes query, mutation and stream endpoints", async () 
   }
 });
 
-test("standard: static typed client uses web transport functions with standardCodec", async () => {
+test("standard: static typed client uses web transport functions with webCodec", async () => {
   const { base, shutdown } = await startStandardServer();
   try {
     const client = query<WebTypes>();
@@ -450,7 +450,7 @@ test("standard: static typed client uses web transport functions with standardCo
       client.Graph.aQuery("foo", 123),
       base,
       undefined,
-      standardCodec,
+      webCodec,
     );
     assertEquals(todo, { todoName: "foo", done: true });
 
@@ -458,7 +458,7 @@ test("standard: static typed client uses web transport functions with standardCo
       client.Graph.aMutation("keep"),
       base,
       undefined,
-      standardCodec,
+      webCodec,
     );
     assertEquals(ok, true);
 
@@ -466,7 +466,7 @@ test("standard: static typed client uses web transport functions with standardCo
       client.Graph.aStream("ab"),
       base,
       undefined,
-      standardCodec,
+      webCodec,
     );
     const values: number[] = [];
     for await (const value of stream) {
@@ -578,12 +578,12 @@ test("standard: long query falls back to POST and encodes args once", async () =
     let encodeCalls = 0;
     const spyCodec = {
       name: "web",
-      customTypes: standardCodec.customTypes,
+      customTypes: webCodec.customTypes,
       encode: (value: unknown) => {
         encodeCalls++;
-        return standardCodec.encode(value);
+        return webCodec.encode(value);
       },
-      decode: (value: unknown) => standardCodec.decode(value),
+      decode: (value: unknown) => webCodec.decode(value),
     };
     const client = await createStandardClient(base, { codecs: { web: spyCodec } });
     methods.length = 0;
@@ -593,7 +593,7 @@ test("standard: long query falls back to POST and encodes args once", async () =
     assertEquals(result, `${big}|b|c`);
     assertEquals(methods, ["POST"]);
     assertEquals(encodeCalls, 1);
-    assertEquals(standardCodec.decode(JSON.parse(bodyText ?? "null")), [big, "b", "c"]);
+    assertEquals(webCodec.decode(JSON.parse(bodyText ?? "null")), [big, "b", "c"]);
   } finally {
     await shutdown();
   }
@@ -640,7 +640,7 @@ test("standard: derived customTypes option works with explicit client custom typ
     await assertRejects(() => unsupported.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]));
 
     // A matching custom codec override also works.
-    const explicitCodec = createStandardCodec({ customTypes: [pointCustomType] });
+    const explicitCodec = createWebCodec({ customTypes: [pointCustomType] });
     const overrideClient = await createStandardClient(base, {
       codecs: { web: explicitCodec },
     });
@@ -801,7 +801,7 @@ test("standard: malformed requests and invalid raw tags return 400 with codec-en
       }),
     });
     assertEquals(invalidTag.status, 400);
-    const decoded = standardCodec.decode(JSON.parse(await invalidTag.text())) as {
+    const decoded = webCodec.decode(JSON.parse(await invalidTag.text())) as {
       message?: string;
       code?: string;
     };
@@ -814,7 +814,7 @@ test("standard: malformed requests and invalid raw tags return 400 with codec-en
       body: "not json",
     });
     assertEquals(malformed.status, 400);
-    const malformedBody = standardCodec.decode(JSON.parse(await malformed.text())) as {
+    const malformedBody = webCodec.decode(JSON.parse(await malformed.text())) as {
       message?: string;
     };
     assertStringIncludes(malformedBody.message ?? "", "Invalid JSON body");
@@ -881,7 +881,7 @@ test("standard: json codec is permissive identity", async () => {
 });
 
 test("standard: explicit codec is advertised by name without graph coverage checks", async () => {
-  const limitedCodec = createStandardCodec({
+  const limitedCodec = createWebCodec({
     name: "limited",
     includeDefaults: false,
     customTypes: [dateCustomType],
@@ -993,17 +993,17 @@ test("standard: server maxBodyBytes/maxUrlLength limits apply and client maxDept
 
 test("standard: codecs and discovery caches are isolated per instance/engine", async () => {
   assertEquals(Object.keys(standardCodecs), ["web", "json"]);
-  assertEquals(standardCodecs.web, standardCodec);
+  assertEquals(standardCodecs.web, webCodec);
   assertEquals(standardCodecs.json, jsonCodec);
 
   // A codec built with an explicit custom type includes its tag; the
   // shared default codec does not, and building it does not mutate the default.
-  const pointCodec = createStandardCodec({ customTypes: [pointCustomType] });
+  const pointCodec = createWebCodec({ customTypes: [pointCustomType] });
   assertEquals(pointCodec.customTypes, [...EXPECTED_DEFAULT_CUSTOM_TYPES, "point"]);
-  assertEquals(standardCodec.customTypes, EXPECTED_DEFAULT_CUSTOM_TYPES);
-  assertEquals(standardCodec.customTypes?.includes("point"), false);
+  assertEquals(webCodec.customTypes, EXPECTED_DEFAULT_CUSTOM_TYPES);
+  assertEquals(webCodec.customTypes?.includes("point"), false);
   const unknown = await assertRejects(async () => {
-    standardCodec.decode({
+    webCodec.decode({
       json: null,
       meta: { v: 1, values: ["point"] },
     });
@@ -1022,7 +1022,7 @@ test("standard: codecs and discovery caches are isolated per instance/engine", a
     createStandardDiscovery(pointEngine, { codec: pointCodec }) === pointDiscovery,
     true,
   );
-  const sameNameOtherCodec = createStandardCodec({ customTypes: [pointCustomType] });
+  const sameNameOtherCodec = createWebCodec({ customTypes: [pointCustomType] });
   assertEquals(
     createStandardDiscovery(pointEngine, { codec: sameNameOtherCodec }) === pointDiscovery,
     false,

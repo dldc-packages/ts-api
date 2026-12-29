@@ -9,18 +9,19 @@ import {
 } from "../../src/codecs/zenjson/mod.ts";
 import {
   CodecErreur,
-  createStandardCodec,
+  createWebCodec,
   dateCustomType,
   defineCustomType,
-  standardCodec,
-  standardCodecs,
   TEMPORAL_TYPE_NAMES,
   temporalCustomType,
+  webCodec,
+  webCustomTypes,
   type TCodecErrorCode,
-  type TStandardCodec,
+  type TNamedCodec,
   type TTemporalTypeName,
   type TCustomTypeDescriptor,
-} from "../../src/standard/codecs.ts";
+} from "../../src/codecs/web/mod.ts";
+import { standardCodecs, standardZenjsonTypes } from "../../src/standard/codecs.ts";
 
 function withoutGlobalTemporal<T>(fn: () => T): T {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, "Temporal");
@@ -84,7 +85,7 @@ function assertJsonSafe(value: unknown, path = "$"): void {
   throw new Error(`${path} has non-JSON type ${type}`);
 }
 
-function codecRoundTrip<T>(codec: TStandardCodec, value: T): T {
+function codecRoundTrip<T>(codec: TNamedCodec, value: T): T {
   const encoded = codec.encode(value);
   assertJsonSafe(encoded);
   const text = JSON.stringify(encoded);
@@ -153,9 +154,9 @@ const pointCustomType: TCustomTypeDescriptor<Point, [number, number]> = defineCu
 });
 
 describe("codec metadata", () => {
-  test("standardCodec is the strict web codec", () => {
-    assertEquals(standardCodec.name, "web");
-    assertEquals(standardCodec.customTypes, [
+  test("webCodec is the strict web codec", () => {
+    assertEquals(webCodec.name, "web");
+    assertEquals(webCodec.customTypes, [
       "date",
       "bigint",
       "url",
@@ -164,8 +165,9 @@ describe("codec metadata", () => {
       "temporal",
       "undefined",
     ]);
-    assertEquals(standardCodecs.web, standardCodec);
+    assertEquals(standardCodecs.web, webCodec);
     assertEquals(standardCodecs.json, jsonCodec);
+    assertEquals(standardZenjsonTypes, webCustomTypes);
   });
 
   test("jsonCodec is permissive identity with no traversal", () => {
@@ -183,7 +185,7 @@ describe("codec metadata", () => {
 
 describe("strict codec round-trips", () => {
   test("Date, BigInt, URL, RegExp, special numbers and undefined", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const date = new Date("2024-01-15T12:34:56.789Z");
     const validDate = codecRoundTrip(codec, date);
     assertEquals(validDate instanceof Date, true);
@@ -220,7 +222,7 @@ describe("strict codec round-trips", () => {
   });
 
   test("encoded payloads match the documented shapes", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     assertEquals(codec.encode(123n), {
       json: { negative: false, digits: "123" },
       meta: { values: ["bigint"], v: 1 },
@@ -248,7 +250,7 @@ describe("strict codec round-trips", () => {
   });
 
   test("restore accepts both NegZero and -0 number tokens", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     assertEquals(
       Object.is(codec.decode({ json: "NegZero", meta: { v: 1, values: ["number"] } }), -0),
       true,
@@ -260,7 +262,7 @@ describe("strict codec round-trips", () => {
   });
 
   test("nested values, own constructor key and escaped metadata keys", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const input: any = {
       constructor: "own-constructor-string",
       "a.b": new Date("2024-01-02T03:04:05.006Z"),
@@ -290,7 +292,7 @@ describe("strict codec round-trips", () => {
 
   test("all 8 Temporal types round-trip with injected namespace and no globalThis.Temporal", () => {
     withoutGlobalTemporal(() => {
-      const codec = createStandardCodec({ temporal: Temporal as any });
+      const codec = createWebCodec({ temporal: Temporal as any });
       const values: [TTemporalTypeName, any][] = [
         ["Instant", Temporal.Instant.from("2024-01-15T12:34:56.789Z")],
         [
@@ -331,7 +333,7 @@ describe("strict codec round-trips", () => {
           from: (value: string) => ({ fakePlainDate: value }),
         },
       };
-      const codec = createStandardCodec({ temporal: fakeTemporal });
+      const codec = createWebCodec({ temporal: fakeTemporal });
       const decoded = codec.decode({
         json: { kind: "PlainDate", value: "2024-01-15" },
         meta: { v: 1, values: ["temporal"] },
@@ -340,7 +342,7 @@ describe("strict codec round-trips", () => {
 
       const missing = expectCodecError(
         () =>
-          createStandardCodec().decode({
+          createWebCodec().decode({
             json: { kind: "PlainDate", value: "2024-01-15" },
             meta: { v: 1, values: ["temporal"] },
           }),
@@ -354,7 +356,7 @@ describe("strict codec round-trips", () => {
       });
       assertStringIncludes(missing.message, "not available");
 
-      const partial = createStandardCodec({ temporal: { Instant: Temporal.Instant as any } });
+      const partial = createWebCodec({ temporal: { Instant: Temporal.Instant as any } });
       const missingKind = expectCodecError(
         () =>
           partial.decode({
@@ -372,7 +374,7 @@ describe("strict codec round-trips", () => {
   });
 
   test("shared references are duplicated, not preserved", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const shared = { x: 1 };
     const decoded = codecRoundTrip(codec, [shared, shared]);
     assertEquals(decoded, [{ x: 1 }, { x: 1 }]);
@@ -400,7 +402,7 @@ describe("strict codec rejections", () => {
       ["symbol", Symbol("s"), "Symbol(s)", "$"],
       ["sparse", makeSparseArray(), "undefined", "$[1]"],
     ];
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     for (const [label, value, fragment, path] of cases) {
       const error = expectCodecError(() => codec.encode(value), label);
       assertCodecError(error, {
@@ -421,7 +423,7 @@ describe("strict codec rejections", () => {
   });
 
   test("encode rejects invalid Date values", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const error = expectCodecError(() => codec.encode(new Date("invalid")), "invalid Date");
     assertCodecError(error, {
       code: "InvalidCustomTypeValue",
@@ -431,7 +433,7 @@ describe("strict codec rejections", () => {
   });
 
   test("encode detects cycles via wrapped CycleDetected", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const cyclicObject: any = { name: "root" };
     cyclicObject.self = cyclicObject;
     const objectError = expectCodecError(() => codec.encode(cyclicObject), "cyclic object");
@@ -445,7 +447,7 @@ describe("strict codec rejections", () => {
   });
 
   test("decode rejects non-JSON json trees", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const invalidTrees: [string, unknown][] = [
       ["Map", { json: new Map([["a", 1]]) }],
       ["nested Map", { json: { x: new Set([1]) } }],
@@ -473,7 +475,7 @@ describe("strict codec rejections", () => {
   });
 
   test("decode rejects malformed envelopes and invalid metadata", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     const cases: [string, unknown][] = [
       ["missing json", { notJson: 1 }],
       ["null", null],
@@ -491,7 +493,7 @@ describe("strict codec rejections", () => {
   });
 
   test("decode rejects Map/Set/Error/unknown tags via CustomTypeNotFound", () => {
-    const codec = createStandardCodec();
+    const codec = createWebCodec();
     for (const tag of ["map", "set", "error", "bogus"]) {
       const error = expectCodecError(
         () => codec.decode({ json: null, meta: { v: 1, values: [tag] } }),
@@ -513,7 +515,7 @@ describe("strict codec rejections", () => {
 
   test("decode rejects bad payloads for every standard custom type", () => {
     withoutGlobalTemporal(() => {
-      const codec = createStandardCodec({ temporal: Temporal as any });
+      const codec = createWebCodec({ temporal: Temporal as any });
       const badPayloads: [string, string, unknown][] = [
         ["date non-string", "date", 42],
         ["date invalid", "date", "not-a-date"],
@@ -574,7 +576,7 @@ describe("strict codec rejections", () => {
 
 describe("limits, isolation and registries", () => {
   test("maxDepth is enforced iteratively on encode and decode", () => {
-    const codec = createStandardCodec({ maxDepth: 2 });
+    const codec = createWebCodec({ maxDepth: 2 });
     const nested = { a: { b: { c: 1 } } };
     const encodeError = expectCodecError(() => codec.encode(nested), "maxDepth encode");
     assertCodecError(encodeError, {
@@ -597,14 +599,14 @@ describe("limits, isolation and registries", () => {
       cursor = cursor.next;
     }
     const deepError = expectCodecError(
-      () => createStandardCodec().encode(deep),
+      () => createWebCodec().encode(deep),
       "default maxDepth deep input",
     );
     assertCodecError(deepError, { code: "MaxDepthExceeded" });
   });
 
   test("maxNodes is enforced on encode and decode", () => {
-    const codec = createStandardCodec({ maxNodes: 3 });
+    const codec = createWebCodec({ maxNodes: 3 });
     const encodeError = expectCodecError(() => codec.encode([1, 2, 3]), "maxNodes encode");
     assertCodecError(encodeError, { code: "MaxNodesExceeded" });
     assertEquals(codec.encode([1, 2]), { json: [1, 2] });
@@ -618,18 +620,18 @@ describe("limits, isolation and registries", () => {
 
   test("invalid limit options fail fast", () => {
     assertCodecError(
-      expectCodecError(() => createStandardCodec({ maxDepth: -1 }), "negative maxDepth"),
+      expectCodecError(() => createWebCodec({ maxDepth: -1 }), "negative maxDepth"),
       { code: "InvalidCodecOptions" },
     );
     assertCodecError(
-      expectCodecError(() => createStandardCodec({ maxNodes: 1.5 }), "fractional maxNodes"),
+      expectCodecError(() => createWebCodec({ maxNodes: 1.5 }), "fractional maxNodes"),
       { code: "InvalidCodecOptions" },
     );
   });
 
   test("per-codec custom type registry and Temporal namespace isolation", () => {
-    const codecA = createStandardCodec({ customTypes: [pointCustomType] });
-    const codecB = createStandardCodec();
+    const codecA = createWebCodec({ customTypes: [pointCustomType] });
+    const codecB = createWebCodec();
 
     const encodedA = codecA.encode(new Point(3, 4));
     assertJsonSafe(encodedA);
@@ -669,7 +671,7 @@ describe("limits, isolation and registries", () => {
   test("duplicate custom type tags fail fast unless the exact descriptor object is shared", () => {
     const duplicate = expectCodecError(
       () =>
-        createStandardCodec({
+        createWebCodec({
           customTypes: [
             pointCustomType,
             defineCustomType<Point, [number, number]>({
@@ -690,7 +692,7 @@ describe("limits, isolation and registries", () => {
 
     const defaultConflict = expectCodecError(
       () =>
-        createStandardCodec({
+        createWebCodec({
           customTypes: [
             defineCustomType<Date, string>({
               tag: "date",
@@ -708,7 +710,7 @@ describe("limits, isolation and registries", () => {
     });
 
     // Sharing the exact TCustomTypeDescriptor object is allowed when listed several times.
-    const shared = createStandardCodec({
+    const shared = createWebCodec({
       customTypes: [temporalCustomType, temporalCustomType, dateCustomType, dateCustomType],
     });
     assertEquals(shared.customTypes?.filter((tag) => tag === "temporal").length, 1);
@@ -716,7 +718,7 @@ describe("limits, isolation and registries", () => {
   });
 
   test("allowTags restricts enabled custom types and rejects unknown tags", () => {
-    const codec = createStandardCodec({ allowTags: ["date", "undefined"] });
+    const codec = createWebCodec({ allowTags: ["date", "undefined"] });
     assertEquals(codec.customTypes, ["date", "undefined"]);
     const date = codecRoundTrip(codec, new Date("2024-01-01T00:00:00.000Z"));
     assertEquals(date instanceof Date, true);
@@ -739,7 +741,7 @@ describe("limits, isolation and registries", () => {
     assertCodecError(temporalError, { code: "CustomTypeNotFound", tag: "temporal" });
 
     const unsupported = expectCodecError(
-      () => createStandardCodec({ allowTags: ["date", "bogus"] }),
+      () => createWebCodec({ allowTags: ["date", "bogus"] }),
       "unsupported allowTag",
     );
     assertCodecError(unsupported, {
@@ -750,7 +752,7 @@ describe("limits, isolation and registries", () => {
   });
 
   test("includeDefaults: false only enables explicitly supplied custom types", () => {
-    const codec = createStandardCodec({ includeDefaults: false, customTypes: [pointCustomType] });
+    const codec = createWebCodec({ includeDefaults: false, customTypes: [pointCustomType] });
     assertEquals(codec.customTypes, ["point"]);
     const point = codecRoundTrip(codec, new Point(1, 2));
     assertEquals(point instanceof Point, true);
@@ -762,7 +764,7 @@ describe("limits, isolation and registries", () => {
   test("invalid custom type descriptors fail fast", () => {
     const invalid = expectCodecError(
       () =>
-        createStandardCodec({
+        createWebCodec({
           customTypes: [
             defineCustomType<unknown, null>({
               tag: "",
@@ -878,8 +880,8 @@ describe("generic codecs in src/codecs", () => {
     assertCodecError(invalid, { code: "InvalidCodecOptions" });
   });
 
-  test("createStandardCodec also accepts plain zenjson types and passes temporal context to custom types", () => {
-    const plainCodec = createStandardCodec({ customTypes: [pointZenjsonType] });
+  test("createWebCodec also accepts plain zenjson types and passes temporal context to custom types", () => {
+    const plainCodec = createWebCodec({ customTypes: [pointZenjsonType] });
     const point = codecRoundTrip(plainCodec, new Point(5, 6));
     assertEquals(point instanceof Point, true);
     assertEquals([point.x, point.y], [5, 6]);
@@ -899,7 +901,7 @@ describe("generic codecs in src/codecs", () => {
         },
       },
     );
-    const probeCodec = createStandardCodec({
+    const probeCodec = createWebCodec({
       temporal: namespace,
       customTypes: [probeCustomType],
     });
@@ -908,9 +910,9 @@ describe("generic codecs in src/codecs", () => {
   });
 });
 
-describe("custom types via createStandardCodec({ customTypes })", () => {
+describe("custom types via createWebCodec({ customTypes })", () => {
   test("custom type descriptors extend defaults, round-trip and advertise their tags", () => {
-    const codec = createStandardCodec({ customTypes: [pointCustomType] });
+    const codec = createWebCodec({ customTypes: [pointCustomType] });
     assertEquals(codec.customTypes, [
       "date",
       "bigint",
@@ -955,7 +957,7 @@ describe("custom types via createStandardCodec({ customTypes })", () => {
     ];
     for (const [label, descriptor] of cases) {
       const error = expectCodecError(
-        () => createStandardCodec({ customTypes: [descriptor as TCustomTypeDescriptor<any, any>] }),
+        () => createWebCodec({ customTypes: [descriptor as TCustomTypeDescriptor<any, any>] }),
         label,
       );
       assertCodecError(error, { code: "InvalidCustomType" });

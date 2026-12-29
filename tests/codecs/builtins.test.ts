@@ -15,10 +15,10 @@ import {
   type TBuiltinStructure,
 } from "../../src/server/mod.ts";
 import {
-  createStandardCodec,
+  createWebCodec,
   defineCustomType,
   type TCustomTypeDescriptor,
-} from "../../src/standard/codecs.ts";
+} from "../../src/codecs/web/mod.ts";
 
 const PRESET_NAMES = [
   "QueryResult",
@@ -281,7 +281,7 @@ describe("web builtin preset (owned by the web transport)", () => {
     assertValidationOnlyStructure(byName.get("RpcResult")!, "RpcResult");
 
     // The custom type descriptor is passed to the codec explicitly, not through builtins.
-    const codec = createStandardCodec({ customTypes: [pointCustomType] });
+    const codec = createWebCodec({ customTypes: [pointCustomType] });
     const encoded = codec.encode(new Point(1, 2));
     assertEquals(codec.decode(JSON.parse(JSON.stringify(encoded))) instanceof Point, true);
   });
@@ -553,6 +553,7 @@ describe("core transport independence", () => {
   test("codecs live in independent per-codec folders without a root barrel", () => {
     assertEquals(existsSync(resolve("src/codecs/mod.ts")), false);
     assertEquals(existsSync(resolve("src/codecs/json/mod.ts")), true);
+    assertEquals(existsSync(resolve("src/codecs/web/mod.ts")), true);
     assertEquals(existsSync(resolve("src/codecs/zenjson/mod.ts")), true);
     const jsonFiles = collectTsFiles(resolve("src/codecs/json"));
     for (const file of jsonFiles) {

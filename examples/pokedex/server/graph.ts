@@ -11,7 +11,7 @@ const SCHEMA_PATH = resolve("./examples/pokedex/schema.ts");
  * explicitly: `QueryResult`, `MutationResult`, `StreamResult`, `Date`,
  * `BigInt`, `URL`, `RegExp` and the eight `Temporal.*` types with
  * validation-only schemas. Builtins are validation-only; value encoding is
- * handled by the standard codec derived by `handleStandard`.
+ * handled by the web codec derived by `handleStandard`.
  * Core `parseFromFile` does not auto-inject transport builtins, so the
  * standard preset's builtins are registered with `createBuiltins`.
  */

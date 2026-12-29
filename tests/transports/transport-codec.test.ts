@@ -38,7 +38,7 @@ import {
 } from "@dldc/ts-api/transports/web/resolvers";
 import { query } from "../../src/client/mod.ts";
 import { createBuiltins, createEngine, parse } from "../../src/server/mod.ts";
-import { createStandardCodec } from "../../src/standard/codecs.ts";
+import { createWebCodec } from "../../src/codecs/web/mod.ts";
 import { tryBuildGetUrl } from "../../src/transports/web/helpers/getUrl.ts";
 import { stringifyJsonURL } from "../../src/transports/web/utils.ts";
 import { serve } from "../utils/serve.ts";
@@ -176,8 +176,8 @@ const wrappedCodec: TWebCodec = {
   decode: (value) => (value as { wrapped?: unknown }).wrapped,
 };
 
-function standardCodec(): TWebCodec {
-  return createStandardCodec({ temporal: Temporal as any });
+function webCodec(): TWebCodec {
+  return createWebCodec({ temporal: Temporal as any });
 }
 
 function httpHandler(
@@ -225,7 +225,7 @@ function jsonRequest(body: unknown): Request {
 // ---------------------------------------------------------------------------
 
 test("transports: http optional codec round-trips rich values", async () => {
-  const codec = standardCodec();
+  const codec = webCodec();
   const server = await serve(httpHandler({ codec }));
   try {
     const payload = makePayload();
@@ -321,7 +321,7 @@ test("transports: http handleQuery maps decode/limit/resolver/encode errors to s
 });
 
 test("transports: http client surfaces server status, decoded body/message and code", async () => {
-  const codec = standardCodec();
+  const codec = webCodec();
   const server = await serve(httpHandler({ codec }));
   try {
     const err = (await assertRejects(() =>
@@ -367,7 +367,7 @@ test("transports: http client surfaces server status, decoded body/message and c
 // ---------------------------------------------------------------------------
 
 test("transports: sse optional codec round-trips streamed rich values", async () => {
-  const codec = standardCodec();
+  const codec = webCodec();
   const server = await serve(sseHandler({ codec }));
   try {
     const payload = makePayload();
@@ -463,7 +463,7 @@ test("transports: sse maxBodyBytes returns 413 surfaced by the client", async ()
 // ---------------------------------------------------------------------------
 
 test("transports: web query/mutation/stream round-trip rich values through the codec", async () => {
-  const codec = standardCodec();
+  const codec = webCodec();
   const server = await serve(webHandler({ codec }));
   const base = `${server.baseUrl}/api`;
   try {
@@ -496,8 +496,8 @@ test("transports: web query/mutation/stream round-trip rich values through the c
   }
 });
 
-test("transports: web GET preserves negative-looking strings and negative BigInt with standard codec", async () => {
-  const codec = standardCodec();
+test("transports: web GET preserves negative-looking strings and negative BigInt with web codec", async () => {
+  const codec = webCodec();
   let method: string | null = null;
   const server = await serve(async (request) => {
     method = request.method;

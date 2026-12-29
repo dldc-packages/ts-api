@@ -1,12 +1,12 @@
 import type { ApiTree } from "../server/extract.ts";
 
-export type { TStandardCodec } from "./codecs.ts";
+export type { TNamedCodec } from "../codecs/web/mod.ts";
 
 /**
  * Version of the standard preset's discovery protocol.
  *
  * Version 2 advertises only the codec name and the API tree. The standard
- * custom types and endpoint marker kinds are fixed by the protocol version, and
+ * web custom types and endpoint marker kinds are fixed by the protocol version, and
  * builtins are part of the API graph rather than separate discovery metadata.
  * Clients reject protocol versions they do not know.
  */

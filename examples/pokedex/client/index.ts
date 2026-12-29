@@ -2,7 +2,7 @@
  * The pokedex client.
  *
  * The Graph type is known ahead of time, so it uses the standard preset's
- * strict `standardCodec` with the web transport's typed `execQuery` /
+ * strict `webCodec` with the web transport's typed `execQuery` /
  * `execMutation` / `execStream` helpers. `Date` values survive serialization
  * in both directions because the shared codec matches the server's derived
  * default.
@@ -14,7 +14,7 @@ import { createClient } from "./api.ts";
 const client = query<{ Graph: Graph }>();
 
 export async function main(baseUrl: string): Promise<void> {
-  // Bind execQuery / execMutation / execStream to this server (and standardCodec).
+  // Bind execQuery / execMutation / execStream to this server (and webCodec).
   const api = createClient(baseUrl);
 
   console.log("Pokedex — standard preset server + typed web client\n");

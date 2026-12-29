@@ -12,6 +12,7 @@
     "verbatimModuleSyntax": true,
     "paths": {
       "@dldc/ts-api/codecs/json": ["./src/codecs/json/mod.ts"],
+      "@dldc/ts-api/codecs/web": ["./src/codecs/web/mod.ts"],
       "@dldc/ts-api/codecs/zenjson": ["./src/codecs/zenjson/mod.ts"],
       "@dldc/ts-api/*": ["./src/*"]
     },

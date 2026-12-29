@@ -3,13 +3,13 @@
  *
  * The Graph type is known ahead of time, so static typed access uses the web
  * transport's typed `execQuery` / `execMutation` / `execStream` helpers with
- * the standard preset's `standardCodec`, bound to the server base URL. No
+ * the canonical web codec (`webCodec`), bound to the server base URL. No
  * discovery request is needed; the dynamic schema-less alternative is
  * `createStandardClient(baseUrl)` for servers whose API is only known at
  * runtime.
  */
 import type { TQuery } from "../../../src/client/mod.ts";
-import { standardCodec } from "../../../src/standard/codecs.ts";
+import { webCodec } from "../../../src/codecs/web/mod.ts";
 import {
   execMutation as webExecMutation,
   execQuery as webExecQuery,
@@ -32,18 +32,18 @@ export interface TPokedexClient {
 }
 
 /**
- * Bind the typed web transport helpers, base URL and `standardCodec` to one
+ * Bind the typed web transport helpers, base URL and `webCodec` to one
  * server.
  */
 export function createClient(baseUrl: string): TPokedexClient {
   const execQuery = <T>(query: TQuery<QueryResult<T>>, init?: RequestInit): Promise<T> =>
-    webExecQuery(query, baseUrl, init, standardCodec);
+    webExecQuery(query, baseUrl, init, webCodec);
 
   const execMutation = <T>(query: TQuery<MutationResult<T>>, init?: RequestInit): Promise<T> =>
-    webExecMutation(query, baseUrl, init, standardCodec);
+    webExecMutation(query, baseUrl, init, webCodec);
 
   const execStream = <T>(query: TQuery<StreamResult<T>>, init?: RequestInit): AsyncIterable<T> =>
-    webExecStream(query, baseUrl, init, standardCodec);
+    webExecStream(query, baseUrl, init, webCodec);
 
   return { execQuery, execMutation, execStream };
 }

@@ -2,15 +2,12 @@ import type { TEngine } from "../server/engine.ts";
 import { extractApi, type ApiTree } from "../server/extract.ts";
 import { handleWeb, type TWebHandleOptions } from "../transports/web/server.ts";
 import {
-  createStandardCodec,
-  type TStandardCustomTypeInput,
+  createWebCodec,
+  type TNamedCodec,
   type TTemporalNamespace,
-} from "./codecs.ts";
-import {
-  STANDARD_PROTOCOL_VERSION,
-  type TStandardCodec,
-  type TStandardDiscovery,
-} from "./types.ts";
+  type TWebCustomTypeInput,
+} from "../codecs/web/mod.ts";
+import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
 
 /** Options for {@link handleStandard}. */
 export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec"> {
@@ -19,9 +16,9 @@ export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec">
    * as `codec` in the discovery document.
    *
    * When omitted, the default `"web"` codec is derived from the strict
-   * standard custom types plus any explicit `customTypes` passed in these options.
+   * web custom types plus any explicit `customTypes` passed in these options.
    */
-  codec?: TStandardCodec;
+  codec?: TNamedCodec;
   /**
    * Temporal constructors used by the derived/adhoc codec to restore Temporal
    * values. When omitted the codec falls back lazily to `globalThis.Temporal`.
@@ -31,19 +28,19 @@ export interface TStandardHandleOptions extends Omit<TWebHandleOptions, "codec">
    * Extra custom type descriptors enabled by the derived `"web"` codec. Only
    * used when no explicit `codec` is provided.
    */
-  customTypes?: readonly TStandardCustomTypeInput[];
+  customTypes?: readonly TWebCustomTypeInput[];
 }
 
 interface TCustomTypeCodecCache {
-  defaultCodec?: TStandardCodec;
-  temporalCodecs?: WeakMap<object, TStandardCodec>;
+  defaultCodec?: TNamedCodec;
+  temporalCodecs?: WeakMap<object, TNamedCodec>;
 }
 
 interface TEngineCache {
   api?: ApiTree;
-  defaultCodec?: TStandardCodec;
-  temporalCodecs?: WeakMap<object, TStandardCodec>;
-  customTypeCodecs?: WeakMap<readonly TStandardCustomTypeInput[], TCustomTypeCodecCache>;
+  defaultCodec?: TNamedCodec;
+  temporalCodecs?: WeakMap<object, TNamedCodec>;
+  customTypeCodecs?: WeakMap<readonly TWebCustomTypeInput[], TCustomTypeCodecCache>;
   discoveryByCodec?: WeakMap<object, TStandardDiscovery>;
 }
 
@@ -69,8 +66,8 @@ function getApiTree(engine: TEngine): ApiTree {
 function getDerivedCodec(
   engine: TEngine,
   temporal?: TTemporalNamespace,
-  customTypes?: readonly TStandardCustomTypeInput[],
-): TStandardCodec {
+  customTypes?: readonly TWebCustomTypeInput[],
+): TNamedCodec {
   const cache = cacheFor(engine);
   if (customTypes !== undefined) {
     if (!cache.customTypeCodecs) {
@@ -84,7 +81,7 @@ function getDerivedCodec(
     }
     if (temporal === undefined) {
       if (!customTypeCache.defaultCodec) {
-        customTypeCache.defaultCodec = createStandardCodec({ temporal, customTypes });
+        customTypeCache.defaultCodec = createWebCodec({ temporal, customTypes });
       }
       return customTypeCache.defaultCodec;
     }
@@ -94,16 +91,16 @@ function getDerivedCodec(
       }
       let codec = customTypeCache.temporalCodecs.get(temporal);
       if (!codec) {
-        codec = createStandardCodec({ temporal, customTypes });
+        codec = createWebCodec({ temporal, customTypes });
         customTypeCache.temporalCodecs.set(temporal, codec);
       }
       return codec;
     }
-    return createStandardCodec({ temporal, customTypes });
+    return createWebCodec({ temporal, customTypes });
   }
   if (temporal === undefined) {
     if (!cache.defaultCodec) {
-      cache.defaultCodec = createStandardCodec();
+      cache.defaultCodec = createWebCodec();
     }
     return cache.defaultCodec;
   }
@@ -113,15 +110,15 @@ function getDerivedCodec(
     }
     let codec = cache.temporalCodecs.get(temporal);
     if (!codec) {
-      codec = createStandardCodec({ temporal });
+      codec = createWebCodec({ temporal });
       cache.temporalCodecs.set(temporal, codec);
     }
     return codec;
   }
-  return createStandardCodec({ temporal });
+  return createWebCodec({ temporal });
 }
 
-function buildDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDiscovery {
+function buildDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDiscovery {
   return {
     protocolVersion: STANDARD_PROTOCOL_VERSION,
     codec: codec.name,
@@ -129,7 +126,7 @@ function buildDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDiscov
   };
 }
 
-function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDiscovery {
+function getCachedDiscovery(engine: TEngine, codec: TNamedCodec): TStandardDiscovery {
   const cache = cacheFor(engine);
   if (!cache.discoveryByCodec) {
     cache.discoveryByCodec = new WeakMap();
@@ -148,7 +145,7 @@ function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDi
  *
  * The document is always plain JSON, independent of the codec used for
  * endpoint calls. It contains only the protocol version, the codec name and
- * the API tree. The standard custom types and endpoint marker kinds are fixed by
+ * the API tree. The web custom types and endpoint marker kinds are fixed by
  * the protocol version, and builtins are represented in the API tree.
  *
  * @param engine The engine to describe.
@@ -158,7 +155,7 @@ function getCachedDiscovery(engine: TEngine, codec: TStandardCodec): TStandardDi
 export function createStandardDiscovery(
   engine: TEngine,
   options: {
-    codec?: TStandardCodec;
+    codec?: TNamedCodec;
   } = {},
 ): TStandardDiscovery {
   const codec = options.codec ?? getDerivedCodec(engine);

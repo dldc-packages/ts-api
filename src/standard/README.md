@@ -1,11 +1,11 @@
 # Standard Preset
 
 The standard preset (source `src/standard`) is not a transport: it combines
-the [web transport](../transports/web/README.md), the strict
-[zenjson codec](../codecs/zenjson/mod.ts), validation-only builtins
-(`standardBuiltins`, the same set as `webBuiltins`), standard zenjson types
-(`standardZenjsonTypes`) and the standard codec (`standardCodec`, built with
-`createZenjsonCodec`), and adds one convention:
+the [web transport](../transports/web/README.md), the strict web
+[codec](../codecs/web/mod.ts) (`webCodec` / `createWebCodec`, named `"web"`),
+validation-only builtins (`standardBuiltins`, the same set as `webBuiltins`),
+and the strict web custom types (`standardZenjsonTypes`, an alias of
+`webCustomTypes`), and adds one convention:
 
 > A `GET` on the API base URL with no endpoint path returns a plain-JSON
 > discovery document describing the API.
@@ -36,9 +36,8 @@ With the transport mounted at `/api`, `GET /api` (or `GET /api/`) returns:
   types and endpoint marker kinds are fixed by the protocol version and are not
   repeated in the document.
 - **`codec`** is the name of the codec used for endpoint calls (not for the
-  discovery document itself). It is `"web"` by default (the strict zenjson
-  codec using the standard custom types), and can be `"json"` or a custom named
-  codec.
+  discovery document itself). It is `"web"` by default (the strict web codec using the web custom types),
+  and can be `"json"` or a custom named codec.
 - **`api`** is the serializable `ApiTree` produced by
   `extractApi(graph, engine.entries)`: one entry namespace per configured
   entry, with all nested endpoints, arguments, return types, doc comments and
@@ -130,7 +129,7 @@ const engine = createEngine({
 async function handler(request: Request): Promise<Response> {
   return await handleStandard(engine, request, {
     basePath: "/api",
-    // `codec` is optional: the default "web" codec uses the strict standard
+    // `codec` is optional: the default "web" codec uses the strict web
     // custom types plus any explicit `customTypes` option below.
     // customTypes: [pointCustomType],
   });
@@ -144,10 +143,10 @@ async function handler(request: Request): Promise<Response> {
 - **`extendsCtx`** — forwarded to `engine.run` / `engine.runIterable` to inject
   request-scoped data (e.g. the authenticated user).
 - **`maxBodyBytes`** / **`maxUrlLength`** — forwarded to `handleWeb` (413/414).
-- **`codec`** — a named `TStandardCodec` used for endpoint calls. Its `name` is
+- **`codec`** — a named `TNamedCodec` used for endpoint calls. Its `name` is
   advertised in the discovery document. If omitted, `handleStandard` derives
-  `createStandardCodec({ temporal: options.temporal, customTypes: options.customTypes })`,
-  which has the strict standard custom types plus any explicit custom type
+  `createWebCodec({ temporal: options.temporal, customTypes: options.customTypes })`,
+  which has the strict web custom types plus any explicit custom type
   descriptors. There is no graph introspection or fail-fast graph tag coverage
   check.
 - **`customTypes`** — extra custom `TCustomTypeDescriptor` descriptors enabled by the derived
@@ -179,38 +178,42 @@ through `extendsCtx` or the API codec.
 
 ## Codecs
 
-The generic codec layer lives in one folder per codec under `src/codecs`
+The codec layer lives in one folder per codec under `src/codecs`
 (`TCodec` with `encode` / `decode`) and is exported independently:
 `@dldc/ts-api/codecs/json` (`src/codecs/json/mod.ts`) exports the identity
-`jsonCodec` without any zenjson dependency, while
+`jsonCodec` without any zenjson dependency,
+`@dldc/ts-api/codecs/web` (`src/codecs/web/mod.ts`) exports the strict
+`"web"` codec (`webCodec`, `createWebCodec`) and its custom type helpers, and
 `@dldc/ts-api/codecs/zenjson` (`src/codecs/zenjson/mod.ts`) exports
 `createZenjsonCodec(zenjsonTypes, options?)` (strict zenjson codec from an
 explicit list of zenjson custom types: `{ name, check, sanitize, restore }`),
 its default `zenjsonCodec` using zenjson's own types, and the `CodecErreur`
-`@dldc/erreur` store. Both
-are also re-exported from `@dldc/ts-api/standard/codecs` for
-compatibility with the standard preset subpath; there is no root
-`src/codecs/mod.ts` barrel.
+`@dldc/erreur` store. They are also re-exported from
+`@dldc/ts-api/standard/codecs` for compatibility with the standard preset
+subpath; there is no root `src/codecs/mod.ts` barrel.
 
-The standard preset layers its strict `standardZenjsonTypes` on top of
-`createZenjsonCodec`; `standardCodec` is the default `"web"` codec, and
-`createStandardCodec(options?)` builds an isolated one. `standardBuiltins` is
-the preset's validation-only builtin set (an alias of `webBuiltins`).
+The strict web codec layers its preconfigured `webCustomTypes` on top of
+`createZenjsonCodec`: `webCodec` is the default `"web"` instance, and
+`createWebCodec(options?)` builds an isolated one. The standard preset
+re-exports `webCodec`, `createWebCodec`, `webCustomTypes` and the custom type
+helpers from `@dldc/ts-api/standard/codecs` for compatibility, and owns
+`standardCodecs`, `standardBuiltins` (an alias of `webBuiltins`) and
+`standardZenjsonTypes` (an alias of `webCustomTypes`).
 
-A standard codec is a web-transport codec (`encode` / `decode`) with a stable
+A named codec is a web-transport codec (`encode` / `decode`) with a stable
 `name` and optional custom-type capability list:
 
 ```ts
-export interface TStandardCodec extends TWebCodec {
+export interface TNamedCodec extends TWebCodec {
   readonly name: string;
   /** Custom type tags accepted/emitted; [] for json, null/undefined = opaque custom codec. */
   readonly customTypes?: readonly string[] | null;
 }
 ```
 
-Everything is exported from `@dldc/ts-api/standard/codecs`:
+The canonical web codec APIs live in `@dldc/ts-api/codecs/web`:
 
-- **`standardCodec`** (`name: "web"`) — the default strict zenjson-backed codec.
+- **`webCodec`** (`name: "web"`) — the default strict zenjson-backed codec.
   Handles plain JSON plus `Date` (canonical ISO), `BigInt` (`{ negative, digits }`
   GET-safe payload), `URL` (href), `RegExp` (`{ source, flags }`), special
   numbers (`"NaN" | "Infinity" | "-Infinity" | "NegZero"`; restore also accepts
@@ -219,35 +222,44 @@ Everything is exported from `@dldc/ts-api/standard/codecs`:
   non-JSON values are rejected with errors tagged in `CodecErreur` carrying
   stable `code`/`tag`/`path` data (and the standard Error `cause` when
   applicable).
-- **`jsonCodec`** (`name: "json"`) — permissive identity (`encode`/`decode`
-  return their input untouched, `customTypes: []`). Only safe for plain JSON.
-- **`standardCodecs`** — the built-ins keyed by name: `{ web, json }`.
-- **`createStandardCodec(options?)`** — build an isolated strict codec on top of
+- **`createWebCodec(options?)`** — build an isolated strict codec on top of
   `createZenjsonCodec`: `{ name?, temporal?, customTypes?, includeDefaults?,
   allowTags?, maxDepth?, maxNodes? }`. `customTypes` is an array of custom
-  zenjson types (or `TCustomTypeDescriptor` descriptors from `defineCustomType`) added after
-  the strict standard defaults (`standardZenjsonTypes`, unless
+  zenjson types (or `TCustomTypeDescriptor` descriptors from `defineCustomType`)
+  added after the strict web defaults (`webCustomTypes`, unless
   `includeDefaults: false`); `allowTags` restricts encode/decode to an allowlist
   and fails fast on unknown tags. Invalid types, duplicate tags with different
   objects, and conflicts with default tags fail fast at codec construction.
   There is no `builtins` option: builtins are validation-only.
-- **`standardBuiltins`** / **`standardZenjsonTypes`** — the preset's
-  validation-only builtins and strict zenjson types.
-- Generic codecs: `jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`,
-  `TJsonCodec`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`.
-- Custom type helpers and types: `TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`,
-  `TStandardCodec`, `TStandardCodecOptions`, `TTemporalNamespace`,
+- **`webCustomTypes`** — the strict web custom type descriptors in canonical
+  order (`date`, `bigint`, `url`, `regexp`, `number`, `temporal`, `undefined`).
+- Custom type helpers and types: `TCustomTypeDescriptor`, `defineCustomType`,
+  `TCustomTypeContext`, `TNamedCodec`, `TWebCodecOptions`, `TTemporalNamespace`,
   `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName`, `getTemporalKind`,
-  `isTemporalTypeName`, `CodecErreur`, and the standard custom type descriptors
-  (`dateCustomType`, `bigintCustomType`, `urlCustomType`, `regexpCustomType`, `numberCustomType`,
-  `temporalCustomType`, `undefinedCustomType`). These are exported from
-  `@dldc/ts-api/standard/codecs`, not from `@dldc/ts-api/server`.
+  `isTemporalTypeName`, `CodecErreur`, and the web custom type descriptors
+  (`dateCustomType`, `bigintCustomType`, `urlCustomType`, `regexpCustomType`,
+  `numberCustomType`, `temporalCustomType`, `undefinedCustomType`). These are
+  exported from `@dldc/ts-api/codecs/web`, not from `@dldc/ts-api/server`.
+
+The standard preset's `@dldc/ts-api/standard/codecs` subpath re-exports the web
+codec APIs above for compatibility and owns:
+
+- **`standardCodecs`** — the built-in named codecs: `{ web: webCodec, json:
+  jsonCodec }`.
+- **`standardBuiltins`** — the preset's validation-only builtin set (an alias of
+  `webBuiltins`).
+- **`standardZenjsonTypes`** — the codec's default custom types array (an alias
+  of `webCustomTypes`).
+- **`jsonCodec`** (`name: "json"`) — permissive identity (`encode`/`decode`
+  return their input untouched, `customTypes: []`). Only safe for plain JSON.
+- Generic codecs: `zenjsonCodec`, `createZenjsonCodec`, `TJsonCodec`,
+  `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`.
 
 ### Rich values with the default web codec
 
 No codec configuration is needed for `Date`, `Temporal`, `BigInt`, `URL`,
 `RegExp`, `-0`, `undefined` and friends; the standard server derives the
-`"web"` codec from the standard custom types (plus explicit `customTypes`) and the
+`"web"` codec from the web custom types (plus explicit `customTypes`) and the
 client auto-builds it from the advertised codec name:
 
 ```ts
@@ -274,16 +286,16 @@ native/polyfill realms.
 Builtins are validation-only (`builtin({ getSchema })`). Custom type descriptors are
 independent: declare a `TCustomTypeDescriptor` with `defineCustomType` and pass it explicitly
 to the server's derived codec (`handleStandard({ customTypes })`), to an explicit
-codec (`createStandardCodec({ customTypes })`), or to the client that
+codec (`createWebCodec({ customTypes })`), or to the client that
 auto-builds `"web"`:
 
 ```ts
 import * as v from "valibot";
 import { builtin, createBuiltins, parse } from "@dldc/ts-api/server";
 import {
-  createStandardCodec,
+  createWebCodec,
   defineCustomType,
-} from "@dldc/ts-api/standard/codecs";
+} from "@dldc/ts-api/codecs/web";
 import { handleStandard } from "@dldc/ts-api/standard/server";
 
 const pointCustomType = defineCustomType<Point, [number, number]>({
@@ -302,7 +314,7 @@ const graph = parse(source, {
   }),
 });
 
-// Server: derived "web" codec has standard defaults + "point".
+// Server: derived "web" codec has web defaults + "point".
 return handleStandard(engine, request, { basePath: "/api", customTypes: [pointCustomType] });
 
 // Client: supply the same descriptor when auto-building the advertised "web" codec.
@@ -310,9 +322,9 @@ const client = await createStandardClient(baseUrl, { customTypes: [pointCustomTy
 ```
 
 Custom type descriptors are not included in the discovery document: the
-standard custom types are fixed by the protocol version, so a client without the
+web custom types are fixed by the protocol version, so a client without the
 matching descriptor cannot encode/decode custom values. Web/http/sse codecs are
-explicit on both sides: pass the same `createStandardCodec({ customTypes:
+explicit on both sides: pass the same `createWebCodec({ customTypes:
 [pointCustomType] })` instance (or equivalent) to the client and server. The standard
 server's derived codec is cached per engine and `customTypes` array identity, so
 repeated requests with the same array reuse the same codec while distinct
@@ -323,19 +335,17 @@ arrays stay isolated.
 On the server, pass a named codec to `handleStandard`:
 
 ```ts
-import {
-  createStandardCodec,
-  jsonCodec,
-} from "@dldc/ts-api/standard/codecs";
+import { createWebCodec } from "@dldc/ts-api/codecs/web";
+import { jsonCodec } from "@dldc/ts-api/codecs/json";
 
-// Same as omitting `codec` (derived from standard custom types + options.customTypes).
+// Same as omitting `codec` (derived from web custom types + options.customTypes).
 return handleStandard(engine, request, { basePath: "/api" });
 
 // Plain JSON only. Discovery advertises codec "json".
 return handleStandard(engine, request, { basePath: "/api", codec: jsonCodec });
 
 // Custom strict codec with extra custom type descriptors.
-const custom = createStandardCodec({ customTypes: [pointCustomType] });
+const custom = createWebCodec({ customTypes: [pointCustomType] });
 return handleStandard(engine, request, { basePath: "/api", codec: custom });
 
 // Custom codec advertised by name as "wrapped"; clients supply it via codecs.
@@ -361,13 +371,14 @@ There are two ways to consume a standard server, depending on whether the API's
 
 When you have the `Graph` type at compile time, use the web transport's typed
 helpers (`query<Types>()` + `execQuery` / `execMutation` / `execStream`) with the
-standard preset's `standardCodec`. This gives full compile-time typing for
+canonical `webCodec` (from `@dldc/ts-api/codecs/web`, also re-exported by the
+standard preset for compatibility). This gives full compile-time typing for
 arguments and results without a discovery request; each helper is constrained to
 its marker kind (`QueryResult`, `MutationResult`, `StreamResult`):
 
 ```ts
 import { query } from "@dldc/ts-api/client";
-import { standardCodec } from "@dldc/ts-api/standard/codecs";
+import { webCodec } from "@dldc/ts-api/codecs/web";
 import {
   execMutation,
   execQuery,
@@ -379,19 +390,19 @@ const baseUrl = "https://api.example.com/api";
 const client = query<{ Graph: Graph }>();
 
 // Query / mutation endpoints resolve to their typed result.
-const result = await execQuery(client.Graph.aQuery("foo", 123), baseUrl, undefined, standardCodec);
-const changed = await execMutation(client.Graph.aMutation("id"), baseUrl, undefined, standardCodec);
+const result = await execQuery(client.Graph.aQuery("foo", 123), baseUrl, undefined, webCodec);
+const changed = await execMutation(client.Graph.aMutation("id"), baseUrl, undefined, webCodec);
 
 // Stream endpoints return AsyncIterable<Result>.
-for await (const value of execStream(client.Graph.aStream("topic"), baseUrl, undefined, standardCodec)) {
+for await (const value of execStream(client.Graph.aStream("topic"), baseUrl, undefined, webCodec)) {
   console.log(value);
 }
 ```
 
-`standardCodec` matches the standard server's derived default `"web"` codec. If
+`webCodec` matches the standard server's derived default `"web"` codec. If
 the server is configured with `temporal`, `customTypes`, a different codec
 (`jsonCodec`, a custom named codec) or different limits, pass the matching
-codec instance (for example `createStandardCodec({ temporal, customTypes })`)
+codec instance (for example `createWebCodec({ temporal, customTypes })`)
 as the fourth argument to `execQuery` / `execMutation` / `execStream`. No
 discovery call is needed in static mode — the Graph type supplies argument and
 result types, and the marker names select query/mutation/stream helpers.
@@ -440,7 +451,7 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 
 `TStandardClientOptions`:
 
-- **`codecs`** — `{ [name]: TStandardCodec | TWebCodec }` overrides `"web"` /
+- **`codecs`** — `{ [name]: TNamedCodec | TWebCodec }` overrides `"web"` /
   `"json"` or supplies custom codecs advertised by the server. A custom codec's
   implementation cannot travel in discovery; if the advertised name is neither
   built in nor supplied, client creation throws `Unsupported codec "<name>"`.
@@ -455,7 +466,7 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
 ### Automatic codec resolution
 
 - `"web"` → `options.codecs.web` if supplied, otherwise
-  `createStandardCodec({ temporal, customTypes, maxDepth, maxNodes })`. Custom
+  `createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`. Custom
   types are standard for the protocol version, so they are not read from
   discovery; supply custom `customTypes` (or a custom codec) when needed.
 - `"json"` → `jsonCodec` (or `options.codecs.json`).
@@ -486,7 +497,7 @@ errors are `error` events decoded with the codec).
 - `fetchDiscovery` rejects unknown protocol versions with
   `Unsupported standard protocol version ...`; protocol v1 clients fail
   clearly against v2 servers.
-- The protocol version fixes the standard custom types and endpoint marker kinds;
+- The protocol version fixes the web custom types and endpoint marker kinds;
   the document only advertises the codec name and API graph.
 - The document deliberately does not include the ts-api package version; the
   protocol version describes the stable discovery/transport contract clients
@@ -497,8 +508,9 @@ errors are `error` events decoded with the codec).
 | Subpath | Exports |
 | ------- | ------- |
 | `@dldc/ts-api/codecs/json` | `jsonCodec`, `TJsonCodec`, `TCodec` |
+| `@dldc/ts-api/codecs/web` | `webCodec`, `createWebCodec`, `webCustomTypes`, `TNamedCodec`, `TWebCodecOptions`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, `TWebCustomType`, web descriptors), `CodecErreur`, `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
 | `@dldc/ts-api/codecs/zenjson` | `createZenjsonCodec`, `zenjsonCodec`, `isValidZenjsonType`, `CodecErreur`, `TZenjsonCodec`, `TZenjsonCodecOptions`, `TZenjsonType`, `TCodec` |
 | `@dldc/ts-api/standard/server` | `handleStandard`, `createStandardDiscovery`, `TStandardHandleOptions` |
 | `@dldc/ts-api/standard/client` | `fetchDiscovery`, `createStandardClient`, `TStandardClient`, `TStandardClientOptions` |
-| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodec`, `standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`, `createStandardCodec`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, standard descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
-| `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TStandardCodec`, `TStandardDiscovery` |
+| `@dldc/ts-api/standard/codecs` | Standard preset (`standardCodecs`, `standardBuiltins`, `standardZenjsonTypes`), web codec re-exports (`webCodec`, `createWebCodec`, `webCustomTypes`), generic codec re-exports (`jsonCodec`, `zenjsonCodec`, `createZenjsonCodec`), `CodecErreur`, custom type helpers/types (`TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, web descriptors), `getTemporalKind`, `isTemporalTypeName`, `TEMPORAL_TYPE_NAMES`, `TTemporalTypeName` |
+| `@dldc/ts-api/standard/types` | `STANDARD_PROTOCOL_VERSION`, `TNamedCodec`, `TStandardDiscovery` |

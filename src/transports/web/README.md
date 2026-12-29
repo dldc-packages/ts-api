@@ -162,25 +162,25 @@ Extra options are available on `handleWeb`:
 - `extendsCtx` is forwarded to `engine.run` / `engine.runIterable`, so you can
   inject request-scoped data (e.g. the authenticated user) into resolvers.
 - `codec` transforms values into JSON-compatible objects and must match the
-  codec passed to the client. The default is identity (plain JSON). Generic
-  codecs are exported independently from `@dldc/ts-api/codecs/json`
-  (`jsonCodec`) and `@dldc/ts-api/codecs/zenjson`
+  codec passed to the client. The default is identity (plain JSON). Codecs are
+  exported independently from `@dldc/ts-api/codecs/json` (`jsonCodec`),
+  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`, strict zenjson with
+  `Date`, `BigInt`, `URL`, `RegExp`, special numbers, `undefined` and
+  `Temporal.*` values) and `@dldc/ts-api/codecs/zenjson`
   (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`), one folder per codec
-  under `src/codecs`; use `standardCodec` (or `createStandardCodec(...)`) from
-  `@dldc/ts-api/standard/codecs` for `Date`, `BigInt`, `URL`,
-  `RegExp`, special numbers, `undefined` and `Temporal.*` values.
+  under `src/codecs`.
 - `maxBodyBytes` / `maxUrlLength` bound request bodies (413) and GET URLs (414).
   Defaults are 1 MiB and 8192 characters.
 
 ```ts
-import { standardCodec } from "@dldc/ts-api/standard/codecs";
+import { webCodec } from "@dldc/ts-api/codecs/web";
 
 // e.g. reading the Authorization header somewhere (Hono `c`).
 hono.post("/api/:path", (c) => {
   return handleWeb(engine, c.request, {
     basePath: "/api",
     extendsCtx: (ctx) => ctx, // inject request-scoped data into ctx
-    codec: standardCodec,
+    codec: webCodec,
   });
 });
 ```
@@ -222,13 +222,13 @@ JSON-serialized onto serialization, and back after parsing. It must be paired wi
 the same codec on `handleWeb`:
 
 ```ts
-import { standardCodec } from "@dldc/ts-api/standard/codecs";
+import { webCodec } from "@dldc/ts-api/codecs/web";
 
 const mutationResult = await execMutation(
   client.Graph.aMutation("id"),
   baseUrl,
   undefined,
-  standardCodec,
+  webCodec,
 );
 ```
 
@@ -242,6 +242,6 @@ characters) or the self-check fails. Server errors carry `status`, `body`,
 
 Custom value types combine a validation-only builtin (`builtin({ getSchema })`)
 with an explicit custom type descriptor: build the codec with
-`createStandardCodec({ customTypes: [pointCustomType] })` (using `defineCustomType` from
-`@dldc/ts-api/standard/codecs`) and pass that same codec to both the
+`createWebCodec({ customTypes: [pointCustomType] })` (using `defineCustomType` from
+`@dldc/ts-api/codecs/web`) and pass that same codec to both the
 client and `handleWeb`.

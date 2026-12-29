@@ -28,6 +28,10 @@
       "types": "./dist/codecs/json.d.mts",
       "default": "./dist/codecs/json.mjs"
     },
+    "./codecs/web": {
+      "types": "./dist/codecs/web.d.mts",
+      "default": "./dist/codecs/web.mjs"
+    },
     "./codecs/zenjson": {
       "types": "./dist/codecs/zenjson.d.mts",
       "default": "./dist/codecs/zenjson.mjs"

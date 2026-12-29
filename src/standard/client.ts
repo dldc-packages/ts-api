@@ -12,13 +12,13 @@ import {
   type TWebEndpointKind,
   type TWebMarkerKinds,
 } from "../transports/web/types.ts";
+import { jsonCodec } from "../codecs/json/mod.ts";
 import {
-  createStandardCodec,
-  jsonCodec,
-  type TStandardCodec,
-  type TStandardCustomTypeInput,
+  createWebCodec,
+  type TNamedCodec,
   type TTemporalNamespace,
-} from "./codecs.ts";
+  type TWebCustomTypeInput,
+} from "../codecs/web/mod.ts";
 import { STANDARD_PROTOCOL_VERSION, type TStandardDiscovery } from "./types.ts";
 
 /**
@@ -96,11 +96,11 @@ export interface TStandardClientOptions {
    * built-in `"web"` / `"json"` codecs or supply a custom codec advertised by
    * the server.
    */
-  codecs?: Readonly<Record<string, TStandardCodec | TWebCodec>>;
+  codecs?: Readonly<Record<string, TNamedCodec | TWebCodec>>;
   /** Temporal constructors used when auto-building the `"web"` codec. */
   temporal?: TTemporalNamespace;
   /** Extra custom type descriptors for the auto-built `"web"` codec. */
-  customTypes?: readonly TStandardCustomTypeInput[];
+  customTypes?: readonly TWebCustomTypeInput[];
   /** Fetch options used for the discovery request (headers, signal, ...). */
   init?: RequestInit;
   /** Maximum nesting depth for codec encode/decode limits. */
@@ -137,7 +137,7 @@ export interface TStandardClient {
  *
  * For a Graph type known ahead of time, use the typed web transport helpers
  * (`query<Types>()` + `execQuery` / `execMutation` / `execStream`) with
- * `standardCodec` instead; this client is for runtime-defined APIs.
+ * `webCodec` instead; this client is for runtime-defined APIs.
  */
 export async function createStandardClient(
   baseUrl: string,
@@ -173,14 +173,14 @@ export async function createStandardClient(
 function resolveClientCodec(
   discovery: TStandardDiscovery,
   options: TStandardClientOptions,
-): TStandardCodec | TWebCodec {
+): TNamedCodec | TWebCodec {
   const advertised = discovery.codec;
   if (advertised === "web") {
     const override = options.codecs?.web;
     if (override) {
       return override;
     }
-    return createStandardCodec({
+    return createWebCodec({
       temporal: options.temporal,
       customTypes: options.customTypes,
       maxDepth: options.maxDepth,
