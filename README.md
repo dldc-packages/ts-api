@@ -605,7 +605,8 @@ value. The layers are separate:
 
 ### Sending queries yourself
 
-The serialized format is a JSON object `{ path, args }`:
+When all values are pure JSON, you can implement a minimal transport yourself —
+for example, POST a JSON object `{ path, args }`:
 
 ```ts
 // Client
@@ -627,7 +628,9 @@ async function handler(req: Request): Promise<Response> {
 }
 ```
 
-This works for JSON-compatible values. For other types, see
+This is an example of a hand-written JSON-only transport, not a fixed ts-api
+wire format: each transport defines its own framing and encoding. For non-JSON
+values, use a codec or one of the bundled transports; see
 [Codecs and non-JSON values](#codecs-and-non-json-values).
 
 ### Bundled transports
