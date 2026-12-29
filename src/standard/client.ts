@@ -98,9 +98,16 @@ export interface TStandardClientOptions {
   maxNodes?: number;
 }
 
+interface TStandardClientState {
+  discovery: TStandardDiscovery;
+  codec: TNamedCodec | TWebCodec;
+  endpointKinds: Map<string, TWebEndpointKind | undefined>;
+}
+
 export interface TStandardClient {
   readonly baseUrl: string;
-  readonly discovery: TStandardDiscovery;
+  getDiscovery(): Promise<TStandardDiscovery>;
+  refreshDiscovery(): Promise<TStandardDiscovery>;
   exec<T = unknown>(path: string[], args?: unknown[], init?: RequestInit): Promise<T>;
   stream<T = unknown>(path: string[], args?: unknown[], init?: RequestInit): AsyncIterable<T>;
 }
@@ -123,9 +130,20 @@ export type TStandardTypedClientOf<T> = T extends (...args: infer A) => infer R
 export type TStandardTypedClient<Types extends TTypesBase> = TStandardClient &
   TStandardTypedClientOf<Types>;
 
+function createTypedCall(
+  client: TStandardClient,
+  path: string[],
+  args: unknown[],
+): Promise<unknown> & AsyncIterable<unknown> {
+  const promise = client.exec(path, args);
+  void promise.catch(() => {});
+  return Object.assign(promise, {
+    [Symbol.asyncIterator]: () => client.stream(path, args)[Symbol.asyncIterator](),
+  }) as Promise<unknown> & AsyncIterable<unknown>;
+}
+
 function createTypedClientProxy<Types extends TTypesBase>(
   client: TStandardClient,
-  endpointKinds: Map<string, TWebEndpointKind | undefined>,
 ): TStandardTypedClient<Types> {
   const pathProxy = (path: string[]): unknown =>
     new Proxy(() => {}, {
@@ -136,11 +154,7 @@ function createTypedClientProxy<Types extends TTypesBase>(
         return pathProxy([...path, prop]);
       },
       apply(_target, _thisArg, args) {
-        const kind = endpointKinds.get(endpointPathKey(path));
-        if (kind === "stream") {
-          return client.stream(path, args as unknown[]);
-        }
-        return client.exec(path, args as unknown[]);
+        return createTypedCall(client, path, args as unknown[]);
       },
     });
   return new Proxy(client, {
@@ -159,42 +173,83 @@ function createTypedClientProxy<Types extends TTypesBase>(
 export function createStandardClient(
   baseUrl: string,
   options?: TStandardClientOptions,
-): Promise<TStandardClient>;
+): TStandardClient;
 export function createStandardClient<Types extends TTypesBase>(
   baseUrl: string,
   options?: TStandardClientOptions,
-): Promise<TStandardTypedClient<Types>>;
-export async function createStandardClient(
+): TStandardTypedClient<Types>;
+export function createStandardClient(
   baseUrl: string,
   options: TStandardClientOptions = {},
-): Promise<TStandardClient> {
-  const discovery = await fetchDiscovery(baseUrl, options.init);
-  const codec = resolveClientCodec(discovery, options);
-  const endpointKinds = apiEndpointKinds(discovery.api, WEB_MARKER_KINDS);
+): TStandardClient {
+  let state: TStandardClientState | undefined;
+  let pending: Promise<TStandardClientState> | undefined;
+
+  function loadDiscovery(force: boolean): Promise<TStandardClientState> {
+    if (pending) {
+      return pending;
+    }
+    if (!force && state) {
+      return Promise.resolve(state);
+    }
+    const request = fetchDiscovery(baseUrl, options.init).then((discovery) => {
+      const next: TStandardClientState = {
+        discovery,
+        codec: resolveClientCodec(discovery, options),
+        endpointKinds: apiEndpointKinds(discovery.api, WEB_MARKER_KINDS),
+      };
+      state = next;
+      return next;
+    });
+    pending = request;
+    const clear = () => {
+      if (pending === request) {
+        pending = undefined;
+      }
+    };
+    void request.then(clear, clear);
+    return request;
+  }
+
+  async function ensureState(): Promise<TStandardClientState> {
+    return await loadDiscovery(false);
+  }
 
   const client: TStandardClient = {
     baseUrl,
-    discovery,
+    async getDiscovery() {
+      return (await loadDiscovery(false)).discovery;
+    },
+    async refreshDiscovery() {
+      return (await loadDiscovery(true)).discovery;
+    },
     async exec<T = unknown>(path: string[], args: unknown[] = [], init?: RequestInit): Promise<T> {
-      const kind = endpointKinds.get(endpointPathKey(path));
+      const current = await ensureState();
+      const kind = current.endpointKinds.get(endpointPathKey(path));
       if (kind === "stream") {
         throw new Error(`Endpoint ${path.join(".")} is a stream; use stream() instead`);
       }
       if (kind === "mutation") {
-        return await execMutation<T>(toQuery<MutationResult<T>>(path, args), baseUrl, init, codec);
+        return await execMutation<T>(
+          toQuery<MutationResult<T>>(path, args),
+          baseUrl,
+          init,
+          current.codec,
+        );
       }
-      return await execQuery<T>(toQuery<QueryResult<T>>(path, args), baseUrl, init, codec);
+      return await execQuery<T>(toQuery<QueryResult<T>>(path, args), baseUrl, init, current.codec);
     },
-    stream<T = unknown>(
+    async *stream<T = unknown>(
       path: string[],
       args: unknown[] = [],
       init?: RequestInit,
     ): AsyncIterable<T> {
-      return execStream<T>(toQuery<StreamResult<T>>(path, args), baseUrl, init, codec);
+      const current = await ensureState();
+      yield* execStream<T>(toQuery<StreamResult<T>>(path, args), baseUrl, init, current.codec);
     },
   };
 
-  return createTypedClientProxy<TTypesBase>(client, endpointKinds);
+  return createTypedClientProxy<TTypesBase>(client);
 }
 
 function resolveClientCodec(

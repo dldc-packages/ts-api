@@ -953,8 +953,12 @@ client.
 `TStandardClientOptions`. `fetchDiscovery(baseUrl, init?)` GETs the base URL,
 validates the document and rejects unknown protocol versions.
 
-`createStandardClient` has two modes, and both fetch discovery and resolve the
-advertised codec automatically.
+`createStandardClient` is synchronous and returns the client immediately in one
+of two modes. Discovery is fetched lazily before the first request (a single
+shared fetch for concurrent requests), and the advertised codec and endpoint
+kinds are resolved automatically. `await client.getDiscovery()` returns the
+cached discovery, and `await client.refreshDiscovery()` force-refetches it and
+updates the client's codec and endpoint metadata.
 
 **Static typed client** — pass the Graph type as a type argument:
 
@@ -962,7 +966,7 @@ advertised codec automatically.
 import { createStandardClient } from "@dldc/ts-api/standard/client";
 import type { Graph } from "./schema.ts";
 
-const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
+const client = createStandardClient<{ Graph: Graph }>(baseUrl);
 
 const result = await client.Graph.aQuery("foo", 123); // Promise<string>
 const changed = await client.Graph.aMutation("id"); // Promise<boolean>
@@ -973,20 +977,18 @@ for await (const value of client.Graph.aStream("topic")) {
 ```
 
 Queries and mutations return `Promise<Result>`; streams return
-`AsyncIterable<Result>`. The static client also exposes `baseUrl`, `discovery`
-and the dynamic `exec` / `stream` escape hatches.
+`AsyncIterable<Result>`. The static client also exposes `baseUrl`,
+`getDiscovery()`, `refreshDiscovery()` and the dynamic `exec` / `stream` escape
+hatches.
 
 **Dynamic schema-less client** — omit the type argument to execute endpoints by
 raw path and args:
 
 ```ts
-import {
-  createStandardClient,
-  fetchDiscovery,
-} from "@dldc/ts-api/standard/client";
+import { createStandardClient } from "@dldc/ts-api/standard/client";
 
-const discovery = await fetchDiscovery(baseUrl);
-const client = await createStandardClient(baseUrl);
+const client = createStandardClient(baseUrl);
+const discovery = await client.getDiscovery();
 
 const result = await client.exec<string>(["Graph", "aQuery"], ["foo", 123]);
 const changed = await client.exec<boolean>(["Graph", "aMutation"], ["id"]);
@@ -1001,7 +1003,9 @@ for await (const value of client.stream<number>(["Graph", "aStream"], ["topic"])
   or `"json"`.
 - `temporal`, `customTypes`, `maxDepth`, `maxNodes` — used when auto-building
   the `"web"` codec.
-- `init` — fetch options for the discovery request.
+- `init` — fetch options for discovery requests (`getDiscovery` / first
+  request / `refreshDiscovery`). Per-call `init` on `exec` / `stream` applies to
+  the endpoint request.
 
 Codec resolution: `"web"` uses `codecs.web` or
 `createWebCodec({ temporal, customTypes, maxDepth, maxNodes })`; `"json"` uses
@@ -1036,8 +1040,8 @@ description, so protect it at the HTTP layer if it should not be public.
 - **`pokedex`** — the standard preset: `handleStandard` serves discovery
   alongside queries, mutations and SSE streams; the strict web codec preserves
   `Date` values; the static typed standard client
-  (`createStandardClient<{ Graph: Graph }>`) fetches discovery and resolves the
-  codec automatically. Run with `pnpm example:pokedex`, or just the server with
+  (`createStandardClient<{ Graph: Graph }>`) fetches discovery lazily and
+  resolves the codec automatically. Run with `pnpm example:pokedex`, or just the server with
   `pnpm example:pokedex:server`.
 
 See the `examples/` directory for complete examples and `tests/` for supported

@@ -92,6 +92,10 @@ and this project adheres to
 - **Standard client in dynamic and static modes** with strict discovery
   validation, automatic codec resolution (no codec argument needed),
   standard-marker endpoint kind detection, and depth/node limit enforcement.
+  `createStandardClient` is synchronous and returns immediately; discovery is
+  fetched lazily before the first request with a shared in-flight promise so
+  concurrent calls fetch once. Clients expose async `getDiscovery()` (cached)
+  and `refreshDiscovery()` (force refetch and refresh codec/endpoint metadata).
   `createStandardClient(baseUrl)` returns the schema-less dynamic `exec` /
   `stream` client; `createStandardClient<{ Graph: Graph }>(baseUrl)` returns a
   fully typed client with one method per endpoint (`Promise` for

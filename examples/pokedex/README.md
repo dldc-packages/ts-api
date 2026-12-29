@@ -7,11 +7,11 @@ web codec makes `Date` values survive serialization in both directions.
 
 The API's Graph type is known ahead of time, so the client uses the standard
 preset's **static typed client**:
-`createStandardClient<{ Graph: Graph }>` fetches discovery, resolves the
-advertised codec and returns one typed method per endpoint. (Calling
-`createStandardClient(baseUrl)` without a type argument gives the dynamic
-schema-less `exec` / `stream` client instead.) The server and client live in
-separate folders.
+`createStandardClient<{ Graph: Graph }>` returns a typed client immediately,
+fetches discovery lazily on first use, resolves the advertised codec and exposes
+one typed method per endpoint. (Calling `createStandardClient(baseUrl)` without a
+type argument gives the dynamic schema-less `exec` / `stream` client instead.)
+The server and client live in separate folders.
 
 ## Run it
 
@@ -101,12 +101,13 @@ without the SSE `Accept` header returns `406`.
 ### 4. Static typed client
 
 Client and server are separate, so the client imports `Graph` and passes it to
-`createStandardClient<{ Graph: Graph }>`. The client still fetches discovery and
-resolves the advertised `"web"` codec automatically — no manual codec setup.
-Each endpoint becomes a typed method:
+`createStandardClient<{ Graph: Graph }>`. The client fetches discovery lazily
+before its first request and resolves the advertised `"web"` codec
+automatically — no manual codec setup. Each endpoint becomes a typed method:
 
 ```ts
-const api = await createStandardClient<{ Graph: Graph }>(baseUrl);
+const api = createStandardClient<{ Graph: Graph }>(baseUrl);
+const discovery = await api.getDiscovery();
 const dex = await api.Graph.pokedex.list(); // Promise<Pokemon[]>
 const pikachu = await api.Graph.pokedex.catch("Pikachu"); // Promise<Pokemon>
 for await (const p of api.Graph.pokedex.search("")) {
@@ -115,8 +116,9 @@ for await (const p of api.Graph.pokedex.search("")) {
 ```
 
 `client/api.ts` wraps this client, and `client/index.ts` logs the discovered
-protocol/codec and calls the typed endpoints. The client also exposes
-`discovery`, `baseUrl` and the dynamic `exec` / `stream` escape hatches.
+protocol/codec and calls the typed endpoints. The client also exposes `baseUrl`,
+`getDiscovery()`, `refreshDiscovery()` and the dynamic `exec` / `stream` escape
+hatches.
 
 ### 5. Typed resolver helpers
 

@@ -410,8 +410,9 @@ test("standard: createStandardDiscovery supports closed codec names", () => {
 test("standard: client executes query, mutation and stream endpoints", async () => {
   const { base, shutdown } = await startStandardServer();
   try {
-    const client = await createStandardClient(base);
-    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    const client = createStandardClient(base);
+    const discovery = await client.getDiscovery();
+    assertEquals(discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
 
     assertEquals(await client.exec(["Graph", "aQuery"], ["foo", 123]), {
       todoName: "foo",
@@ -432,12 +433,105 @@ test("standard: client executes query, mutation and stream endpoints", async () 
   }
 });
 
+test("standard: createStandardClient is synchronous and lazily fetches discovery once", async () => {
+  let discoveryRequests = 0;
+  const { base, shutdown } = await startStandardServer({ basePath: "/api" }, engine, (request) => {
+    if (new URL(request.url).pathname === "/api") {
+      discoveryRequests++;
+    }
+  });
+  try {
+    const client = createStandardClient(base);
+    assertEquals((client as unknown as { then?: unknown }).then, undefined);
+    assertEquals(discoveryRequests, 0);
+
+    const [first, second, discoveryA, discoveryB] = await Promise.all([
+      client.exec(["Graph", "aQuery"], ["foo", 1]),
+      client.exec(["Graph", "aQuery"], ["bar", 2]),
+      client.getDiscovery(),
+      client.getDiscovery(),
+    ]);
+    assertEquals(first, { todoName: "foo", done: true });
+    assertEquals(second, { todoName: "bar", done: true });
+    assertEquals(discoveryA, discoveryB);
+    assertEquals(discoveryA.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    assertEquals(discoveryRequests, 1);
+
+    await client.getDiscovery();
+    assertEquals(discoveryRequests, 1);
+  } finally {
+    await shutdown();
+  }
+});
+
+test("standard: failed lazy discovery clears the shared promise for retry", async () => {
+  let discoveryAttempts = 0;
+  const server = await serve((request) => {
+    if (new URL(request.url).pathname === "/api") {
+      discoveryAttempts++;
+      if (discoveryAttempts === 1) {
+        return Response.json({ message: "temporary" }, { status: 503 });
+      }
+    }
+    return handleStandard(engine, request, { basePath: "/api" });
+  });
+  const base = `http://127.0.0.1:${server.port}/api`;
+  try {
+    const client = createStandardClient(base);
+    const err = await assertRejects(() => client.getDiscovery());
+    assertEquals(err instanceof TransportError, true);
+    const discovery = await client.getDiscovery();
+    assertEquals(discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    assertEquals(discoveryAttempts, 2);
+  } finally {
+    await server.shutdown();
+  }
+});
+
+test("standard: getDiscovery caches and refreshDiscovery force-refetches state", async () => {
+  let discoveryRequests = 0;
+  let advertisedCodec: "web" | "json" = "json";
+  const server = await serve((request) => {
+    if (new URL(request.url).pathname === "/api") {
+      discoveryRequests++;
+    }
+    return handleStandard(richEngine, request, {
+      basePath: "/api",
+      codec: advertisedCodec === "web" ? webCodec : jsonCodec,
+    });
+  });
+  const base = `http://127.0.0.1:${server.port}/api`;
+  try {
+    const client = createStandardClient(base);
+    const initial = await client.getDiscovery();
+    assertEquals(initial.codec, "json");
+    assertEquals(discoveryRequests, 1);
+
+    advertisedCodec = "web";
+    const [refreshed, duringRefresh] = await Promise.all([
+      client.refreshDiscovery(),
+      client.getDiscovery(),
+    ]);
+    assertEquals(discoveryRequests, 2);
+    assertEquals(refreshed, duringRefresh);
+    assertEquals(refreshed.codec, "web");
+
+    const big = -12345678901234567890n;
+    assertEquals(await client.exec<bigint>(["Graph", "negativeBigint"], [big]), big);
+    assertEquals(await client.getDiscovery(), refreshed);
+    assertEquals(discoveryRequests, 2);
+  } finally {
+    await server.shutdown();
+  }
+});
+
 test("standard: static typed client exposes Graph endpoints as typed methods", async () => {
   const { base, shutdown } = await startStandardServer();
   try {
-    const client = await createStandardClient<WebTypes>(base);
-    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
-    assertEquals(client.discovery.codec, "web");
+    const client = createStandardClient<WebTypes>(base);
+    const discovery = await client.getDiscovery();
+    assertEquals(discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    assertEquals(discovery.codec, "web");
 
     const todo: { todoName: string; done: boolean } = await client.Graph.aQuery("foo", 123);
     assertEquals(todo, { todoName: "foo", done: true });
@@ -472,9 +566,10 @@ test("standard: static typed client automatically resolves a non-default adverti
     codec: jsonCodec,
   });
   try {
-    const client = await createStandardClient<WebTypes>(base);
-    assertEquals(client.discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
-    assertEquals(client.discovery.codec, "json");
+    const client = createStandardClient<WebTypes>(base);
+    const discovery = await client.getDiscovery();
+    assertEquals(discovery.protocolVersion, STANDARD_PROTOCOL_VERSION);
+    assertEquals(discovery.codec, "json");
 
     const todo: { todoName: string; done: boolean } = await client.Graph.aQuery("foo", 123);
     assertEquals(todo, { todoName: "foo", done: true });
@@ -512,7 +607,8 @@ test("standard: default web codec round-trips rich values over GET without globa
       assertEquals(discovery.codec, "web");
       assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-      const client = await createStandardClient(base, { temporal: Temporal as any });
+      const client = createStandardClient(base, { temporal: Temporal as any });
+      await client.getDiscovery();
       methods.length = 0;
       const result = await client.exec<RichPayload>(["Graph", "echo"], [value]);
       assertEquals(methods, ["GET"]);
@@ -547,7 +643,7 @@ test("standard: negative-looking string and negative BigInt round-trip over GET"
     (request) => methods.push(request.method),
   );
   try {
-    const client = await createStandardClient(base);
+    const client = createStandardClient(base);
     methods.length = 0;
     for (const value of ["-0", "-1", "-1.5", "-123", "-1e3"]) {
       assertEquals(await client.exec<string>(["Graph", "negativeString"], [value]), value);
@@ -589,7 +685,8 @@ test("standard: long query falls back to POST and encodes args once", async () =
       },
       decode: (value: unknown) => webCodec.decode(value),
     };
-    const client = await createStandardClient(base, { codecs: { web: spyCodec } });
+    const client = createStandardClient(base, { codecs: { web: spyCodec } });
+    await client.getDiscovery();
     methods.length = 0;
     encodeCalls = 0;
     const big = "a".repeat(3000);
@@ -609,7 +706,8 @@ test("standard: mutation uses POST and stream uses SSE", async () => {
     methods.push(request.method),
   );
   try {
-    const client = await createStandardClient(base);
+    const client = createStandardClient(base);
+    await client.getDiscovery();
     methods.length = 0;
     assertEquals(await client.exec<boolean>(["Graph", "aMutation"], ["keep"]), true);
     assertEquals(methods, ["POST"]);
@@ -634,18 +732,18 @@ test("standard: derived customTypes option works with explicit client custom typ
     assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    const unsupported = await createStandardClient(base);
+    const unsupported = createStandardClient(base);
     await assertRejects(() => unsupported.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]));
 
     const explicitCodec = createWebCodec({ customTypes: [pointCustomType] });
-    const overrideClient = await createStandardClient(base, {
+    const overrideClient = createStandardClient(base, {
       codecs: { web: explicitCodec },
     });
     const viaOverride = await overrideClient.exec<Point>(["Graph", "echoPoint"], [new Point(3, 4)]);
     assertEquals(viaOverride instanceof Point, true);
     assertEquals([viaOverride.x, viaOverride.y], [3, 4]);
 
-    const client = await createStandardClient(base, { customTypes: [pointCustomType] });
+    const client = createStandardClient(base, { customTypes: [pointCustomType] });
     const result = await client.exec<Point>(["Graph", "echoPoint"], [new Point(1, 2)]);
     assertEquals(result instanceof Point, true);
     assertEquals([result.x, result.y], [1, 2]);
@@ -720,16 +818,12 @@ test("standard: discovery accepts unknown extra fields for forward compatibility
     futureField: { nested: true },
   });
   try {
-    const client = await createStandardClient(server.base);
-    assertEquals((client.discovery as unknown as { futureField?: unknown }).futureField, {
+    const client = createStandardClient(server.base);
+    const discovery = await client.getDiscovery();
+    assertEquals((discovery as unknown as { futureField?: unknown }).futureField, {
       nested: true,
     });
-    assertEquals(Object.keys(client.discovery).sort(), [
-      "api",
-      "codec",
-      "futureField",
-      "protocolVersion",
-    ]);
+    assertEquals(Object.keys(discovery).sort(), ["api", "codec", "futureField", "protocolVersion"]);
   } finally {
     await server.shutdown();
   }
@@ -738,7 +832,8 @@ test("standard: discovery accepts unknown extra fields for forward compatibility
 test("standard: client rejects codec names outside web and json", async () => {
   const unsupportedCodec = await startDocServer(baseDiscovery({ codec: "custom-unknown" }));
   try {
-    const err = await assertRejects(() => createStandardClient(unsupportedCodec.base));
+    const client = createStandardClient(unsupportedCodec.base);
+    const err = await assertRejects(() => client.getDiscovery());
     assertStringIncludes(
       (err as Error).message,
       'Unsupported codec "custom-unknown" (expected "web" or "json")',
@@ -751,7 +846,7 @@ test("standard: client rejects codec names outside web and json", async () => {
 test("standard: strict codec rejects Map/Set/Error resolver outputs with 500", async () => {
   const { base, shutdown } = await startStandardServer({ basePath: "/api" }, strictOutputEngine);
   try {
-    const client = await createStandardClient(base);
+    const client = createStandardClient(base);
     for (const kind of ["map", "set", "error"]) {
       const err = await assertRejects(() => client.exec(["Graph", "out"], [kind]));
       assertEquals(err instanceof TransportError, true);
@@ -817,7 +912,7 @@ test("standard: json codec is permissive identity", async () => {
     assertEquals(discovery.codec, "json");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    const client = await createStandardClient(base);
+    const client = createStandardClient(base);
     assertEquals(await client.exec(["Graph", "aQuery"], ["foo", 1]), {
       todoName: "foo",
       done: true,
@@ -866,7 +961,7 @@ test("standard: explicit codec override keeps a closed advertised name without g
     assertEquals(discovery.codec, "web");
     assertEquals(Object.keys(discovery).sort(), ["api", "codec", "protocolVersion"]);
 
-    const client = await createStandardClient(base, {
+    const client = createStandardClient(base, {
       codecs: { web: limitedCodec },
     });
     assertEquals(await client.exec<string>(["Graph", "negativeString"], ["-1"]), "-1");
@@ -878,7 +973,7 @@ test("standard: explicit codec override keeps a closed advertised name without g
 test("standard: client surfaces server status, message, body and code", async () => {
   const { base, shutdown } = await startStandardServer({ basePath: "/api" }, failEngine);
   try {
-    const client = await createStandardClient(base);
+    const client = createStandardClient(base);
 
     const resolverError = await assertRejects(() => client.exec(["Graph", "fail"]));
     assertEquals(resolverError instanceof TransportError, true);
@@ -937,16 +1032,16 @@ test("standard: server maxBodyBytes/maxUrlLength limits apply and client maxDept
 
   const deepServer = await startStandardServer({ basePath: "/api" }, deepEngine);
   try {
-    const normal = await createStandardClient(deepServer.base);
+    const normal = createStandardClient(deepServer.base);
     assertEquals(await normal.exec<DeepResult>(["Graph", "deep"]), {
       a: { b: { c: { d: "ok" } } },
     });
 
-    const shallow = await createStandardClient(deepServer.base, { maxDepth: 2 });
+    const shallow = createStandardClient(deepServer.base, { maxDepth: 2 });
     const depthErr = await assertRejects(() => shallow.exec(["Graph", "deep"]));
     assertEquals(CodecErreur.get(depthErr)?.code, "MaxDepthExceeded");
 
-    const fewNodes = await createStandardClient(deepServer.base, { maxNodes: 2 });
+    const fewNodes = createStandardClient(deepServer.base, { maxNodes: 2 });
     const nodesErr = await assertRejects(() => fewNodes.exec(["Graph", "deep"]));
     assertEquals(CodecErreur.get(nodesErr)?.code, "MaxNodesExceeded");
   } finally {

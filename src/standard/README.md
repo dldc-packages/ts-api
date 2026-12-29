@@ -184,7 +184,7 @@ const handler = (request: Request) =>
   });
 
 // Client: supply the same descriptor when auto-building the advertised "web" codec.
-const client = await createStandardClient(baseUrl, {
+const client = createStandardClient(baseUrl, {
   customTypes: [pointCustomType],
 });
 ```
@@ -216,26 +216,30 @@ codec when encodable, falling back to minimal safe JSON.
   it rejects unknown versions and other codec names. Non-2xx responses and
   network failures throw
   `TransportError` with `status`, `body`, `code` and `message`.
-- **`createStandardClient(baseUrl, options?)`** fetches discovery, resolves
-  the advertised codec automatically and returns a client in one of two modes.
-- **`TStandardClient`** — dynamic client with `baseUrl`, `discovery`, `exec`
-  and `stream`. **`TStandardTypedClient<Types>`** combines it with
-  `TStandardTypedClientOf<Types>`, which maps a Graph type to endpoint methods:
-  `Promise<Result>` for `QueryResult`/`MutationResult` and
-  `AsyncIterable<Result>` for `StreamResult`.
+- **`createStandardClient(baseUrl, options?)`** is synchronous and returns a
+  client in one of two modes immediately. Discovery is fetched lazily before the
+  first request through one shared promise, so concurrent calls do not duplicate
+  the request; the advertised codec and endpoint kinds are resolved from it.
+- **`TStandardClient`** — client with `baseUrl`, `getDiscovery()`,
+  `refreshDiscovery()`, `exec` and `stream`. `getDiscovery()` returns the cached
+  discovery (fetching on first call), while `refreshDiscovery()` force-refetches
+  it and updates the client's codec and endpoint metadata. **`TStandardTypedClient<Types>`**
+  combines `TStandardClient` with `TStandardTypedClientOf<Types>`, which maps a
+  Graph type to endpoint methods: `Promise<Result>` for
+  `QueryResult`/`MutationResult` and `AsyncIterable<Result>` for `StreamResult`.
 
 ### Static typed client (Graph known ahead of time)
 
-Pass the Graph type as a type argument. The client still fetches discovery and
-resolves the advertised codec automatically; every endpoint becomes a typed
-method:
+Pass the Graph type as a type argument. The client fetches discovery lazily
+before the first request and resolves the advertised codec automatically; every
+endpoint becomes a typed method:
 
 ```ts
 import { createStandardClient } from "@dldc/ts-api/standard/client";
 import type { Graph } from "./schema.ts";
 
 const baseUrl = "https://api.example.com/api";
-const client = await createStandardClient<{ Graph: Graph }>(baseUrl);
+const client = createStandardClient<{ Graph: Graph }>(baseUrl);
 
 const result = await client.Graph.aQuery("foo", 123); // Promise<string>
 const changed = await client.Graph.aMutation("id"); // Promise<boolean>
@@ -245,8 +249,9 @@ for await (const value of client.Graph.aStream("topic")) {
 }
 ```
 
-The static client keeps `client.baseUrl`, `client.discovery` and the dynamic
-`client.exec` / `client.stream` escape hatches. Endpoint markers in the Graph
+The static client keeps `client.baseUrl`, `client.getDiscovery()`,
+`client.refreshDiscovery()` and the dynamic `client.exec` / `client.stream`
+escape hatches. Endpoint markers in the Graph
 determine whether a method returns a `Promise` or an `AsyncIterable`. Pass
 matching `temporal`, `customTypes`, `codecs`, `maxDepth` or `maxNodes` options
 when the server uses them; the advertised codec name is still resolved
@@ -258,15 +263,11 @@ automatically. The lower-level web helpers (`query<Types>()` + `execQuery` /
 Omit the type argument to call endpoints by raw path and args:
 
 ```ts
-import {
-  createStandardClient,
-  fetchDiscovery,
-} from "@dldc/ts-api/standard/client";
+import { createStandardClient } from "@dldc/ts-api/standard/client";
 
-const discovery = await fetchDiscovery(baseUrl);
+const client = createStandardClient(baseUrl);
+const discovery = await client.getDiscovery();
 console.log(discovery.protocolVersion, discovery.codec);
-
-const client = await createStandardClient(baseUrl);
 
 const result = await client.exec<string>(["Graph", "aQuery"], ["foo", 123]);
 const changed = await client.exec<boolean>(["Graph", "aMutation"], ["id"]);
@@ -286,8 +287,9 @@ for await (const value of client.stream<number>(
 - **`temporal`** — Temporal namespace for the auto-built `"web"` codec.
 - **`customTypes`** — extra custom type descriptors for the auto-built `"web"`
   codec.
-- **`init`** — fetch options for discovery (per-call `init` is passed to `exec`
-  / `stream`).
+- **`init`** — fetch options for discovery requests (`getDiscovery`, first
+  request and `refreshDiscovery`); per-call `init` is passed to `exec` /
+  `stream` for the endpoint request.
 - **`maxDepth`** / **`maxNodes`** — codec limits for the auto-built `"web"`
   codec (defaults 128 / 100 000).
 
