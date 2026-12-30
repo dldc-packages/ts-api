@@ -1,7 +1,5 @@
 import { createServer, type Server } from "node:http";
-import { type AddressInfo } from "node:net";
-import { Readable } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { Writable } from "node:stream";
 import { pathToFileURL } from "node:url";
 import { createEngine, handleTgp } from "../../../src/index.ts";
 import { graph } from "./graph.ts";
@@ -13,12 +11,8 @@ const engine = createEngine({
   resolvers,
 });
 
-export async function handler(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  if (url.pathname !== "/api" && !url.pathname.startsWith("/api/")) {
-    return new Response("Not found", { status: 404 });
-  }
-  return await handleTgp(engine, request, { basePath: "/api" });
+export function handler(request: Request): Promise<Response> {
+  return handleTgp(engine, request, { basePath: "/api" });
 }
 
 export interface TPokedexServer {
@@ -38,17 +32,14 @@ export function startServer(port = 8000): TPokedexServer {
           body:
             req.method === "GET" || req.method === "HEAD"
               ? undefined
-              : (Readable.toWeb(req) as unknown as BodyInit),
+              : (req as unknown as BodyInit),
           duplex: "half",
         } as RequestInit,
       );
       const response = await handler(request);
       res.writeHead(response.status, Object.fromEntries(response.headers));
       if (response.body) {
-        await pipeline(
-          Readable.fromWeb(response.body as unknown as import("node:stream/web").ReadableStream),
-          res,
-        );
+        await response.body.pipeTo(Writable.toWeb(res));
       } else {
         res.end();
       }
@@ -60,10 +51,8 @@ export function startServer(port = 8000): TPokedexServer {
     }
   });
 
-  server.listen(port, () => {
-    const address = server.address() as AddressInfo | null;
-    const hostname = address ? address.address : "localhost";
-    console.log(`Pokedex API ready at http://${hostname}:${port}/api`);
+  server.listen(port, "127.0.0.1", () => {
+    console.log(`Pokedex API ready at http://localhost:${port}/api`);
   });
 
   return {
