@@ -12,7 +12,7 @@ and this project adheres to
 
 - **Unified on Typed Graph Protocol (TGP) v1.** The old transports, codecs,
   standard preset, client builder, and shared API duplicates are removed and
-  replaced by the published `typed-graph-protocol@^0.2.0` dependency.
+  replaced by the published `typed-graph-protocol@^0.2.1` dependency.
   `@dldc/zenjson` is removed. Package exports are now only `.`, `./core`, and
   `./core/filesystem`.
 - **Root API re-exports TGP and ts-api integration.** The browser-safe root
@@ -35,10 +35,10 @@ and this project adheres to
 - **Core builtins are Date-only; TGP builtins are explicit.** `tgpBuiltins`
   provides builtins for `Date`, `BigInt`, `URL`, `RegExp`, and the eight
   `Temporal.*` types. Their schemas accept runtime values and TGP web-encoded
-  forms (canonical Date/Temporal strings, `"123n"` BigInt strings, URL href
-  strings, `{ source, flags }` RegExp payloads) and parse encoded payloads
-  automatically. Register it with `createBuiltins({ ...tgpBuiltins })` when
-  those types are used.
+  forms (canonical Date/Temporal strings, `"123n"` BigInt strings, canonical
+  URL href strings, canonical `"/ab+c/gi"` RegExp strings) and parse encoded
+  payloads automatically. Register it with `createBuiltins({ ...tgpBuiltins })`
+  when those types are used.
 - **New TGP server and client.** `handleTgp(engine, request, options?)` and
   `createTgpDiscovery(engine, options?)` follow TGP v1: discovery on the base
   URL returns plain JSON `{ protocolVersion: 1, api, codec, getSupport }` with
@@ -70,7 +70,8 @@ and this project adheres to
   data/arguments helpers (`webCodecEncode`, `webCodecDecode`,
   `webCodecEncodeArgs`, `webCodecDecodeArgs`), GET query helpers
   (`stringifyGetQuery`, `parseGetQuery`), URL/AQF helpers, and `TransportError`
-  re-exported from the root for TGP 0.2.
+  re-exported from the root for TGP 0.2.1, including canonical RegExp/URL web
+  payloads.
 - `tgpBuiltins` validation preset and `handleTgp` / `createTgpDiscovery`
   TGP v1 server implementation with discovery, GET AQF/POST/SSE handling,
   codec limits, context extension, and plain-JSON error reporting.

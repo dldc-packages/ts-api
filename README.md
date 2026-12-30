@@ -228,10 +228,10 @@ remove entries with `Name: null`.
 and the eight `Temporal.*` types (`Instant`, `ZonedDateTime`, `PlainDateTime`,
 `PlainDate`, `PlainTime`, `PlainYearMonth`, `PlainMonthDay`, `Duration`). Each
 builtin accepts both runtime values and their TGP web-encoded forms (canonical
-ISO `Date` strings, `BigInt` strings such as `"123n"`, URL href strings,
-`{ source, flags }` RegExp payloads, and canonical Temporal strings) and parses
-encoded payloads automatically into runtime values. It contains no endpoint
-marker types.
+ISO `Date` strings, `BigInt` strings such as `"123n"`, canonical URL href
+strings, canonical `RegExp.prototype.toString()` strings such as `"/ab+c/gi"`,
+and canonical Temporal strings) and parses encoded payloads automatically into
+runtime values. It contains no endpoint marker types.
 
 ```ts
 import { createBuiltins, parse, tgpBuiltins } from "@dldc/ts-api";
@@ -340,7 +340,7 @@ taken from `CodecErreur` or an `error.code` property when present.
 
 ## TGP client
 
-The root re-exports the complete `typed-graph-protocol@^0.2.0` API, including
+The root re-exports the complete `typed-graph-protocol@^0.2.1` API, including
 `TGP_PROTOCOL_VERSION`, discovery types, web codec data/arguments helpers, GET
 query helpers, URL/AQF helpers, and the client functions:
 

@@ -29,7 +29,7 @@ test("package: exports only root, core and core/filesystem", () => {
 
 test("package: dependencies use typed-graph-protocol instead of zenjson", () => {
   assertEquals("typed-graph-protocol" in pkg.dependencies, true);
-  assertEquals(pkg.dependencies["typed-graph-protocol"], "^0.2.0");
+  assertEquals(pkg.dependencies["typed-graph-protocol"], "^0.2.1");
   assertEquals("@dldc/zenjson" in pkg.dependencies, false);
   assertEquals(Object.keys(pkg.dependencies).sort(), [
     "@dldc/erreur",

@@ -33,8 +33,7 @@ const urlEncoded = v.pipe(
   v.string(),
   v.check((value) => {
     try {
-      new URL(value);
-      return true;
+      return new URL(value).href === value;
     } catch {
       return false;
     }
@@ -42,20 +41,25 @@ const urlEncoded = v.pipe(
   v.transform((value) => new URL(value)),
 );
 
+function parseRegExp(value: string): RegExp | undefined {
+  const closingSlash = value.lastIndexOf("/");
+  if (!value.startsWith("/") || closingSlash <= 0) {
+    return undefined;
+  }
+  const source = value.slice(1, closingSlash);
+  const flags = value.slice(closingSlash + 1);
+  try {
+    const parsed = new RegExp(source, flags);
+    return RegExp.prototype.toString.call(parsed) === value ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 const regexpEncoded = v.pipe(
-  v.strictObject({
-    source: v.string(),
-    flags: v.string(),
-  }),
-  v.check(({ source, flags }) => {
-    try {
-      new RegExp(source, flags);
-      return true;
-    } catch {
-      return false;
-    }
-  }),
-  v.transform(({ source, flags }) => new RegExp(source, flags)),
+  v.string(),
+  v.check((value) => parseRegExp(value) !== undefined),
+  v.transform((value) => parseRegExp(value) as RegExp),
 );
 
 function globalTemporal(): TTemporalNamespace | undefined {

@@ -230,7 +230,7 @@ test("tgpBuiltins: web-encoded values parse to runtime values and invalid wire p
     assertEquals(url.href, "https://example.com/");
     const re = (await echo.run({
       path: ["Graph", "re"],
-      args: [{ source: "ab+c", flags: "gi" }],
+      args: ["/ab+c/gi"],
     })) as RegExp;
     assertEquals(re instanceof RegExp, true);
     assertEquals(re.source, "ab+c");
@@ -248,8 +248,13 @@ test("tgpBuiltins: web-encoded values parse to runtime values and invalid wire p
       ["big", "123"],
       ["big", "-0n"],
       ["url", "not a url"],
-      ["re", { source: "a", flags: "gg" }],
-      ["re", { source: "a", flags: "g", extra: true }],
+      ["url", "https://example.com"],
+      ["url", "HTTPS://EXAMPLE.COM/"],
+      ["re", { source: "a", flags: "gi" }],
+      ["re", "/a/gg"],
+      ["re", "/a/ig"],
+      ["re", "a/"],
+      ["re", "//"],
       ["plainDate", "2024-01-15T12:00:00"],
       ["plainDate", "2024-1-5"],
     ] as const) {
