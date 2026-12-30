@@ -1,7 +1,7 @@
 import { test } from "vite-plus/test";
 import { assertEquals, assertNotEquals, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject } from "../../src/core/client/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
 import {
   createEngine,
   extractApi,
@@ -10,7 +10,7 @@ import {
   parse,
   type TMissingBuiltinAction,
   type TMissingBuiltinActionConfig,
-} from "../../src/core/server/mod.ts";
+} from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Graph } from "./graph.ts";
 import type { Graph2 } from "./graph2.ts";

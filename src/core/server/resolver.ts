@@ -31,3 +31,19 @@ export function fn<G extends TGraphBaseAny>(
     ],
   };
 }
+
+export function streamFn<G extends TGraphBaseAny>(
+  path: G,
+  resolver: (
+    ctx: ApiContext,
+    args: G[typeof TYPES]["input"],
+  ) => AsyncIterable<G[typeof TYPES]["output"]>,
+): TResolver {
+  return fn(
+    path,
+    resolver as unknown as (
+      ctx: ApiContext,
+      args: G[typeof TYPES]["input"],
+    ) => G[typeof TYPES]["output"] | Promise<G[typeof TYPES]["output"]>,
+  );
+}

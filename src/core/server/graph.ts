@@ -1,7 +1,12 @@
 import type { TTypesBase } from "../../utils/types.ts";
 import { GET, PATH, REF, ROOT, STRUCTURE, type TYPES } from "./constants.ts";
 import { getStructureProp } from "./getGraphProp.ts";
-import type { TAllStructure, TRootStructure, TStructure } from "./structure.types.ts";
+import type {
+  TAllStructure,
+  TRootStructure,
+  TStructure,
+  TStructureFunction,
+} from "./structure.types.ts";
 import type { TGraphOf, TLocalTypes } from "./types.ts";
 
 export type TGraphBaseAny = TGraphBase<any, any>;
@@ -138,6 +143,52 @@ export function getEndpointResponseStructure(
       current = current[GET](path[i]);
     }
     return current[GET]("return")[STRUCTURE] as TStructure;
+  } catch {
+    return undefined;
+  }
+}
+
+export function getEndpointFunctionStructure(
+  graph: TGraphBaseAny,
+  path: string[],
+): TStructureFunction | undefined {
+  try {
+    if (!Array.isArray(path) || path.length === 0) {
+      return undefined;
+    }
+    let current = graph[GET](path[0]);
+    let endpointOverride: TStructureFunction["type"] | undefined;
+    for (let i = 1; i < path.length; i++) {
+      let resolved = current;
+      for (let level = 0; level < 20; level++) {
+        const kind = resolved[STRUCTURE].kind;
+        if (kind !== "ref" && kind !== "alias") {
+          break;
+        }
+        resolved = resolved[GET](REF);
+      }
+      const structure = resolved[STRUCTURE];
+      const property =
+        structure.kind === "interface" || structure.kind === "object"
+          ? structure.properties.find((p) => p.name === path[i])
+          : undefined;
+      endpointOverride = property?.endpointType;
+      current = current[GET](path[i]);
+    }
+    let structure = current[STRUCTURE];
+    for (let i = 0; i < 20; i++) {
+      if (structure.kind === "function") {
+        return endpointOverride === undefined
+          ? structure
+          : { ...structure, type: endpointOverride };
+      }
+      if (structure.kind !== "ref" && structure.kind !== "alias") {
+        return undefined;
+      }
+      current = current[GET](REF);
+      structure = current[STRUCTURE];
+    }
+    return undefined;
   } catch {
     return undefined;
   }

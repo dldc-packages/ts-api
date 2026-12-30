@@ -7,32 +7,16 @@ export default defineConfig({
   resolve: {
     alias: [
       {
-        find: "@dldc/ts-api/client",
-        replacement: resolve(root, "src/core/client/mod.ts"),
+        find: "@dldc/ts-api/core/filesystem",
+        replacement: resolve(root, "src/core/filesystem.ts"),
       },
       {
-        find: "@dldc/ts-api/server",
-        replacement: resolve(root, "src/core/server/mod.ts"),
-      },
-      {
-        find: "@dldc/ts-api/server/filesystem",
-        replacement: resolve(root, "src/core/server/filesystem.ts"),
-      },
-      {
-        find: "@dldc/ts-api/codecs/json",
-        replacement: resolve(root, "src/codecs/json/mod.ts"),
-      },
-      {
-        find: "@dldc/ts-api/codecs/web",
-        replacement: resolve(root, "src/codecs/web/mod.ts"),
-      },
-      {
-        find: "@dldc/ts-api/codecs/zenjson",
-        replacement: resolve(root, "src/codecs/zenjson/mod.ts"),
+        find: "@dldc/ts-api/core",
+        replacement: resolve(root, "src/core/mod.ts"),
       },
       {
         find: "@dldc/ts-api",
-        replacement: resolve(root, "src"),
+        replacement: resolve(root, "src/index.ts"),
       },
     ],
   },
@@ -82,25 +66,9 @@ export default defineConfig({
 
   pack: {
     entry: {
-      client: "src/core/client/mod.ts",
-      server: "src/core/server/mod.ts",
-      "server/filesystem": "src/core/server/filesystem.ts",
-      "codecs/json": "src/codecs/json/mod.ts",
-      "codecs/web": "src/codecs/web/mod.ts",
-      "codecs/zenjson": "src/codecs/zenjson/mod.ts",
-      "transports/http/client": "src/transports/http/client.ts",
-      "transports/http/server": "src/transports/http/server.ts",
-      "transports/sse/client": "src/transports/sse/client.ts",
-      "transports/sse/server": "src/transports/sse/server.ts",
-      "standard/client": "src/standard/client.ts",
-      "standard/codecs": "src/standard/codecs.ts",
-      "standard/server": "src/standard/server.ts",
-      "standard/types": "src/standard/types.ts",
-      "transports/web/builtins": "src/transports/web/builtins.ts",
-      "transports/web/client": "src/transports/web/client.ts",
-      "transports/web/resolvers": "src/transports/web/resolvers.ts",
-      "transports/web/server": "src/transports/web/server.ts",
-      "transports/web/types": "src/transports/web/types.ts",
+      index: "src/index.ts",
+      core: "src/core/mod.ts",
+      "core/filesystem": "src/core/filesystem.ts",
     },
     format: ["esm"],
     dts: true,

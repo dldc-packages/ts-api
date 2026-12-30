@@ -10,7 +10,7 @@ Explanatory code comments drift, repeat logic already visible in types and names
 - The ratchet uses the TypeScript scanner for `.ts` files and a quote-aware hash-comment scanner for YAML and `.gitignore`. It ignores generated/vendored/build output, Markdown prose, snapshots, and the explicitly listed schema fixture files whose comments are test data.
 - The baseline is keyed by relative file plus exact comment text, with counts for duplicates. The check fails on any comment exceeding its baseline count and on stale baseline entries whose count dropped, so deletions must be recorded.
 - `pnpm run check:comments:update` rewrites the baseline from the current tree only after review.
-- The only permanently allowed baseline entries are required compiler directives and the upstream MIT license header in the derived AQF JsonURL implementation. Directive explanations are stripped to the minimal directive; removing the directives is tracked in issue #7.
+- Baseline entries are only for required compiler directives or reviewed exceptions; explanatory code comments are removed rather than baselined. Deleted files and removed comments require refreshing the baseline so stale entries do not linger.
 
 ## Consequences
 

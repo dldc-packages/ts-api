@@ -5,9 +5,11 @@ export async function main(baseUrl: string): Promise<void> {
   const api = createClient(baseUrl);
   const discovery = await api.getDiscovery();
 
-  console.log("Pokedex — standard preset (discovery v1 + strict web codec)\n");
+  console.log("Pokedex — TGP v1 (discovery + strict web codec)\n");
 
-  console.log(`0. Discovery: protocol v${discovery.protocolVersion}, codec "${discovery.codec}"`);
+  console.log(
+    `0. Discovery: protocol v${discovery.protocolVersion}, codec "${discovery.codec}", getSupport "${discovery.getSupport}"`,
+  );
 
   console.log("\n1. The dex starts empty");
   let dex = await api.Graph.pokedex.list();

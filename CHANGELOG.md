@@ -10,154 +10,63 @@ and this project adheres to
 
 ### Breaking
 
-- **Removed the SuperJSON and rich codecs.** `superjsonCodec`, `richCodec`,
-  the `"rich"` and `"superjson"` codec names/aliases, and the `superjson` and
-  `@jsonurl/jsonurl` dependencies are gone. `standardCodecs` is now
-  `{ web, json }`.
-- **Standard discovery protocol v1.** `STANDARD_PROTOCOL_VERSION` is `1` and
-  discovery documents are `{ protocolVersion, codec, api }`; `codec` is the
-  closed string enum `"web" | "json"` (`TStandardCodecName`). Clients reject
-  unknown protocol versions and codec names with clear errors. The new
-  `"web"` codec's serialized format is not SuperJSON-compatible. Standard
-  custom types and endpoint marker kinds (`QueryResult` → `"query"`, `MutationResult`
-  → `"mutation"`, `StreamResult` → `"stream"`) are fixed by the protocol
-  version and are not sent in discovery. Builtins are part of the API graph as
-  `{ kind: "builtin", name, params }` nodes rather than separate discovery
-  metadata. Custom type descriptors remain explicit codec configuration on the
-  web transport and `@dldc/ts-api/codecs/web`; the standard preset only selects
-  the canonical `"web"` or `"json"` codecs and accepts no `customTypes` or codec
-  implementation overrides.
-- **Standard preset codecs are closed to canonical `"web"` and `"json"`.**
-  `TStandardHandleOptions.codec` and `createStandardDiscovery` accept only codec
-  names (`TStandardCodecName`), mapped through `standardCodecs`; `customTypes`
-  and `codecs` overrides are removed from the standard server and client. Custom
-  builtins can still extend standard schemas with `createBuiltins`, but their
-  values must be serializable by the selected codec: `"json"` transfers values
-  through JSON as-is and may create a TypeScript client type mismatch for
-  non-JSON values, while `"web"` throws `CodecErreur` on unsupported runtime
-  data types (for example `Map`, `Set`, or custom class instances). Custom wire
-  types (`defineCustomType`, `customTypes`, codec overrides) remain available
-  through `@dldc/ts-api/codecs/web` and the `web` transport, not the standard
-  preset.
-- **Builtins are validation-only and web builtins require explicit
-  registration.** `builtin({ getSchema })`, `TBuiltinConfig` and
-  `TBuiltinStructure` carry only validation schema data — no custom type descriptors or
-  endpoint marker kinds. Core `parse` / `parseFromFile` are
-  transport-agnostic and no longer auto-inject transport builtins; they only
-  ship the generic `Date` builtin by default. The full web preset
-  (`QueryResult`, `MutationResult`, `StreamResult`, `Date`, `BigInt`, `URL`,
-  `RegExp`, and the eight `Temporal.*` types with validation-only schemas) now
-  lives in `@dldc/ts-api/transports/web/builtins` as `webBuiltins` and is
-  registered explicitly with `createBuiltins({ ...webBuiltins })` for
-  web/standard schemas. Custom builtins compose in the same call, override by
-  name, or remove an entry via `createBuiltins({ Name: null })`. Declared
-  schema/builtin name collisions fail at parse time.
-- **Custom type descriptors are explicit; endpoint marker kinds are fixed.**
-  `TCustomTypeDescriptor`, `defineCustomType`, `TCustomTypeContext`, `TTemporalNamespace`,
-  the strict web codec (`webCodec`, `createWebCodec`) and the
-  `dateCustomType`/`bigintCustomType`/`urlCustomType`/`regexpCustomType`/`numberCustomType`/
-  `temporalCustomType`/`undefinedCustomType` descriptors are exported from
-  `@dldc/ts-api/codecs/web` (and re-exported from
-  `@dldc/ts-api/standard/codecs` for compatibility; not from
-  `@dldc/ts-api/server`). `createWebCodec({ customTypes })` accepts custom
-  type descriptors for the web transport and `@dldc/ts-api/codecs/web`; the
-  standard preset does not accept `customTypes` or codec overrides and only
-  selects the canonical `"web"` or `"json"` codecs. Endpoint marker kinds are
-  fixed by the web transport
-  (`WEB_MARKER_KINDS`, `webKindFromStructure` in
-  `@dldc/ts-api/transports/web/types`) to `QueryResult` / `MutationResult` /
-  `StreamResult`; `handleWeb`, `handleStandard` and `createStandardDiscovery`
-  have no marker override option.
-- **Standard preset moved out of transports.** The preset now lives in
-  `src/standard` with public subpaths `@dldc/ts-api/standard/{client,codecs,server,types}`
-  (replacing `@dldc/ts-api/transports/standard/*`). It is not a transport:
-  it combines the web transport, the strict web codec and the discovery
-  metadata route. `@dldc/ts-api/standard/codecs` re-exports the web codec APIs
-  for compatibility and owns `standardCodecs`, `standardBuiltins` and
-  `standardZenjsonTypes`.
-- **Web transport and standard preset default to the strict web `"web"`
-  codec.** The web transport uses `webCodec` when no `codec` is supplied,
-  supporting `Date`, `BigInt`, `URL`, `RegExp`, special numbers/`-0`,
-  `undefined` and `Temporal.*`, rejecting `Map`/`Set`/`Error`/unknown tags and
-  restoring Temporal values via an injected namespace or lazy
-  `globalThis.Temporal` (no polyfill import required). The standard preset
-  selects the canonical strict web codec by default (`"web"`) or `"json"` via
-  its closed codec name, with no `customTypes` or codec override option. `http`
-  and `sse` remain identity (`jsonCodec`) defaults unless `webCodec` /
-  `createWebCodec(...)` is passed.
+- **Unified on Typed Graph Protocol (TGP) v1.** The old transports, codecs,
+  standard preset, client builder, and shared API duplicates are removed and
+  replaced by the published `typed-graph-protocol@^0.1.1` dependency.
+  `@dldc/zenjson` is removed. Package exports are now only `.`, `./core`, and
+  `./core/filesystem`.
+- **Root API re-exports TGP and ts-api integration.** The browser-safe root
+  exports the complete TGP root API (discovery types and version, client
+  functions, `TransportError`, web codec, URL/AQF helpers, query builder) plus
+  `parse`, `createEngine`, `resolver`, `fn`, `streamFn`, `createBuiltins`,
+  `builtin`, `ApiContext`/`createKey`, `GraphClientErreur`/`GraphServerErreur`,
+  `extractApi`/`getStructure`, `tgpBuiltins`, `handleTgp`, and
+  `createTgpDiscovery`.
+- **Endpoint kinds use JSDoc tags.** `@endpoint query|mutation|stream` on
+  endpoint properties sets the TGP endpoint type, is stripped from the stored
+  comment, defaults to `query`, and rejects invalid or conflicting tags.
+  Endpoint marker builtins (`QueryResult`, `MutationResult`, `StreamResult`)
+  are gone everywhere.
+- **TGP-shaped API trees.** `extractApi` returns a TGP `ApiTree`: namespace and
+  endpoint nodes have no `path`, endpoints carry `type`, and namespaces/endpoints
+  validate the TGP name pattern `^[A-Za-z0-9_~-]+$`. Declarations,
+  parameters, comments, and builtin/ref params are preserved, and trees
+  round-trip through TGP's `serializeApiTree`.
+- **Core builtins are Date-only; TGP builtins are explicit.** `tgpBuiltins`
+  provides validation-only builtins for `Date`, `BigInt`, `URL`, `RegExp`, and
+  the eight `Temporal.*` types. Register it with
+  `createBuiltins({ ...tgpBuiltins })` when those types are used.
+- **New TGP server and client.** `handleTgp(engine, request, options?)` and
+  `createTgpDiscovery(engine, options?)` follow TGP v1: discovery on the base
+  URL returns plain JSON `{ protocolVersion: 1, api, codec, getSupport }` with
+  defaults `codec: "web"` and `getSupport: "urlEncoded"`; only `"web" | "json"`
+  codecs and `"never" | "emptyOnly" | "urlEncoded"` GET modes are accepted.
+  Queries and streams accept GET/POST, mutations are POST-only, GET arguments
+  use TGP AQF encoding, streams use SSE with `Accept: text/event-stream`, and
+  all non-SSE errors are plain JSON `{ message, code? }` (`400`, `404`, `405`,
+  `406`, `413` for `maxBodyBytes`, `414` for `maxUrlLength`, `500` for
+  resolver/encode failures). `basePath`, `extendsCtx`, `temporal`, `maxDepth`,
+  and `maxNodes` are supported, and extracted API/discovery data is cached per
+  engine/options.
+- **Core subpath cleanup.** `@dldc/ts-api/core` exports transport-free server
+  internals, re-exports `@dldc/stack` and the TGP query builder, and no longer
+  exports old shared/client/transport modules. Filesystem helpers moved to
+  `@dldc/ts-api/core/filesystem`.
+- **Examples, tests, and docs updated for V6.** The pokedex example uses TGP
+  endpoint tags, `tgpBuiltins`, `handleTgp`, and TGP client functions; the
+  family-planner example uses the core subpath. Obsolete transport/codec tests
+  and ADRs are removed, and new tests cover parsing, API trees, TGP builtins,
+  server behavior, package exports, and core/filesystem.
 
 ### Added
 
-- **New `@dldc/ts-api/codecs/web` subpath** (`src/codecs/web/mod.ts`): canonical
-  home of the strict `"web"` codec (`webCodec`, `createWebCodec`,
-  `webCustomTypes`, `TNamedCodec`, `TWebCodecOptions`, `TWebCustomTypeInput`,
-  custom type helpers/descriptors and `CodecErreur`). `webCodec.name` stays
-  `"web"` with default custom types `["date", "bigint", "url", "regexp",
-  "number", "temporal", "undefined"]`. It is the default codec for both the
-  web transport and the standard preset and
-  is re-exported from `@dldc/ts-api/standard/codecs` for compatibility while
-  all existing public subpaths stay intact.
-- **Optional codec support across http, sse and web transports**, including
-  codec-encoded error payloads, typed `TransportError` status/body/code/message
-  surfacing, and configurable body/URL limits (413/414).
-- **Independent custom type descriptor APIs and fixed endpoint markers**: explicit
-  `customTypes` on codecs for the web transport, fixed `WEB_MARKER_KINDS` shared
-  by web and standard transports, strict duplicate/invalid custom-type-tag
-  validation at codec construction, and per-codec/per-`customTypes` caching and
-  isolation. Standard server/client discovery caching is keyed per engine and
-  canonical codec identity (or temporal identity for derived web codecs).
-- **Standard client in dynamic and static modes** with strict discovery
-  validation, automatic codec resolution (no codec argument needed),
-  standard-marker endpoint kind detection, and depth/node limit enforcement.
-  `createStandardClient` is synchronous and returns immediately; discovery is
-  fetched lazily before the first request with a shared in-flight promise so
-  concurrent calls fetch once. Clients expose async `getDiscovery()` (cached)
-  and `refreshDiscovery()` (force refetch and refresh codec/endpoint metadata).
-  `createStandardClient(baseUrl)` returns the schema-less dynamic `exec` /
-  `stream` client; `createStandardClient<{ Graph: Graph }>(baseUrl)` returns a
-  fully typed client with one method per endpoint (`Promise` for
-  queries/mutations, `AsyncIterable` for streams). The pokedex example uses the
-  static typed standard client.
-- **Architecture Decision Records and code-comment ratchet.** Durable design
-  decisions now live under `docs/adr/`; hand-written code comments are removed
-  and `pnpm check` fails on new comments unless explicitly baselined. READMEs
-  are refreshed to describe current behavior only and trimmed to a high-level
-  guide.
-
-### Changed
-
-- **Core folder reorganization.** Core client, server and shared API types now
-  live under `src/core` (`src/core/client`, `src/core/server` including
-  `parse/`, and `src/core/shared/api.ts`). Public subpaths and dist output names
-  are unchanged.
-- **Codec and transport layers split for isolation.** Core schema parsing,
-  builtins, graph and engine live in `src/core/server` (with core client in
-  `src/core/client` and shared API types in `src/core/shared`) with no codec or
-  transport dependencies. Codecs live in one folder per codec under `src/codecs`
-  (`json/mod.ts`, `web/mod.ts`, `zenjson/mod.ts`, shared internals; no root
-  barrel) with independent package subpaths for tree shaking:
-  `@dldc/ts-api/codecs/json` (`jsonCodec`, identity),
-  `@dldc/ts-api/codecs/web` (`webCodec`, `createWebCodec`, `webCustomTypes`,
-  `CodecErreur`) and `@dldc/ts-api/codecs/zenjson`
-  (`createZenjsonCodec(zenjsonTypes)`, `zenjsonCodec`, `CodecErreur`). Codec
-  failures are plain `Error`s tagged in the readonly `CodecErreur` store from
-  `@dldc/erreur` (no custom error class). The
-  standard `@dldc/ts-api/standard/codecs` subpath re-exports the web and generic
-  codecs alongside the standard preset (`src/standard`), owning
-  `standardCodecs`, validation-only `standardBuiltins` (alias of `webBuiltins`)
-  and `standardZenjsonTypes` (alias of `webCustomTypes`).
-  The `http`, `sse` and `web` transports take a codec and define their own message
-  framing; `web` owns the internal JsonURL implementation in
-  `src/transports/web/helpers/jsonurl.ts` and the GET fallback helper.
-  `standard` is a preset built on the web transport and the strict `"web"`
-  codec (`webCodec` / `createWebCodec`).
-- **Internal AQF-only JsonURL implementation** replaces `@jsonurl/jsonurl`
-  (same `AQF: true`/`noEmptyComposite: true` serialized format, MIT attribution
-  retained) and fixes upstream `!-` decoding so negative-looking strings such
-  as `"-1"` stay strings.
-- **GET query fallback is encode-once and self-checked**: args are encoded once,
-  the AQF query is round-tripped and deep-compared, and the client falls back to
-  POST with the already-encoded args when the URL is too long or mismatched.
+- `TGP_PROTOCOL_VERSION`, discovery types, TGP client functions, web codec
+  helpers, URL/AQF helpers, and `TransportError` re-exported from the root.
+- `tgpBuiltins` validation preset and `handleTgp` / `createTgpDiscovery`
+  TGP v1 server implementation with discovery, GET AQF/POST/SSE handling,
+  codec limits, context extension, and plain-JSON error reporting.
+- `streamFn` resolver helper and safe endpoint structure lookup helpers.
+- V6 TGP architecture decision record.
 
 ## [5.1.0] - 2026-12-27
 

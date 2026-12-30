@@ -1,15 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject, type TQuery } from "../../src/core/client/mod.ts";
-import type { ApiEndpoint, ApiNamespace } from "../../src/core/shared/api.ts";
-import {
-  createEngine,
-  extractApi,
-  fn,
-  GraphClientErreur,
-  parse,
-} from "../../src/core/server/mod.ts";
+import { query, queryToObject, type TQuery } from "../../src/core/mod.ts";
+import type { ApiEndpoint, ApiNamespace } from "typed-graph-protocol/discovery";
+import { createEngine, extractApi, fn, GraphClientErreur, parse } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Admin, Public, Results, Stats, User } from "./graph.ts";
 
@@ -152,10 +146,10 @@ test("extractApi: returns one namespace per entry, in order", () => {
   assertEquals(api.entries.length, 2);
   assertEquals(api.entries[0].kind, "namespace");
   assertEquals(api.entries[0].name, "Public");
-  assertEquals(api.entries[0].path, ["Public"]);
+  assertEquals("path" in api.entries[0], false);
   assertEquals(api.entries[1].kind, "namespace");
   assertEquals(api.entries[1].name, "Admin");
-  assertEquals(api.entries[1].path, ["Admin"]);
+  assertEquals("path" in api.entries[1], false);
 });
 
 test("extractApi: trees follow the order of the entries argument", () => {
@@ -174,7 +168,7 @@ test("extractApi: each entry tree only contains its own endpoints", () => {
     publicNs.children.map((c) => c.name),
     ["version", "me", "search"],
   );
-  assertEquals(findEndpoint(publicNs.children, "version").path, ["Public", "version"]);
+  assertEquals("path" in findEndpoint(publicNs.children, "version"), false);
 
   assertEquals(
     adminNs.children.map((c) => c.name),
@@ -185,7 +179,7 @@ test("extractApi: each entry tree only contains its own endpoints", () => {
     users.children.map((c) => c.name),
     ["list", "byId"],
   );
-  assertEquals(findEndpoint(users.children, "byId").path, ["Admin", "users", "byId"]);
+  assertEquals("path" in findEndpoint(users.children, "byId"), false);
   assertEquals(findEndpoint(users.children, "byId").returns, {
     kind: "ref",
     name: "User",

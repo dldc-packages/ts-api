@@ -12,81 +12,17 @@
   ],
   "type": "module",
   "exports": {
-    "./client": {
-      "types": "./dist/client.d.mts",
-      "default": "./dist/client.mjs"
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
     },
-    "./server": {
-      "types": "./dist/server.d.mts",
-      "default": "./dist/server.mjs"
+    "./core": {
+      "types": "./dist/core.d.mts",
+      "default": "./dist/core.mjs"
     },
-    "./server/filesystem": {
-      "types": "./dist/server/filesystem.d.mts",
-      "default": "./dist/server/filesystem.mjs"
-    },
-    "./codecs/json": {
-      "types": "./dist/codecs/json.d.mts",
-      "default": "./dist/codecs/json.mjs"
-    },
-    "./codecs/web": {
-      "types": "./dist/codecs/web.d.mts",
-      "default": "./dist/codecs/web.mjs"
-    },
-    "./codecs/zenjson": {
-      "types": "./dist/codecs/zenjson.d.mts",
-      "default": "./dist/codecs/zenjson.mjs"
-    },
-    "./transports/http/client": {
-      "types": "./dist/transports/http/client.d.mts",
-      "default": "./dist/transports/http/client.mjs"
-    },
-    "./transports/http/server": {
-      "types": "./dist/transports/http/server.d.mts",
-      "default": "./dist/transports/http/server.mjs"
-    },
-    "./transports/sse/client": {
-      "types": "./dist/transports/sse/client.d.mts",
-      "default": "./dist/transports/sse/client.mjs"
-    },
-    "./transports/sse/server": {
-      "types": "./dist/transports/sse/server.d.mts",
-      "default": "./dist/transports/sse/server.mjs"
-    },
-    "./standard/client": {
-      "types": "./dist/standard/client.d.mts",
-      "default": "./dist/standard/client.mjs"
-    },
-    "./standard/codecs": {
-      "types": "./dist/standard/codecs.d.mts",
-      "default": "./dist/standard/codecs.mjs"
-    },
-    "./standard/server": {
-      "types": "./dist/standard/server.d.mts",
-      "default": "./dist/standard/server.mjs"
-    },
-    "./standard/types": {
-      "types": "./dist/standard/types.d.mts",
-      "default": "./dist/standard/types.mjs"
-    },
-    "./transports/web/builtins": {
-      "types": "./dist/transports/web/builtins.d.mts",
-      "default": "./dist/transports/web/builtins.mjs"
-    },
-    "./transports/web/client": {
-      "types": "./dist/transports/web/client.d.mts",
-      "default": "./dist/transports/web/client.mjs"
-    },
-    "./transports/web/resolvers": {
-      "types": "./dist/transports/web/resolvers.d.mts",
-      "default": "./dist/transports/web/resolvers.mjs"
-    },
-    "./transports/web/server": {
-      "types": "./dist/transports/web/server.d.mts",
-      "default": "./dist/transports/web/server.mjs"
-    },
-    "./transports/web/types": {
-      "types": "./dist/transports/web/types.d.mts",
-      "default": "./dist/transports/web/types.mjs"
+    "./core/filesystem": {
+      "types": "./dist/core/filesystem.d.mts",
+      "default": "./dist/core/filesystem.mjs"
     }
   },
   "publishConfig": {
@@ -114,9 +50,9 @@
   "dependencies": {
     "@dldc/erreur": "^7.1.3",
     "@dldc/stack": "^7.0.2",
-    "@dldc/zenjson": "^5.0.1",
     "@lezer/common": "^1.5.7",
     "@lezer/javascript": "^1.5.8",
+    "typed-graph-protocol": "^0.1.1",
     "valibot": "^1.6.0"
   },
   "devDependencies": {

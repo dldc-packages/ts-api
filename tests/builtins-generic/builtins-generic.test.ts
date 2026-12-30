@@ -2,15 +2,8 @@ import { expect, test } from "vite-plus/test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import { query, queryToObject } from "../../src/core/client/mod.ts";
-import {
-  builtin,
-  createBuiltins,
-  createEngine,
-  fn,
-  parse,
-  ROOT,
-} from "../../src/core/server/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
+import { builtin, createBuiltins, createEngine, fn, parse, ROOT } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Page } from "./builtins.ts";
 import type { Graph } from "./graph.ts";

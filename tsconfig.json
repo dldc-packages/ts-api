@@ -11,13 +11,9 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "paths": {
-      "@dldc/ts-api/client": ["./src/core/client/mod.ts"],
-      "@dldc/ts-api/server": ["./src/core/server/mod.ts"],
-      "@dldc/ts-api/server/filesystem": ["./src/core/server/filesystem.ts"],
-      "@dldc/ts-api/codecs/json": ["./src/codecs/json/mod.ts"],
-      "@dldc/ts-api/codecs/web": ["./src/codecs/web/mod.ts"],
-      "@dldc/ts-api/codecs/zenjson": ["./src/codecs/zenjson/mod.ts"],
-      "@dldc/ts-api/*": ["./src/*"]
+      "@dldc/ts-api/core/filesystem": ["./src/core/filesystem.ts"],
+      "@dldc/ts-api/core": ["./src/core/mod.ts"],
+      "@dldc/ts-api": ["./src/index.ts"]
     },
     "strict": true,
     "noUncheckedIndexedAccess": false,

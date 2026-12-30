@@ -1,31 +1,14 @@
 import * as v from "valibot";
-import { builtin, type TBuiltinConfig } from "../../core/server/builtins.ts";
-import { getTemporalKind, type TTemporalTypeName } from "../../utils/temporal.ts";
-import type { MutationResult, QueryResult, StreamResult } from "./types.ts";
+import { getTemporalKind } from "typed-graph-protocol";
+import { builtin, type TBuiltinConfig } from "./core/server/builtins.ts";
 
-function phantom(
-  name: string,
-): (params: v.BaseSchema<any, any, any>[]) => v.BaseSchema<any, any, any> {
-  return (params) => {
-    if (params.length !== 1) {
-      throw new Error(
-        `Web builtin ${name} requires exactly one type argument, got ${params.length}`,
-      );
-    }
-    return params[0];
-  };
-}
-
-function temporalBuiltin(kind: TTemporalTypeName): TBuiltinConfig<any> {
+function temporalBuiltin(kind: string): TBuiltinConfig<any> {
   return builtin<any>({
     getSchema: () => v.custom<unknown>((value) => getTemporalKind(value) === kind),
   });
 }
 
-export type TWebBuiltins = {
-  QueryResult: TBuiltinConfig<QueryResult<any>>;
-  MutationResult: TBuiltinConfig<MutationResult<any>>;
-  StreamResult: TBuiltinConfig<StreamResult<any>>;
+export type TTgpBuiltins = {
   Date: TBuiltinConfig<Date>;
   BigInt: TBuiltinConfig<bigint>;
   URL: TBuiltinConfig<URL>;
@@ -40,16 +23,7 @@ export type TWebBuiltins = {
   "Temporal.Duration": TBuiltinConfig<any>;
 };
 
-export const webBuiltins: TWebBuiltins = {
-  QueryResult: builtin<QueryResult<any>>({
-    getSchema: phantom("QueryResult"),
-  }),
-  MutationResult: builtin<MutationResult<any>>({
-    getSchema: phantom("MutationResult"),
-  }),
-  StreamResult: builtin<StreamResult<any>>({
-    getSchema: phantom("StreamResult"),
-  }),
+export const tgpBuiltins: TTgpBuiltins = {
   Date: builtin<Date>({
     getSchema: () => v.date(),
   }),

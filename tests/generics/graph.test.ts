@@ -2,7 +2,7 @@ import { test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
 import { loadSchema } from "../utils/loadSchema.ts";
-import { parse, REF } from "../../src/core/server/mod.ts";
+import { parse, REF } from "../../src/core/mod.ts";
 import { GET, PATH } from "../../src/core/server/constants.ts";
 import type { BaseFn, Graph, Paginated, TodoItem } from "./graph.ts";
 

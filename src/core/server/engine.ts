@@ -1,5 +1,5 @@
 import * as v from "valibot";
-import type { TQueryRequest } from "../client/query.types.ts";
+import type { TQueryRequest } from "typed-graph-protocol/client";
 import { compose } from "./compose.ts";
 import { GET, REF, ROOT, STRUCTURE } from "./constants.ts";
 import { ApiContext } from "./context.ts";

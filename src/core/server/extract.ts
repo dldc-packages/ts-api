@@ -1,8 +1,15 @@
+import type {
+  ApiType,
+  ApiObjectProperty,
+  ApiNode,
+  ApiNamespace,
+  ApiTypeDeclaration,
+  ApiTree,
+} from "typed-graph-protocol/discovery";
 import { ROOT } from "./constants.ts";
 import type { TGraphBaseAny } from "./graph.ts";
 import type { TRootStructure, TStructure, TTopLevelStructure } from "./structure.types.ts";
 import type { TLocalTypes } from "./types.ts";
-import type { ApiType, ApiNode, ApiNamespace, ApiTypeDeclaration, ApiTree } from "../shared/api.ts";
 export type {
   ApiType,
   ApiObjectProperty,
@@ -10,9 +17,20 @@ export type {
   ApiNode,
   ApiNamespace,
   ApiEndpoint,
+  ApiEndpointType,
   ApiTypeDeclaration,
   ApiTree,
-} from "../shared/api.ts";
+} from "typed-graph-protocol/discovery";
+
+const TGP_NAME = /^[A-Za-z0-9_~-]+$/;
+
+function assertTgpName(name: string, role: string): void {
+  if (!TGP_NAME.test(name)) {
+    throw new Error(
+      `Invalid TGP ${role} name ${JSON.stringify(name)}: expected a non-empty name matching /^[A-Za-z0-9_-~]+$/`,
+    );
+  }
+}
 
 export function getStructure(graph: TGraphBaseAny): TRootStructure {
   return graph[ROOT];
@@ -22,6 +40,7 @@ export function extractApi(graph: TGraphBaseAny, entries: string[]): ApiTree {
   const rootStructure = graph[ROOT];
 
   const entriesNamespaces = entries.map((entry) => {
+    assertTgpName(entry, "namespace");
     const entryType = rootStructure.types.find((t) => t.name === entry);
     if (!entryType) {
       throw new Error(`Entry type "${entry}" not found`);
@@ -42,10 +61,67 @@ export function extractApi(graph: TGraphBaseAny, entries: string[]): ApiTree {
 
     return root;
   });
+  const entryNames = new Set(entries);
+  const entryTypes = entries
+    .map((entry) => rootStructure.types.find((t) => t.name === entry))
+    .filter((t): t is TTopLevelStructure => t !== undefined)
+    .map((t) => convertTopLevel(rootStructure, t));
+  const otherTypes = rootStructure.types
+    .filter((t) => !entryNames.has(t.name))
+    .map((t) => convertTopLevel(rootStructure, t));
+  canonicalizeEntryNamespaces(entryTypes, otherTypes);
   return {
     entries: entriesNamespaces,
-    types: rootStructure.types.map((t) => convertTopLevel(rootStructure, t)),
+    types: [...entryTypes, ...otherTypes],
   };
+}
+
+interface TNamespaceCandidate {
+  name: string;
+  properties: ApiObjectProperty[];
+}
+
+function namespaceCandidateProperties(
+  declaration: ApiTypeDeclaration,
+): ApiObjectProperty[] | undefined {
+  if ((declaration.parameters?.length ?? 0) > 0) {
+    return undefined;
+  }
+  if (declaration.kind === "interface") {
+    return declaration.properties;
+  }
+  return declaration.type?.kind === "object" ? declaration.type.properties : undefined;
+}
+
+function canonicalizeEntryNamespaces(
+  entryTypes: ApiTypeDeclaration[],
+  otherTypes: ApiTypeDeclaration[],
+): void {
+  const candidates: TNamespaceCandidate[] = [];
+  for (const declaration of otherTypes) {
+    const properties = namespaceCandidateProperties(declaration);
+    if (properties !== undefined) {
+      candidates.push({ name: declaration.name, properties });
+    }
+  }
+  for (const entry of entryTypes) {
+    if (entry.kind !== "interface" || !entry.properties) {
+      continue;
+    }
+    for (const prop of entry.properties) {
+      if (prop.type.kind !== "object") {
+        continue;
+      }
+      const serialized = JSON.stringify(prop.type.properties);
+      const match = candidates.find(
+        (candidate) =>
+          candidate.name !== entry.name && JSON.stringify(candidate.properties) === serialized,
+      );
+      if (match) {
+        prop.type = { kind: "ref", name: match.name, params: [] };
+      }
+    }
+  }
 }
 
 function walkNamespace(
@@ -63,12 +139,12 @@ function walkNamespace(
   }
 
   const name = path[path.length - 1];
+  assertTgpName(name, "namespace");
 
   if (concrete.kind === "interface" && visited.has(concrete.name)) {
     return {
       kind: "namespace",
       name,
-      path,
       comment,
       children: [],
     };
@@ -82,10 +158,11 @@ function walkNamespace(
     const propConcrete = resolveToConcrete(rootStructure, localTypes, prop.structure);
 
     if (propConcrete.kind === "function") {
+      assertTgpName(prop.name, "endpoint");
       children.push({
         kind: "endpoint",
+        type: prop.endpointType ?? propConcrete.type,
         name: prop.name,
-        path: propPath,
         comment: prop.comment,
         arguments: propConcrete.arguments.arguments.map((a) => ({
           name: a.name,
@@ -113,7 +190,6 @@ function walkNamespace(
   return {
     kind: "namespace",
     name,
-    path,
     comment,
     children,
   };

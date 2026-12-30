@@ -1,9 +1,9 @@
 import { test } from "vite-plus/test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject } from "../../src/core/client/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
 import { ROOT } from "../../src/core/server/constants.ts";
-import { createEngine, fn, parse } from "../../src/core/server/mod.ts";
+import { createEngine, fn, parse } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { LiteralTypes } from "./literals.types.ts";
 

@@ -10,29 +10,23 @@ exports[`extractApi: snapshot multi-entry 1`] = `
           "comment": "The server version.",
           "kind": "endpoint",
           "name": "version",
-          "path": [
-            "Public",
-            "version",
-          ],
           "returns": {
             "kind": "primitive",
             "type": "string",
           },
+          "type": "query",
         },
         {
           "arguments": [],
           "comment": "The current user's own profile.",
           "kind": "endpoint",
           "name": "me",
-          "path": [
-            "Public",
-            "me",
-          ],
           "returns": {
             "kind": "ref",
             "name": "User",
             "params": [],
           },
+          "type": "query",
         },
         {
           "arguments": [
@@ -49,23 +43,17 @@ exports[`extractApi: snapshot multi-entry 1`] = `
           "comment": "Search the catalog.",
           "kind": "endpoint",
           "name": "search",
-          "path": [
-            "Public",
-            "search",
-          ],
           "returns": {
             "kind": "ref",
             "name": "Results",
             "params": [],
           },
+          "type": "query",
         },
       ],
       "comment": "The public API tree. One of the schema's entries.",
       "kind": "namespace",
       "name": "Public",
-      "path": [
-        "Public",
-      ],
     },
     {
       "children": [
@@ -76,11 +64,6 @@ exports[`extractApi: snapshot multi-entry 1`] = `
               "comment": "List all users.",
               "kind": "endpoint",
               "name": "list",
-              "path": [
-                "Admin",
-                "users",
-                "list",
-              ],
               "returns": {
                 "items": {
                   "kind": "ref",
@@ -89,6 +72,7 @@ exports[`extractApi: snapshot multi-entry 1`] = `
                 },
                 "kind": "array",
               },
+              "type": "query",
             },
             {
               "arguments": [
@@ -105,48 +89,34 @@ exports[`extractApi: snapshot multi-entry 1`] = `
               "comment": "Fetch a single user by id.",
               "kind": "endpoint",
               "name": "byId",
-              "path": [
-                "Admin",
-                "users",
-                "byId",
-              ],
               "returns": {
                 "kind": "ref",
                 "name": "User",
                 "params": [],
               },
+              "type": "query",
             },
           ],
           "comment": undefined,
           "kind": "namespace",
           "name": "users",
-          "path": [
-            "Admin",
-            "users",
-          ],
         },
         {
           "arguments": [],
           "comment": "Aggregate statistics.",
           "kind": "endpoint",
           "name": "stats",
-          "path": [
-            "Admin",
-            "stats",
-          ],
           "returns": {
             "kind": "ref",
             "name": "Stats",
             "params": [],
           },
+          "type": "query",
         },
       ],
       "comment": "The admin API tree. A second entry, served alongside \`Public\`.",
       "kind": "namespace",
       "name": "Admin",
-      "path": [
-        "Admin",
-      ],
     },
   ],
   "types": [

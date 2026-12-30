@@ -2,14 +2,8 @@ import { expect, test } from "vite-plus/test";
 import { assertEquals, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import type { ApiEndpoint, ApiNamespace, ApiTypeDeclaration } from "../src/core/shared/api.ts";
-import {
-  builtin,
-  createBuiltins,
-  extractApi,
-  getStructure,
-  parse,
-} from "../src/core/server/mod.ts";
+import type { ApiEndpoint, ApiNamespace, ApiTypeDeclaration } from "typed-graph-protocol/discovery";
+import { builtin, createBuiltins, extractApi, getStructure, parse } from "../src/core/mod.ts";
 import type { Page } from "./builtins-generic/builtins.ts";
 import type { BasicTypes } from "./schemas/basic.types.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";
@@ -95,11 +89,11 @@ test("extractApi: snapshot todolist", async () => {
   expect(api).toMatchSnapshot();
 });
 
-test("extractApi: root namespace has correct name and path", () => {
+test("extractApi: root namespace has correct name and no path field", () => {
   const api = extractApi(basicGraph, ["Graph"]);
   assertEquals(api.entries[0].kind, "namespace");
   assertEquals(api.entries[0].name, "Graph");
-  assertEquals(api.entries[0].path, ["Graph"]);
+  assertEquals("path" in api.entries[0], false);
 });
 
 test("extractApi: endpoints and namespaces are separated", () => {
@@ -121,7 +115,8 @@ test("extractApi: endpoint has arguments and returns", () => {
   const users = findNamespace(api.entries[0].children, "users");
   const byId = findEndpoint(users.children, "byId");
 
-  assertEquals(byId.path, ["Graph", "users", "byId"]);
+  assertEquals(byId.type, "query");
+  assertEquals("path" in byId, false);
   assertEquals(byId.arguments, [
     {
       name: "id",
@@ -149,14 +144,15 @@ test("extractApi: nested namespace paths", () => {
   const api = extractApi(todolistGraph, ["Graph"]);
   const apps = findNamespace(api.entries[0].children, "apps");
 
-  assertEquals(apps.path, ["Graph", "apps"]);
+  assertEquals("path" in apps, false);
   assertEquals(
     apps.children.map((c) => c.name),
     ["all", "byId"],
   );
 
   const all = findEndpoint(apps.children, "all");
-  assertEquals(all.path, ["Graph", "apps", "all"]);
+  assertEquals(all.type, "query");
+  assertEquals("path" in all, false);
   assertEquals(all.arguments, [
     {
       name: "pagination",
@@ -249,11 +245,11 @@ test("extractApi: types array contains all declarations", () => {
 
   assertEquals(
     api.types.map((t) => t.name),
-    ["Role", "User", "Group", "Graph"],
+    ["Graph", "Role", "User", "Group"],
   );
   assertEquals(
     api.types.map((t) => t.kind),
-    ["alias", "interface", "interface", "interface"],
+    ["interface", "alias", "interface", "interface"],
   );
 });
 

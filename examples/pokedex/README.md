@@ -1,17 +1,9 @@
-# Pokedex — standard preset
+# Pokedex — TGP v1 example
 
-A complete ts-api example using the **standard preset**: `handleStandard`
-serves a protocol v1 discovery document alongside queries, mutations and
-Server-Sent Events streams behind one HTTP base path, while the canonical strict
+A complete ts-api example using the Typed Graph Protocol (TGP) v1 integration:
+`handleTgp` serves plain-JSON discovery alongside queries, mutations and
+Server-Sent Events streams behind one HTTP base path, while the default strict
 `"web"` codec makes `Date` values survive serialization in both directions.
-
-The API's Graph type is known ahead of time, so the client uses the standard
-preset's **static typed client**:
-`createStandardClient<{ Graph: Graph }>` returns a typed client immediately,
-fetches discovery lazily on first use, resolves the advertised codec and exposes
-one typed method per endpoint. (Calling `createStandardClient(baseUrl)` without a
-type argument gives the dynamic schema-less `exec` / `stream` client instead.)
-The server and client live in separate folders.
 
 ## Run it
 
@@ -28,8 +20,8 @@ Or start just the server (keep it running):
 pnpm example:pokedex:server
 ```
 
-With the server running, `GET http://localhost:8000/api` returns the protocol v1
-discovery document.
+With the server running, `GET http://localhost:8000/api` returns the TGP v1
+discovery document (`protocolVersion`, `api`, `codec`, `getSupport`).
 
 ## Folder layout
 
@@ -39,98 +31,78 @@ pokedex/
   schema.ts       shared Graph type — the API contract both sides use
   main.ts         entry point: boots server, runs client, shuts down
   server/
-    index.ts      engine + handleStandard route for /api
-    graph.ts      parses schema with standardBuiltins registered
+    index.ts      engine + handleTgp route for /api
+    graph.ts      parses schema with tgpBuiltins registered
     resolvers.ts  endpoint implementations
     database.ts   in-memory pokédex
   client/
-    api.ts        createClient(baseUrl) wrapping createStandardClient
+    api.ts        createClient(baseUrl) wrapping TGP client functions
     index.ts      demo calling typed api.Graph.pokedex.* endpoints
 ```
 
 ## What it demonstrates
 
-### 1. Schema markers
+### 1. Endpoint tags and plain return types
 
-Every endpoint is wrapped in a standard marker type:
+TGP endpoint kinds are declared with JSDoc `@endpoint` tags instead of marker
+types; each function maps directly to its result or streamed item type:
 
 ```ts
 export interface PokedexNamespace {
-  list: (params?: ListPokemonParams) => QueryResult<Pokemon[]>;
-  byId: (id: string) => QueryResult<Pokemon | null>;
-  catch: (name: string, shiny?: boolean) => MutationResult<Pokemon>;
-  release: (id: string) => MutationResult<Pokemon | null>;
-  search: (name: string) => StreamResult<Pokemon>;
+  /** @endpoint query */
+  list: (params?: ListPokemonParams) => Pokemon[];
+  /** @endpoint mutation */
+  catch: (name: string, shiny?: boolean) => Pokemon;
+  /** @endpoint stream */
+  search: (name: string) => Pokemon;
 }
 ```
 
-`QueryResult` is served as GET (POST when args make the URL too long),
-`MutationResult` as POST, and `StreamResult` as SSE over POST with
+Queries and streams allow GET with AQF-encoded arguments (falling back to POST
+when needed) and POST; mutations are POST-only; streams use SSE with
 `Accept: text/event-stream`.
 
-### 2. Explicit standard builtins
+### 2. Explicit TGP builtins
 
-Core `parseFromFile` is transport-agnostic and does not auto-inject transport
-presets. `server/graph.ts` registers `standardBuiltins` explicitly (the same 15
-validation-only entries as `webBuiltins`: the three markers, `Date`, `BigInt`,
-`URL`, `RegExp` and the eight `Temporal.*` types):
+Core `parseFromFile` only ships the default `Date` builtin. `server/graph.ts`
+registers the TGP builtins preset explicitly — the validation-only `Date`,
+`BigInt`, `URL`, `RegExp` and eight `Temporal.*` entries:
 
 ```ts
-import { createBuiltins } from "@dldc/ts-api/server";
-import { standardBuiltins } from "@dldc/ts-api/standard/codecs";
+import { createBuiltins, tgpBuiltins } from "@dldc/ts-api";
+import { parseFromFile } from "@dldc/ts-api/core/filesystem";
 
 export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
-  builtins: createBuiltins({ ...standardBuiltins }),
+  builtins: createBuiltins({ ...tgpBuiltins }),
 });
 ```
 
-Builtins only validate; `handleStandard` uses the canonical strict `"web"`
-codec for serialization. Its default custom types encode `Date` as canonical
-ISO and restore a real `Date` in args, results and streamed values. Standard
-builtins can still be extended with `createBuiltins`, but custom builtin values
-must be serializable by the selected standard codec: `"json"` transfers values
-as-is through JSON (possibly creating a TypeScript client type mismatch for
-non-JSON values), while `"web"` throws `CodecErreur` on unsupported runtime data
-types such as `Map`, `Set` or custom class instances. Custom wire types remain
-available through `@dldc/ts-api/codecs/web` and the `web` transport, not the
-standard preset.
+Builtins only validate. `handleTgp` uses the strict `"web"` codec by default,
+including the optional depth/node limits and Temporal namespace options, and
+rejects unsupported runtime values (for example `Map`, `Set` or class
+instances) with plain-JSON errors.
 
 ### 3. Discovery and one route
 
 `server/index.ts` routes `/api` and `/api/*` to
-`handleStandard(engine, request, { basePath: "/api" })`. A bare `GET /api`
-returns the minimal protocol v1 document, which advertises only the protocol
-version, codec name and API tree; endpoint calls use AQF query strings (GET),
-JSON bodies (POST) and `Accept: text/event-stream` (streams). The server enforces
-the declared marker kind: a GET to a mutation returns `405`, and a stream call
-without the SSE `Accept` header returns `406`.
+`handleTgp(engine, request, { basePath: "/api" })`. A bare `GET /api` (or
+`/api/`) returns the TGP v1 discovery document with `"web"` codec and
+`"urlEncoded"` GET support by default. Error payloads are always plain JSON
+`{ message, code? }`, even when the web codec is active.
 
-### 4. Static typed client
+### 4. TGP client
 
-Client and server are separate, so the client imports `Graph` and passes it to
-`createStandardClient<{ Graph: Graph }>`. The client fetches discovery lazily
-before its first request and resolves the advertised `"web"` codec
-automatically — no manual codec setup. Each endpoint becomes a typed method:
+`client/api.ts` fetches discovery with `getDiscovery`, resolves the advertised
+codec and `getSupport` mode, builds endpoint paths with TGP's `query` /
+`queryToObject` builder, and calls `execQuery` / `execMutation` / `execStream`.
+The demo logs the discovered metadata and calls each endpoint:
 
 ```ts
-const api = createStandardClient<{ Graph: Graph }>(baseUrl);
+const api = createClient(baseUrl);
 const discovery = await api.getDiscovery();
-const dex = await api.Graph.pokedex.list(); // Promise<Pokemon[]>
-const pikachu = await api.Graph.pokedex.catch("Pikachu"); // Promise<Pokemon>
+const dex = await api.Graph.pokedex.list();
+const pikachu = await api.Graph.pokedex.catch("Pikachu");
 for await (const p of api.Graph.pokedex.search("")) {
-  console.log(p.name, p.caughtAt instanceof Date); // AsyncIterable<Pokemon>
+  console.log(p.name, p.caughtAt instanceof Date);
 }
 ```
-
-`client/api.ts` wraps this client, and `client/index.ts` logs the discovered
-protocol/codec and calls the typed endpoints. The client also exposes `baseUrl`,
-`getDiscovery()`, `refreshDiscovery()` and the dynamic `exec` / `stream` escape
-hatches.
-
-### 5. Typed resolver helpers
-
-The marker types are phantom, so `server/resolvers.ts` uses
-`queryResolver` / `mutationResolver` / `streamResolver` from
-`@dldc/ts-api/transports/web/resolvers` instead of `fn`. They unwrap the marker
-return type and type-check the endpoint kind at compile time; `StreamResult`
-resolvers return an async iterable whose yielded values become SSE messages.

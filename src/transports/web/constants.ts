@@ -1,5 +1,0 @@
-export const DEFAULT_MAX_URL_LENGTH = 2000;
-
-export const DEFAULT_WEB_MAX_URL_LENGTH = 8192;
-
-export const DEFAULT_MAX_BODY_BYTES = 1024 * 1024;

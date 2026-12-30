@@ -10,40 +10,30 @@ exports[`extractApi: snapshot basic 1`] = `
           "comment": undefined,
           "kind": "endpoint",
           "name": "group",
-          "path": [
-            "Graph",
-            "group",
-          ],
           "returns": {
             "kind": "ref",
             "name": "Group",
             "params": [],
           },
+          "type": "query",
         },
         {
           "arguments": [],
           "comment": undefined,
           "kind": "endpoint",
           "name": "user",
-          "path": [
-            "Graph",
-            "user",
-          ],
           "returns": {
             "kind": "ref",
             "name": "User",
             "params": [],
           },
+          "type": "query",
         },
         {
           "arguments": [],
           "comment": undefined,
           "kind": "endpoint",
           "name": "randomItem",
-          "path": [
-            "Graph",
-            "randomItem",
-          ],
           "returns": {
             "kind": "union",
             "types": [
@@ -59,17 +49,75 @@ exports[`extractApi: snapshot basic 1`] = `
               },
             ],
           },
+          "type": "query",
         },
       ],
       "comment": undefined,
       "kind": "namespace",
       "name": "Graph",
-      "path": [
-        "Graph",
-      ],
     },
   ],
   "types": [
+    {
+      "comment": undefined,
+      "kind": "interface",
+      "name": "Graph",
+      "parameters": [],
+      "properties": [
+        {
+          "comment": undefined,
+          "name": "group",
+          "optional": false,
+          "type": {
+            "arguments": [],
+            "kind": "function",
+            "returns": {
+              "kind": "ref",
+              "name": "Group",
+              "params": [],
+            },
+          },
+        },
+        {
+          "comment": undefined,
+          "name": "user",
+          "optional": false,
+          "type": {
+            "arguments": [],
+            "kind": "function",
+            "returns": {
+              "kind": "ref",
+              "name": "User",
+              "params": [],
+            },
+          },
+        },
+        {
+          "comment": undefined,
+          "name": "randomItem",
+          "optional": false,
+          "type": {
+            "arguments": [],
+            "kind": "function",
+            "returns": {
+              "kind": "union",
+              "types": [
+                {
+                  "kind": "ref",
+                  "name": "User",
+                  "params": [],
+                },
+                {
+                  "kind": "ref",
+                  "name": "Group",
+                  "params": [],
+                },
+              ],
+            },
+          },
+        },
+      ],
+    },
     {
       "comment": undefined,
       "kind": "alias",
@@ -170,66 +218,6 @@ exports[`extractApi: snapshot basic 1`] = `
         },
       ],
     },
-    {
-      "comment": undefined,
-      "kind": "interface",
-      "name": "Graph",
-      "parameters": [],
-      "properties": [
-        {
-          "comment": undefined,
-          "name": "group",
-          "optional": false,
-          "type": {
-            "arguments": [],
-            "kind": "function",
-            "returns": {
-              "kind": "ref",
-              "name": "Group",
-              "params": [],
-            },
-          },
-        },
-        {
-          "comment": undefined,
-          "name": "user",
-          "optional": false,
-          "type": {
-            "arguments": [],
-            "kind": "function",
-            "returns": {
-              "kind": "ref",
-              "name": "User",
-              "params": [],
-            },
-          },
-        },
-        {
-          "comment": undefined,
-          "name": "randomItem",
-          "optional": false,
-          "type": {
-            "arguments": [],
-            "kind": "function",
-            "returns": {
-              "kind": "union",
-              "types": [
-                {
-                  "kind": "ref",
-                  "name": "User",
-                  "params": [],
-                },
-                {
-                  "kind": "ref",
-                  "name": "Group",
-                  "params": [],
-                },
-              ],
-            },
-          },
-        },
-      ],
-    },
   ],
 }
 `;
@@ -244,10 +232,6 @@ exports[`extractApi: snapshot todolist 1`] = `
           "comment": undefined,
           "kind": "endpoint",
           "name": "auth",
-          "path": [
-            "Graph",
-            "auth",
-          ],
           "returns": {
             "kind": "nullable",
             "type": {
@@ -266,6 +250,7 @@ exports[`extractApi: snapshot todolist 1`] = `
               ],
             },
           },
+          "type": "query",
         },
         {
           "children": [
@@ -284,25 +269,17 @@ exports[`extractApi: snapshot todolist 1`] = `
               "comment": undefined,
               "kind": "endpoint",
               "name": "byId",
-              "path": [
-                "Graph",
-                "users",
-                "byId",
-              ],
               "returns": {
                 "kind": "ref",
                 "name": "User",
                 "params": [],
               },
+              "type": "query",
             },
           ],
           "comment": undefined,
           "kind": "namespace",
           "name": "users",
-          "path": [
-            "Graph",
-            "users",
-          ],
         },
         {
           "children": [
@@ -322,11 +299,6 @@ exports[`extractApi: snapshot todolist 1`] = `
               "comment": undefined,
               "kind": "endpoint",
               "name": "all",
-              "path": [
-                "Graph",
-                "apps",
-                "all",
-              ],
               "returns": {
                 "items": {
                   "kind": "ref",
@@ -335,6 +307,7 @@ exports[`extractApi: snapshot todolist 1`] = `
                 },
                 "kind": "array",
               },
+              "type": "query",
             },
             {
               "arguments": [
@@ -351,35 +324,23 @@ exports[`extractApi: snapshot todolist 1`] = `
               "comment": undefined,
               "kind": "endpoint",
               "name": "byId",
-              "path": [
-                "Graph",
-                "apps",
-                "byId",
-              ],
               "returns": {
                 "kind": "ref",
                 "name": "App",
                 "params": [],
               },
+              "type": "query",
             },
           ],
           "comment": undefined,
           "kind": "namespace",
           "name": "apps",
-          "path": [
-            "Graph",
-            "apps",
-          ],
         },
         {
           "arguments": [],
           "comment": undefined,
           "kind": "endpoint",
           "name": "flip",
-          "path": [
-            "Graph",
-            "flip",
-          ],
           "returns": {
             "kind": "union",
             "types": [
@@ -395,32 +356,196 @@ exports[`extractApi: snapshot todolist 1`] = `
               },
             ],
           },
+          "type": "query",
         },
         {
           "arguments": [],
           "comment": undefined,
           "kind": "endpoint",
           "name": "config",
-          "path": [
-            "Graph",
-            "config",
-          ],
           "returns": {
             "kind": "ref",
             "name": "Config",
             "params": [],
           },
+          "type": "query",
         },
       ],
       "comment": undefined,
       "kind": "namespace",
       "name": "Graph",
-      "path": [
-        "Graph",
-      ],
     },
   ],
   "types": [
+    {
+      "comment": undefined,
+      "kind": "interface",
+      "name": "Graph",
+      "parameters": [],
+      "properties": [
+        {
+          "comment": undefined,
+          "name": "auth",
+          "optional": false,
+          "type": {
+            "arguments": [],
+            "kind": "function",
+            "returns": {
+              "kind": "nullable",
+              "type": {
+                "kind": "object",
+                "properties": [
+                  {
+                    "comment": undefined,
+                    "name": "user",
+                    "optional": false,
+                    "type": {
+                      "kind": "ref",
+                      "name": "User",
+                      "params": [],
+                    },
+                  },
+                ],
+              },
+            },
+          },
+        },
+        {
+          "comment": undefined,
+          "name": "users",
+          "optional": false,
+          "type": {
+            "kind": "object",
+            "properties": [
+              {
+                "comment": undefined,
+                "name": "byId",
+                "optional": false,
+                "type": {
+                  "arguments": [
+                    {
+                      "comment": undefined,
+                      "name": "id",
+                      "optional": false,
+                      "type": {
+                        "kind": "primitive",
+                        "type": "string",
+                      },
+                    },
+                  ],
+                  "kind": "function",
+                  "returns": {
+                    "kind": "ref",
+                    "name": "User",
+                    "params": [],
+                  },
+                },
+              },
+            ],
+          },
+        },
+        {
+          "comment": undefined,
+          "name": "apps",
+          "optional": false,
+          "type": {
+            "kind": "object",
+            "properties": [
+              {
+                "comment": undefined,
+                "name": "all",
+                "optional": false,
+                "type": {
+                  "arguments": [
+                    {
+                      "comment": undefined,
+                      "name": "pagination",
+                      "optional": true,
+                      "type": {
+                        "kind": "ref",
+                        "name": "PaginationParams",
+                        "params": [],
+                      },
+                    },
+                  ],
+                  "kind": "function",
+                  "returns": {
+                    "items": {
+                      "kind": "ref",
+                      "name": "App",
+                      "params": [],
+                    },
+                    "kind": "array",
+                  },
+                },
+              },
+              {
+                "comment": undefined,
+                "name": "byId",
+                "optional": false,
+                "type": {
+                  "arguments": [
+                    {
+                      "comment": undefined,
+                      "name": "id",
+                      "optional": false,
+                      "type": {
+                        "kind": "primitive",
+                        "type": "string",
+                      },
+                    },
+                  ],
+                  "kind": "function",
+                  "returns": {
+                    "kind": "ref",
+                    "name": "App",
+                    "params": [],
+                  },
+                },
+              },
+            ],
+          },
+        },
+        {
+          "comment": undefined,
+          "name": "flip",
+          "optional": false,
+          "type": {
+            "arguments": [],
+            "kind": "function",
+            "returns": {
+              "kind": "union",
+              "types": [
+                {
+                  "kind": "ref",
+                  "name": "CoinHeads",
+                  "params": [],
+                },
+                {
+                  "kind": "ref",
+                  "name": "CoinTails",
+                  "params": [],
+                },
+              ],
+            },
+          },
+        },
+        {
+          "comment": undefined,
+          "name": "config",
+          "optional": false,
+          "type": {
+            "arguments": [],
+            "kind": "function",
+            "returns": {
+              "kind": "ref",
+              "name": "Config",
+              "params": [],
+            },
+          },
+        },
+      ],
+    },
     {
       "comment": undefined,
       "kind": "interface",
@@ -614,175 +739,6 @@ exports[`extractApi: snapshot todolist 1`] = `
                 },
               },
             ],
-          },
-        },
-      ],
-    },
-    {
-      "comment": undefined,
-      "kind": "interface",
-      "name": "Graph",
-      "parameters": [],
-      "properties": [
-        {
-          "comment": undefined,
-          "name": "auth",
-          "optional": false,
-          "type": {
-            "arguments": [],
-            "kind": "function",
-            "returns": {
-              "kind": "nullable",
-              "type": {
-                "kind": "object",
-                "properties": [
-                  {
-                    "comment": undefined,
-                    "name": "user",
-                    "optional": false,
-                    "type": {
-                      "kind": "ref",
-                      "name": "User",
-                      "params": [],
-                    },
-                  },
-                ],
-              },
-            },
-          },
-        },
-        {
-          "comment": undefined,
-          "name": "users",
-          "optional": false,
-          "type": {
-            "kind": "object",
-            "properties": [
-              {
-                "comment": undefined,
-                "name": "byId",
-                "optional": false,
-                "type": {
-                  "arguments": [
-                    {
-                      "comment": undefined,
-                      "name": "id",
-                      "optional": false,
-                      "type": {
-                        "kind": "primitive",
-                        "type": "string",
-                      },
-                    },
-                  ],
-                  "kind": "function",
-                  "returns": {
-                    "kind": "ref",
-                    "name": "User",
-                    "params": [],
-                  },
-                },
-              },
-            ],
-          },
-        },
-        {
-          "comment": undefined,
-          "name": "apps",
-          "optional": false,
-          "type": {
-            "kind": "object",
-            "properties": [
-              {
-                "comment": undefined,
-                "name": "all",
-                "optional": false,
-                "type": {
-                  "arguments": [
-                    {
-                      "comment": undefined,
-                      "name": "pagination",
-                      "optional": true,
-                      "type": {
-                        "kind": "ref",
-                        "name": "PaginationParams",
-                        "params": [],
-                      },
-                    },
-                  ],
-                  "kind": "function",
-                  "returns": {
-                    "items": {
-                      "kind": "ref",
-                      "name": "App",
-                      "params": [],
-                    },
-                    "kind": "array",
-                  },
-                },
-              },
-              {
-                "comment": undefined,
-                "name": "byId",
-                "optional": false,
-                "type": {
-                  "arguments": [
-                    {
-                      "comment": undefined,
-                      "name": "id",
-                      "optional": false,
-                      "type": {
-                        "kind": "primitive",
-                        "type": "string",
-                      },
-                    },
-                  ],
-                  "kind": "function",
-                  "returns": {
-                    "kind": "ref",
-                    "name": "App",
-                    "params": [],
-                  },
-                },
-              },
-            ],
-          },
-        },
-        {
-          "comment": undefined,
-          "name": "flip",
-          "optional": false,
-          "type": {
-            "arguments": [],
-            "kind": "function",
-            "returns": {
-              "kind": "union",
-              "types": [
-                {
-                  "kind": "ref",
-                  "name": "CoinHeads",
-                  "params": [],
-                },
-                {
-                  "kind": "ref",
-                  "name": "CoinTails",
-                  "params": [],
-                },
-              ],
-            },
-          },
-        },
-        {
-          "comment": undefined,
-          "name": "config",
-          "optional": false,
-          "type": {
-            "arguments": [],
-            "kind": "function",
-            "returns": {
-              "kind": "ref",
-              "name": "Config",
-              "params": [],
-            },
           },
         },
       ],

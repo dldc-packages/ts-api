@@ -1,20 +1,11 @@
 /**
  * The pokedex schema.
  *
- * This example uses the **standard preset**, which builds on the web transport,
- * so every endpoint is wrapped in one of the three standard marker types:
- *
- * - `QueryResult<T>` — served as GET (or POST when the URL would be too long).
- * - `MutationResult<T>` — served as POST.
- * - `StreamResult<T>` — served as Server-Sent Events (POST + SSE).
- *
- * It also uses the `Date` builtin (provided by `standardBuiltins`, registered
- * explicitly in `server/graph.ts`); `caughtAt` survives serialization because
- * the server uses its default strict web codec and the client resolves the
- * same `"web"` codec from discovery.
+ * Each endpoint declares its TGP kind with a JSDoc `@endpoint` tag and maps
+ * directly to its declared result (or streamed item) type. `tgpBuiltins`
+ * registers `Date`, `BigInt`, `URL`, `RegExp` and the eight `Temporal.*`
+ * builtins; the `"web"` codec carries `caughtAt` and other rich values.
  */
-
-import type { MutationResult, QueryResult, StreamResult } from "../../src/transports/web/types.ts";
 
 export type PokemonType = "electric" | "fire" | "grass" | "water" | "normal";
 
@@ -35,12 +26,22 @@ export interface ListPokemonParams {
 }
 
 export interface PokedexNamespace {
-  list: (params?: ListPokemonParams) => QueryResult<Pokemon[]>;
-  byId: (id: string) => QueryResult<Pokemon | null>;
-  catch: (name: string, shiny?: boolean) => MutationResult<Pokemon>;
-  release: (id: string) => MutationResult<Pokemon | null>;
-  /** Emits every matching pokemon one by one, as a live stream. */
-  search: (name: string) => StreamResult<Pokemon>;
+  /**
+   * Lists pokemon, optionally filtered.
+   * @endpoint query
+   */
+  list: (params?: ListPokemonParams) => Pokemon[];
+  /** @endpoint query */
+  byId: (id: string) => Pokemon | null;
+  /** @endpoint mutation */
+  catch: (name: string, shiny?: boolean) => Pokemon;
+  /** @endpoint mutation */
+  release: (id: string) => Pokemon | null;
+  /**
+   * Emits every matching pokemon one by one, as a live stream.
+   * @endpoint stream
+   */
+  search: (name: string) => Pokemon;
 }
 
 export interface Graph {

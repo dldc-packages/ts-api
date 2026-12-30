@@ -1,3 +1,4 @@
+import type { ApiEndpointType } from "typed-graph-protocol/discovery";
 import type { TBuiltinGetSchema } from "./builtins.ts";
 
 export interface TStructureObjectProperty {
@@ -5,6 +6,7 @@ export interface TStructureObjectProperty {
   structure: TStructure;
   optional: boolean;
   comment?: string;
+  endpointType?: ApiEndpointType;
 }
 
 export interface TStructureInterface {
@@ -95,6 +97,7 @@ export interface TStructureArgumentItem {
 export interface TStructureFunction {
   kind: "function";
   key: string;
+  type: ApiEndpointType;
   arguments: TStructureArguments;
   returns: TStructure;
 }

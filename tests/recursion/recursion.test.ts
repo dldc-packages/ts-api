@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import { assertThrows } from "@std/assert";
-import { createEngine, fn, parse } from "../../src/core/server/mod.ts";
+import { createEngine, fn, parse } from "../../src/core/mod.ts";
 
 test("recursion is rejected at parse time (fail fast)", () => {
   assertThrows(

@@ -1,4 +1,5 @@
 import type { SyntaxNode } from "@lezer/common";
+import type { ApiEndpointType } from "typed-graph-protocol/discovery";
 import { parser } from "@lezer/javascript";
 import type { TTypesBase } from "../../utils/types.ts";
 import { DEFAULT_BUILTINS_GRAPH } from "./builtins.ts";
@@ -364,12 +365,68 @@ function parsePropertyType(
       ? unquote(textOf(keyNode, sourceText))
       : textOf(keyNode, sourceText);
   const propKey = `${parentKey}.${propName}`;
-  return {
+  const parsedComment = parseEndpointComment(commentsMap.get(member.from), propKey);
+  const structure = parseNode(commentsMap, valueNode, propKey, sourceText);
+  if (structure.kind === "function" && parsedComment.endpointType !== undefined) {
+    structure.type = parsedComment.endpointType;
+  }
+  const property: TStructureObjectProperty = {
     name: propName,
-    structure: parseNode(commentsMap, valueNode, propKey, sourceText),
+    structure,
     optional: hasChild(member, "Optional"),
-    comment: commentsMap.get(member.from),
+    comment: parsedComment.comment,
   };
+  if (parsedComment.endpointType !== undefined && structure.kind !== "function") {
+    property.endpointType = parsedComment.endpointType;
+  }
+  return property;
+}
+
+function parseEndpointComment(
+  comment: string | undefined,
+  propKey: string,
+): { comment: string | undefined; endpointType: ApiEndpointType | undefined } {
+  if (comment === undefined) {
+    return { comment: undefined, endpointType: undefined };
+  }
+  const lines = comment.split("\n");
+  let endpointType: ApiEndpointType | undefined;
+  let found = false;
+  const kept: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    if (!trimmed.startsWith("@endpoint")) {
+      kept.push(line);
+      continue;
+    }
+    if (!/^@endpoint(?:\s|$)/.test(trimmed)) {
+      kept.push(line);
+      continue;
+    }
+    found = true;
+    const rest = trimmed.slice("@endpoint".length).trim();
+    if (rest !== "query" && rest !== "mutation" && rest !== "stream") {
+      throw new Error(
+        `Invalid @endpoint tag on property "${propKey}": expected "query", "mutation" or "stream"${
+          rest === "" ? "" : `, received ${JSON.stringify(rest)}`
+        }`,
+      );
+    }
+    if (endpointType !== undefined && endpointType !== rest) {
+      throw new Error(
+        `Conflicting @endpoint tags on property "${propKey}": "${endpointType}" and "${rest}"`,
+      );
+    }
+    endpointType = rest;
+  }
+  if (!found) {
+    return { comment, endpointType: undefined };
+  }
+  const stripped = kept
+    .join("\n")
+    .replace(/^\n+|\n+$/g, "")
+    .trim();
+  return { comment: stripped === "" ? undefined : stripped, endpointType };
 }
 
 function parseFunctionSignature(
@@ -425,6 +482,7 @@ function parseFunctionSignature(
   return {
     kind: "function",
     key: parentKey,
+    type: "query",
     arguments: argumentsStruct,
     returns: parseNode(commentsMap, returnsNode, `${parentKey}.returns`, sourceText),
   };

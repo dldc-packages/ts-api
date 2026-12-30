@@ -6,11 +6,11 @@ pnpm applies a 24-hour minimum release age as a supply-chain safeguard. Packages
 
 ## Decision
 
-- `pnpm-workspace.yaml` exempts `@dldc/*` from `minimumReleaseAgeExclude` so owner-published packages can be installed immediately.
+- `pnpm-workspace.yaml` exempts `@dldc/*` and the pinned `typed-graph-protocol@0.1.1` release from `minimumReleaseAgeExclude` so required packages can be installed immediately.
 - `allowBuilds` permits `esbuild` to run its postinstall script because Vite/Rolldown depends on it.
 
 ## Consequences
 
-- New `@dldc` releases can be adopted without waiting for the pnpm release-age cutoff.
+- New `@dldc` releases and the pinned TGP dependency can be adopted without waiting for the pnpm release-age cutoff.
 - Other packages remain subject to pnpm's default release-age protection.
 - Adding another dependency with required install scripts needs an explicit `allowBuilds` entry.

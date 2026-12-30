@@ -191,15 +191,15 @@ importers:
       '@dldc/stack':
         specifier: ^7.0.2
         version: 7.0.2
-      '@dldc/zenjson':
-        specifier: ^5.0.1
-        version: 5.0.1
       '@lezer/common':
         specifier: ^1.5.7
         version: 1.5.7
       '@lezer/javascript':
         specifier: ^1.5.8
         version: 1.5.8
+      typed-graph-protocol:
+        specifier: ^0.1.1
+        version: 0.1.1
       valibot:
         specifier: ^1.6.0
         version: 1.6.0(typescript@7.1.2)
@@ -288,10 +288,6 @@ packages:
 
   '@dldc/stack@7.0.2':
     resolution: {integrity: sha512-/5W9jAOvkHj9a6y2s+3JNoyuxdBfPyJA7NzzBdOY3wZ8Bc61RQ3+cy42ud7jSw+pkKxPVibEASY+lUE14elUNQ==}
-    engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
-
-  '@dldc/zenjson@5.0.1':
-    resolution: {integrity: sha512-fnM0N2eZV+qPncmp+SSFbem7FVDl4rn4B1K4YeaVQN7KSQE8x39O/Oy3jaBeSrX3B8jtRZA4bcj9bBBoJLmlgg==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
 
   '@esbuild/aix-ppc64@0.28.2':
@@ -1491,6 +1487,10 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
+  typed-graph-protocol@0.1.1:
+    resolution: {integrity: sha512-23vPKw3D2rpwiyTDSJy5Cow/RBN0EJcfAOUvRzreuzhtVPIAtk5Gb6D4UWen6vHqHgjDfD9M71rmIXo3Loeudg==}
+    engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
+
   typescript@5.6.1-rc:
     resolution: {integrity: sha512-E3b2+1zEFu84jB0YQi9BORDjz9+jGbwwy1Zi3G0LUNw7a7cePUrHMRNy8aPh53nXpkFGVHSxIZo5vKTfYaFiBQ==}
     engines: {node: '>=14.17'}
@@ -1657,10 +1657,6 @@ snapshots:
   '@dldc/erreur@7.1.3': {}
 
   '@dldc/stack@7.0.2':
-    dependencies:
-      '@dldc/erreur': 7.1.3
-
-  '@dldc/zenjson@5.0.1':
     dependencies:
       '@dldc/erreur': 7.1.3
 
@@ -2502,6 +2498,8 @@ snapshots:
       esbuild: 0.28.2
     optionalDependencies:
       fsevents: 2.3.3
+
+  typed-graph-protocol@0.1.1: {}
 
   typescript@5.6.1-rc: {}
 
