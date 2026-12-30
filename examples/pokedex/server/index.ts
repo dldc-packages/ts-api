@@ -1,5 +1,6 @@
-import { createServer, type Server } from "node:http";
-import { Writable } from "node:stream";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { createEngine, handleTgp } from "../../../src/index.ts";
 import { graph } from "./graph.ts";
@@ -11,9 +12,9 @@ const engine = createEngine({
   resolvers,
 });
 
-export function handler(request: Request): Promise<Response> {
-  return handleTgp(engine, request, { basePath: "/api" });
-}
+export const app = new Hono();
+
+app.all("*", (context) => handleTgp(engine, context.req.raw, { basePath: "/api" }));
 
 export interface TPokedexServer {
   server: Server;
@@ -22,38 +23,9 @@ export interface TPokedexServer {
 }
 
 export function startServer(port = 8000): TPokedexServer {
-  const server = createServer(async (req, res) => {
-    try {
-      const request = new Request(
-        new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`),
-        {
-          method: req.method,
-          headers: req.headers as HeadersInit,
-          body:
-            req.method === "GET" || req.method === "HEAD"
-              ? undefined
-              : (req as unknown as BodyInit),
-          duplex: "half",
-        } as RequestInit,
-      );
-      const response = await handler(request);
-      res.writeHead(response.status, Object.fromEntries(response.headers));
-      if (response.body) {
-        await response.body.pipeTo(Writable.toWeb(res));
-      } else {
-        res.end();
-      }
-    } catch (error) {
-      if (!res.headersSent) {
-        res.writeHead(500);
-      }
-      res.end(String(error));
-    }
-  });
-
-  server.listen(port, "127.0.0.1", () => {
-    console.log(`Pokedex API ready at http://localhost:${port}/api`);
-  });
+  const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, (info) => {
+    console.log(`Pokedex API ready at http://localhost:${info.port}/api`);
+  }) as Server;
 
   return {
     server,

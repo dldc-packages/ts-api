@@ -31,7 +31,7 @@ pokedex/
   schema.ts       shared Graph type — the API contract both sides use
   main.ts         entry point: boots server, runs client, shuts down
   server/
-    index.ts      engine + handleTgp route for /api
+    index.ts      Hono app + handleTgp route for /api
     graph.ts      parses schema with tgpBuiltins registered
     resolvers.ts  endpoint implementations
     database.ts   in-memory pokédex
@@ -84,8 +84,8 @@ instances) with plain-JSON errors.
 
 ### 3. Discovery and one route
 
-`server/index.ts` routes `/api` and `/api/*` to
-`handleTgp(engine, request, { basePath: "/api" })`. A bare `GET /api` (or
+`server/index.ts` mounts `handleTgp(engine, request, { basePath: "/api" })` in
+a Hono app served with `@hono/node-server`. A bare `GET /api` (or
 `/api/`) returns the TGP v1 discovery document with `"web"` codec and
 `"urlEncoded"` GET support by default. Error payloads are always plain JSON
 `{ message, code? }`, even when the web codec is active.
