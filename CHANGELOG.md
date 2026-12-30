@@ -12,7 +12,7 @@ and this project adheres to
 
 - **Unified on Typed Graph Protocol (TGP) v1.** The old transports, codecs,
   standard preset, client builder, and shared API duplicates are removed and
-  replaced by the published `typed-graph-protocol@^0.1.1` dependency.
+  replaced by the published `typed-graph-protocol@^0.2.0` dependency.
   `@dldc/zenjson` is removed. Package exports are now only `.`, `./core`, and
   `./core/filesystem`.
 - **Root API re-exports TGP and ts-api integration.** The browser-safe root
@@ -33,21 +33,27 @@ and this project adheres to
   parameters, comments, and builtin/ref params are preserved, and trees
   round-trip through TGP's `serializeApiTree`.
 - **Core builtins are Date-only; TGP builtins are explicit.** `tgpBuiltins`
-  provides validation-only builtins for `Date`, `BigInt`, `URL`, `RegExp`, and
-  the eight `Temporal.*` types. Register it with
-  `createBuiltins({ ...tgpBuiltins })` when those types are used.
+  provides builtins for `Date`, `BigInt`, `URL`, `RegExp`, and the eight
+  `Temporal.*` types. Their schemas accept runtime values and TGP web-encoded
+  forms (canonical Date/Temporal strings, `"123n"` BigInt strings, URL href
+  strings, `{ source, flags }` RegExp payloads) and parse encoded payloads
+  automatically. Register it with `createBuiltins({ ...tgpBuiltins })` when
+  those types are used.
 - **New TGP server and client.** `handleTgp(engine, request, options?)` and
   `createTgpDiscovery(engine, options?)` follow TGP v1: discovery on the base
   URL returns plain JSON `{ protocolVersion: 1, api, codec, getSupport }` with
   defaults `codec: "web"` and `getSupport: "urlEncoded"`; only `"web" | "json"`
   codecs and `"never" | "emptyOnly" | "urlEncoded"` GET modes are accepted.
   Queries and streams accept GET/POST, mutations are POST-only, GET arguments
-  use TGP AQF encoding, streams use SSE with `Accept: text/event-stream`, and
-  all non-SSE errors are plain JSON `{ message, code? }` (`400`, `404`, `405`,
-  `406`, `413` for `maxBodyBytes`, `414` for `maxUrlLength`, `500` for
-  resolver/encode failures). `basePath`, `extendsCtx`, `temporal`, `maxDepth`,
-  and `maxNodes` are supported, and extracted API/discovery data is cached per
-  engine/options.
+  use TGP AQF encoding (`args` plus optional `meta`) via `parseGetQuery`,
+  requests/responses/SSE items use unified `{ args, meta? }` / `{ data, meta? }`
+  envelopes, streams use SSE with `Accept: text/event-stream`, and all non-SSE
+  errors are plain JSON `{ message, code? }` (`400`, `404`, `405`, `406`, `413`
+  for `maxBodyBytes`, `414` for `maxUrlLength`, `500` for resolver/encode
+  failures). The `"web"` codec uses strict direct metadata and the `"json"`
+  codec emits no metadata and ignores incoming metadata. `basePath`,
+  `extendsCtx`, `temporal`, `maxDepth`, and `maxNodes` are supported, and
+  extracted API/discovery data is cached per engine/options.
 - **Core subpath cleanup.** `@dldc/ts-api/core` exports transport-free server
   internals, re-exports `@dldc/stack` and the TGP query builder, and no longer
   exports old shared/client/transport modules. Filesystem helpers moved to
@@ -61,7 +67,10 @@ and this project adheres to
 ### Added
 
 - `TGP_PROTOCOL_VERSION`, discovery types, TGP client functions, web codec
-  helpers, URL/AQF helpers, and `TransportError` re-exported from the root.
+  data/arguments helpers (`webCodecEncode`, `webCodecDecode`,
+  `webCodecEncodeArgs`, `webCodecDecodeArgs`), GET query helpers
+  (`stringifyGetQuery`, `parseGetQuery`), URL/AQF helpers, and `TransportError`
+  re-exported from the root for TGP 0.2.
 - `tgpBuiltins` validation preset and `handleTgp` / `createTgpDiscovery`
   TGP v1 server implementation with discovery, GET AQF/POST/SSE handling,
   codec limits, context extension, and plain-JSON error reporting.

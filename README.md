@@ -204,7 +204,9 @@ and calls `parse`.
 
 ### Builtins
 
-Builtins are validation-only; they carry no wire-format metadata.
+Builtins are validation-only; they carry no wire-format metadata. A custom
+builtin receives the runtime value (or the decoded web codec value when the
+payload carried metadata) and returns a valibot schema for that value.
 
 ```ts
 import * as v from "valibot";
@@ -222,10 +224,14 @@ const graph = parse(source, {
 `createBuiltins` merges over the default `Date` builtin. Add, override, or
 remove entries with `Name: null`.
 
-`tgpBuiltins` is the explicit TGP preset with validation for `Date`, `BigInt`,
-`URL`, `RegExp`, and the eight `Temporal.*` types (`Instant`,
-`ZonedDateTime`, `PlainDateTime`, `PlainDate`, `PlainTime`, `PlainYearMonth`,
-`PlainMonthDay`, `Duration`). It contains no endpoint marker types.
+`tgpBuiltins` is the explicit TGP preset for `Date`, `BigInt`, `URL`, `RegExp`,
+and the eight `Temporal.*` types (`Instant`, `ZonedDateTime`, `PlainDateTime`,
+`PlainDate`, `PlainTime`, `PlainYearMonth`, `PlainMonthDay`, `Duration`). Each
+builtin accepts both runtime values and their TGP web-encoded forms (canonical
+ISO `Date` strings, `BigInt` strings such as `"123n"`, URL href strings,
+`{ source, flags }` RegExp payloads, and canonical Temporal strings) and parses
+encoded payloads automatically into runtime values. It contains no endpoint
+marker types.
 
 ```ts
 import { createBuiltins, parse, tgpBuiltins } from "@dldc/ts-api";
@@ -305,10 +311,15 @@ the `@endpoint` type:
 - Stream requests require `Accept: text/event-stream` and return SSE `message`
   events; terminal failures are SSE `error` events.
 - Query and mutation responses are JSON.
-- GET arguments use TGP AQF encoding; absent or empty query means `[]`.
-  `emptyOnly` rejects query strings; `never` rejects GET on endpoints.
-- Request arguments are decoded with the active codec and must decode to an
-  array. Responses are codec-encoded.
+- GET arguments use TGP AQF encoding (`args=AQF(args)` plus optional
+  `meta=AQF(meta)`), parsed with TGP's `parseGetQuery`; absent or empty query
+  means `[]`. `emptyOnly` rejects query strings; `never` rejects GET on
+  endpoints.
+- Requests and responses use TGP's unified envelopes: `POST` bodies are
+  `{ args: [...], meta? }`; query/mutation responses and SSE `message` event
+  `data` are `{ data, meta? }`. The `"web"` codec uses strict direct metadata
+  and TGP's `webCodecEncodeArgs` / `webCodecDecodeArgs`; the `"json"` codec
+  emits no `meta` and ignores `meta` when present.
 
 `GET <basePath>` (with or without a trailing slash) returns plain JSON:
 
@@ -329,9 +340,9 @@ taken from `CodecErreur` or an `error.code` property when present.
 
 ## TGP client
 
-The root re-exports the complete `typed-graph-protocol` API, including
-`TGP_PROTOCOL_VERSION`, discovery types, web codec helpers, URL/AQF helpers,
-and the client functions:
+The root re-exports the complete `typed-graph-protocol@^0.2.0` API, including
+`TGP_PROTOCOL_VERSION`, discovery types, web codec data/arguments helpers, GET
+query helpers, URL/AQF helpers, and the client functions:
 
 - `query`, `queryToObject`, and query types
 - `getDiscovery`, `fetchDiscovery`, `parseDiscovery`

@@ -1,10 +1,94 @@
 import * as v from "valibot";
-import { getTemporalKind } from "typed-graph-protocol";
+import { getTemporalKind, type TTemporalNamespace } from "typed-graph-protocol";
 import { builtin, type TBuiltinConfig } from "./core/server/builtins.ts";
 
-function temporalBuiltin(kind: string): TBuiltinConfig<any> {
+const BIGINT_WIRE = /^(?:0|-?[1-9][0-9]*)n$/;
+
+type TTemporalKind =
+  | "Instant"
+  | "ZonedDateTime"
+  | "PlainDateTime"
+  | "PlainDate"
+  | "PlainTime"
+  | "PlainYearMonth"
+  | "PlainMonthDay"
+  | "Duration";
+
+const dateEncoded = v.pipe(
+  v.string(),
+  v.check((value) => {
+    const parsed = new Date(value);
+    return !Number.isNaN(parsed.getTime()) && parsed.toISOString() === value;
+  }),
+  v.transform((value) => new Date(value)),
+);
+
+const bigintEncoded = v.pipe(
+  v.string(),
+  v.check((value) => BIGINT_WIRE.test(value)),
+  v.transform((value) => BigInt(value.slice(0, -1))),
+);
+
+const urlEncoded = v.pipe(
+  v.string(),
+  v.check((value) => {
+    try {
+      new URL(value);
+      return true;
+    } catch {
+      return false;
+    }
+  }),
+  v.transform((value) => new URL(value)),
+);
+
+const regexpEncoded = v.pipe(
+  v.strictObject({
+    source: v.string(),
+    flags: v.string(),
+  }),
+  v.check(({ source, flags }) => {
+    try {
+      new RegExp(source, flags);
+      return true;
+    } catch {
+      return false;
+    }
+  }),
+  v.transform(({ source, flags }) => new RegExp(source, flags)),
+);
+
+function globalTemporal(): TTemporalNamespace | undefined {
+  const temporal = (globalThis as { Temporal?: unknown }).Temporal;
+  if (temporal === null || (typeof temporal !== "object" && typeof temporal !== "function")) {
+    return undefined;
+  }
+  return temporal as TTemporalNamespace;
+}
+
+function parseTemporal(kind: TTemporalKind, value: string): unknown {
+  const ctor = globalTemporal()?.[kind];
+  if (!ctor || typeof ctor.from !== "function") {
+    return undefined;
+  }
+  try {
+    const parsed = ctor.from(value);
+    const textual = (parsed as { toString?: () => string }).toString?.();
+    return textual === value ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function temporalBuiltin(kind: TTemporalKind): TBuiltinConfig<any> {
+  const runtime = v.custom<unknown>((value) => getTemporalKind(value) === kind);
+  const encoded = v.pipe(
+    v.string(),
+    v.check((value) => parseTemporal(kind, value) !== undefined),
+    v.transform((value) => parseTemporal(kind, value)),
+  );
   return builtin<any>({
-    getSchema: () => v.custom<unknown>((value) => getTemporalKind(value) === kind),
+    getSchema: () => v.union([runtime, encoded]),
   });
 }
 
@@ -25,16 +109,16 @@ export type TTgpBuiltins = {
 
 export const tgpBuiltins: TTgpBuiltins = {
   Date: builtin<Date>({
-    getSchema: () => v.date(),
+    getSchema: () => v.union([v.date(), dateEncoded]),
   }),
   BigInt: builtin<bigint>({
-    getSchema: () => v.bigint(),
+    getSchema: () => v.union([v.bigint(), bigintEncoded]),
   }),
   URL: builtin<URL>({
-    getSchema: () => v.instance(URL),
+    getSchema: () => v.union([v.instance(URL), urlEncoded]),
   }),
   RegExp: builtin<RegExp>({
-    getSchema: () => v.instance(RegExp),
+    getSchema: () => v.union([v.instance(RegExp), regexpEncoded]),
   }),
   "Temporal.Instant": temporalBuiltin("Instant"),
   "Temporal.ZonedDateTime": temporalBuiltin("ZonedDateTime"),

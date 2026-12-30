@@ -65,8 +65,8 @@ when needed) and POST; mutations are POST-only; streams use SSE with
 ### 2. Explicit TGP builtins
 
 Core `parseFromFile` only ships the default `Date` builtin. `server/graph.ts`
-registers the TGP builtins preset explicitly — the validation-only `Date`,
-`BigInt`, `URL`, `RegExp` and eight `Temporal.*` entries:
+registers the TGP builtins preset explicitly — `Date`, `BigInt`, `URL`,
+`RegExp` and eight `Temporal.*` entries:
 
 ```ts
 import { createBuiltins, tgpBuiltins } from "@dldc/ts-api";
@@ -77,10 +77,12 @@ export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
 });
 ```
 
-Builtins only validate. `handleTgp` uses the strict `"web"` codec by default,
-including the optional depth/node limits and Temporal namespace options, and
-rejects unsupported runtime values (for example `Map`, `Set` or class
-instances) with plain-JSON errors.
+Builtins accept both runtime values and their TGP web-encoded payloads,
+parsing encoded values automatically. `handleTgp` uses the strict `"web"` codec
+by default with unified `{ args, meta? }` request and `{ data, meta? }` response
+envelopes, including the optional depth/node limits and Temporal namespace
+options, and rejects unsupported runtime values (for example `Map`, `Set` or
+class instances) with plain-JSON errors.
 
 ### 3. Discovery and one route
 

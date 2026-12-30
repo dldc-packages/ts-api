@@ -19,10 +19,12 @@ import {
   handleTgp,
   parse,
   streamFn,
-  stringifyJsonURL,
+  stringifyGetQuery,
   tgpBuiltins,
   webCodecDecode,
+  webCodecDecodeArgs,
   webCodecEncode,
+  webCodecEncodeArgs,
   type TEngine,
   type TTgpHandleOptions,
 } from "@dldc/ts-api";
@@ -358,7 +360,7 @@ describe("tgp endpoint routing and payloads", () => {
     const args = [2, 3];
     const get = await handleTgp(
       engine,
-      new Request(`http://localhost/api/Graph.add?${stringifyJsonURL(webCodecEncode(args))}`, {
+      new Request(`http://localhost/api/Graph.add?${stringifyGetQuery(args)}`, {
         headers: { Accept: "application/json" },
       }),
       { basePath: "/api" },
@@ -372,7 +374,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.add", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(webCodecEncode(args)),
+        body: JSON.stringify(webCodecEncodeArgs(args)),
       }),
       { basePath: "/api" },
     );
@@ -411,7 +413,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(webCodecEncode([item])),
+        body: JSON.stringify(webCodecEncodeArgs([item])),
       }),
       { basePath: "/api", temporal: Temporal as any },
     );
@@ -456,10 +458,10 @@ describe("tgp endpoint routing and payloads", () => {
       const post = await fetch(`${base}/Graph.add`, {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify([4, 5]),
+        body: JSON.stringify({ args: [4, 5] }),
       });
       assertEquals(post.status, 200);
-      assertEquals(await post.json(), 9);
+      assertEquals(await post.json(), { data: 9 });
     } finally {
       await shutdown();
     }
@@ -479,7 +481,7 @@ describe("tgp endpoint routing and payloads", () => {
 
       const withQuery = await handleTgp(
         engine,
-        new Request(`http://localhost/api/Graph.add?${stringifyJsonURL(webCodecEncode([1, 2]))}`),
+        new Request(`http://localhost/api/Graph.add?${stringifyGetQuery([1, 2])}`),
         { basePath: "/api", getSupport: "emptyOnly" },
       );
       assertEquals(withQuery.status, 400);
@@ -585,7 +587,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.create", {
         method: "POST",
         headers: { Accept: "text/event-stream" },
-        body: JSON.stringify(webCodecEncode([richItem()])),
+        body: JSON.stringify(webCodecEncodeArgs([richItem()])),
       }),
       { basePath: "/api", temporal: Temporal as any },
     );
@@ -595,7 +597,7 @@ describe("tgp endpoint routing and payloads", () => {
   test("streams send SSE message events encoded with the active codec", async () => {
     const get = await handleTgp(
       engine,
-      new Request(`http://localhost/api/Graph.count?${stringifyJsonURL(webCodecEncode([3]))}`, {
+      new Request(`http://localhost/api/Graph.count?${stringifyGetQuery([3])}`, {
         headers: { Accept: "text/event-stream" },
       }),
       { basePath: "/api" },
@@ -618,7 +620,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.count", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
-        body: JSON.stringify(webCodecEncode([2])),
+        body: JSON.stringify(webCodecEncodeArgs([2])),
       }),
       { basePath: "/api" },
     );
@@ -632,7 +634,7 @@ describe("tgp endpoint routing and payloads", () => {
   test("stream argument failures and resolver failures are plain-JSON SSE error events", async () => {
     const invalidArgs = await handleTgp(
       engine,
-      new Request(`http://localhost/api/Graph.count?${stringifyJsonURL(webCodecEncode(["bad"]))}`, {
+      new Request(`http://localhost/api/Graph.count?${stringifyGetQuery(["bad"])}`, {
         headers: { Accept: "text/event-stream" },
       }),
       { basePath: "/api" },
@@ -678,7 +680,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ json: ["x"], meta: { v: 1, values: { "0": "bogus" } } }),
+        body: JSON.stringify({ args: ["x"], meta: { "0": "bogus" } }),
       }),
       { basePath: "/api" },
     );
@@ -690,7 +692,7 @@ describe("tgp endpoint routing and payloads", () => {
 
     const invalidArgs = await handleTgp(
       engine,
-      new Request(`http://localhost/api/Graph.add?${stringifyJsonURL(webCodecEncode([1]))}`),
+      new Request(`http://localhost/api/Graph.add?${stringifyGetQuery([1])}`),
       { basePath: "/api" },
     );
     assertEquals(invalidArgs.status, 400);
@@ -761,7 +763,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(webCodecEncode([richItem()])),
+        body: JSON.stringify(webCodecEncodeArgs([richItem()])),
       }),
       { basePath: "/api", maxBodyBytes: 10 },
     );
@@ -772,7 +774,7 @@ describe("tgp endpoint routing and payloads", () => {
 
     const tooLong = await handleTgp(
       engine,
-      new Request(`http://localhost/api/Graph.add?${stringifyJsonURL(webCodecEncode([1, 2]))}`),
+      new Request(`http://localhost/api/Graph.add?${stringifyGetQuery([1, 2])}`),
       { basePath: "/api", maxUrlLength: 10 },
     );
     assertEquals(tooLong.status, 414);
@@ -782,7 +784,7 @@ describe("tgp endpoint routing and payloads", () => {
 
     const streamTooLong = await handleTgp(
       engine,
-      new Request(`http://localhost/api/Graph.count?${stringifyJsonURL(webCodecEncode([2]))}`, {
+      new Request(`http://localhost/api/Graph.count?${stringifyGetQuery([2])}`, {
         headers: { Accept: "text/event-stream" },
       }),
       { basePath: "/api", maxUrlLength: 10 },
@@ -899,7 +901,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(webCodecEncode([deepItem(4)])),
+        body: JSON.stringify(webCodecEncodeArgs([deepItem(4)])),
       }),
       { basePath: "/api", maxDepth: 2 },
     );
@@ -911,7 +913,7 @@ describe("tgp endpoint routing and payloads", () => {
       new Request("http://localhost/api/Graph.create", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(webCodecEncode([{ a: 1, b: 2, c: 3 }])),
+        body: JSON.stringify(webCodecEncodeArgs([{ a: 1, b: 2, c: 3 }])),
       }),
       { basePath: "/api", maxNodes: 2 },
     );
@@ -1081,6 +1083,148 @@ describe("TGP client against handleTgp", () => {
 });
 
 test("web codec decode helper is used by server payloads", () => {
-  const encoded = webCodecEncode([1, 2]);
-  assertEquals(webCodecDecode(encoded), [1, 2]);
+  const encoded = webCodecEncodeArgs([1, 2]);
+  assertEquals(webCodecDecodeArgs(encoded), [1, 2]);
+  const result = webCodecEncode(5);
+  assertEquals(webCodecDecode(result), 5);
+});
+
+describe("TGP 0.2 envelopes and GET metadata", () => {
+  test("GET query with web metadata decodes rich args and returns a data envelope", async () => {
+    const item = richItem();
+    const encoded = webCodecEncodeArgs([item]);
+    const query = stringifyGetQuery(encoded.args, encoded.meta);
+    const response = await handleTgp(
+      engine,
+      new Request(`http://localhost/api/Graph.echo?${query}`, {
+        headers: { Accept: "application/json" },
+      }),
+      { basePath: "/api", temporal: Temporal as any },
+    );
+    assertEquals(response.status, 200);
+    assertEquals(await response.json(), webCodecEncode(item, { temporal: Temporal as any }));
+  });
+
+  test("GET query parsing is strict and json codec ignores meta", async () => {
+    const jsonEngine = await startServer(engine, {
+      basePath: "/api",
+      codec: "json",
+      getSupport: "urlEncoded",
+    });
+    try {
+      const ignored = await fetch(`${jsonEngine.base}/Graph.add?args=2,3&meta=!!!`, {
+        headers: { Accept: "application/json" },
+      });
+      assertEquals(ignored.status, 200);
+      assertEquals(await ignored.json(), { data: 5 });
+    } finally {
+      await jsonEngine.shutdown();
+    }
+
+    for (const search of [
+      "meta=date&args=1,2",
+      "args=1&args=2",
+      "args=1,2&meta=date&meta=date",
+      "args=1,2&unknown=3",
+      "args=(1",
+    ]) {
+      const response = await handleTgp(
+        engine,
+        new Request(`http://localhost/api/Graph.add?${search}`, {
+          headers: { Accept: "application/json" },
+        }),
+        { basePath: "/api" },
+      );
+      assertEquals(response.status, 400, search);
+    }
+
+    const malformedWebMeta = await handleTgp(
+      engine,
+      new Request("http://localhost/api/Graph.add?args=1,2&meta=date", {
+        headers: { Accept: "application/json" },
+      }),
+      { basePath: "/api" },
+    );
+    assertEquals(malformedWebMeta.status, 400);
+
+    const badStreamQuery = await handleTgp(
+      engine,
+      new Request("http://localhost/api/Graph.count?args=1&args=2", {
+        headers: { Accept: "text/event-stream" },
+      }),
+      { basePath: "/api" },
+    );
+    assertEquals(badStreamQuery.status, 200);
+    const badEvents = sseEvents(await badStreamQuery.text());
+    assertEquals(badEvents.length, 1);
+    assertEquals(badEvents[0].event, "error");
+  });
+
+  test("POST and responses use unified args and data envelopes", async () => {
+    const webResponse = await handleTgp(
+      engine,
+      new Request("http://localhost/api/Graph.add", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(webCodecEncodeArgs([2, 3])),
+      }),
+      { basePath: "/api" },
+    );
+    assertEquals(webResponse.status, 200);
+    assertEquals(await webResponse.json(), { data: 5 });
+
+    for (const body of [
+      [2, 3],
+      { data: [2, 3] },
+      { args: [2, 3], extra: true },
+      { args: [2, 3], meta: { "0": "bogus" } },
+    ]) {
+      const response = await handleTgp(
+        engine,
+        new Request("http://localhost/api/Graph.add", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        }),
+        { basePath: "/api" },
+      );
+      assertEquals(response.status, 400);
+    }
+
+    const { base, shutdown } = await startServer(engine, {
+      basePath: "/api",
+      codec: "json",
+      getSupport: "urlEncoded",
+    });
+    try {
+      const withMeta = await fetch(`${base}/Graph.add`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Accept: "application/json" },
+        body: JSON.stringify({ args: [2, 3], meta: { malformed: true } }),
+      });
+      assertEquals(withMeta.status, 200);
+      assertEquals(await withMeta.json(), { data: 5 });
+
+      for (const body of [[2, 3], { data: [2, 3] }, { args: [2, 3], extra: true }]) {
+        const rejected = await fetch(`${base}/Graph.add`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Accept: "application/json" },
+          body: JSON.stringify(body),
+        });
+        assertEquals(rejected.status, 400);
+      }
+
+      const stream = await fetch(`${base}/Graph.count?args=2`, {
+        headers: { Accept: "text/event-stream" },
+      });
+      assertEquals(stream.status, 200);
+      const events = sseEvents(await stream.text());
+      assertEquals(
+        events.map((event) => event.data),
+        [{ data: 1 }, { data: 2 }],
+      );
+    } finally {
+      await shutdown();
+    }
+  });
 });

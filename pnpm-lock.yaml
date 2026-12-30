@@ -198,8 +198,8 @@ importers:
         specifier: ^1.5.8
         version: 1.5.8
       typed-graph-protocol:
-        specifier: ^0.1.1
-        version: 0.1.1
+        specifier: ^0.2.0
+        version: 0.2.0
       valibot:
         specifier: ^1.6.0
         version: 1.6.0(typescript@7.1.2)
@@ -1503,8 +1503,8 @@ packages:
     engines: {node: '>=18.0.0'}
     hasBin: true
 
-  typed-graph-protocol@0.1.1:
-    resolution: {integrity: sha512-23vPKw3D2rpwiyTDSJy5Cow/RBN0EJcfAOUvRzreuzhtVPIAtk5Gb6D4UWen6vHqHgjDfD9M71rmIXo3Loeudg==}
+  typed-graph-protocol@0.2.0:
+    resolution: {integrity: sha512-Yz7q341eerzt1edlkoNTm9kHPPwku5rw7Wl63SqZqXwVnMlNxwJh5EZgrhIcmJtTl4N4oQw9MOyuBy2Bq6Y/fA==}
     engines: {node: ^22.18.0 || ^24.11.0 || >=26.0.0}
 
   typescript@5.6.1-rc:
@@ -2521,7 +2521,7 @@ snapshots:
     optionalDependencies:
       fsevents: 2.3.3
 
-  typed-graph-protocol@0.1.1: {}
+  typed-graph-protocol@0.2.0: {}
 
   typescript@5.6.1-rc: {}
 

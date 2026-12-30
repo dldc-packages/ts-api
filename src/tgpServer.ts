@@ -1,15 +1,17 @@
 import {
   CodecErreur,
   TGP_PROTOCOL_VERSION,
+  createCodecError,
   decodePath,
-  parseJsonURL,
-  webCodecDecode,
+  parseGetQuery,
+  webCodecDecodeArgs,
   webCodecEncode,
   type ApiTree,
   type TGPCodecName,
   type TGPDiscovery,
   type TGPGetMode,
   type TTemporalNamespace,
+  type TWebCodecOptions,
 } from "typed-graph-protocol";
 import type { TExtendsContext, TEngine } from "./core/server/engine.ts";
 import { GraphClientErreur } from "./core/server/erreur.ts";
@@ -36,8 +38,10 @@ const DEFAULT_MAX_URL_LENGTH = 8192;
 const TGP_NAME = /^[A-Za-z0-9_~-]+$/;
 
 interface TResolvedCodec {
-  encode(value: unknown): unknown;
-  decode(value: unknown): unknown;
+  name: TGPCodecName;
+  encodeData(value: unknown): unknown;
+  decodeArgs(envelope: unknown): unknown[];
+  decodeGetQuery(query: string): unknown[];
 }
 
 interface TEngineCache {
@@ -136,21 +140,65 @@ export function createTgpDiscovery(
   return getCachedDiscovery(engine, codec, getSupport);
 }
 
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  if (value === null || typeof value !== "object") {
+    return false;
+  }
+  if (Object.prototype.toString.call(value) !== "[object Object]") {
+    return false;
+  }
+  const proto = Object.getPrototypeOf(value);
+  return proto === null || Object.getPrototypeOf(proto) === null;
+}
+
+function hasOwn(object: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(object, key);
+}
+
+function invalidJsonEnvelope(reason: string): never {
+  throw createCodecError(`Invalid JSON endpoint envelope: ${reason}`, { code: "InvalidResult" });
+}
+
+function decodeJsonArgs(envelope: unknown): unknown[] {
+  if (!isPlainObject(envelope) || !hasOwn(envelope, "args")) {
+    return invalidJsonEnvelope("expected an object with an args property");
+  }
+  const keys = hasOwn(envelope, "meta") ? ["args", "meta"] : ["args"];
+  const actualKeys = Object.keys(envelope);
+  if (actualKeys.length !== keys.length || !keys.every((key) => hasOwn(envelope, key))) {
+    return invalidJsonEnvelope("envelope must contain only args and optional meta");
+  }
+  if (!Array.isArray(envelope.args)) {
+    return invalidJsonEnvelope("args must be an array");
+  }
+  return envelope.args;
+}
+
 function resolveCodec(name: TGPCodecName, options: TTgpHandleOptions): TResolvedCodec {
   if (name === "json") {
     return {
-      encode: (value) => value,
-      decode: (value) => value,
+      name,
+      encodeData: (value) => ({ data: value }),
+      decodeArgs: decodeJsonArgs,
+      decodeGetQuery: (query) => parseGetQuery(query, { codec: "json" }).args,
     };
   }
-  const webOptions = {
+  const webOptions: TWebCodecOptions = {
     temporal: options.temporal,
     maxDepth: options.maxDepth,
     maxNodes: options.maxNodes,
   };
+  function decodeGetQuery(query: string): unknown[] {
+    const parsed = parseGetQuery(query, { codec: "web" });
+    const envelope =
+      parsed.meta === undefined ? { args: parsed.args } : { args: parsed.args, meta: parsed.meta };
+    return webCodecDecodeArgs(envelope, webOptions);
+  }
   return {
-    encode: (value) => webCodecEncode(value, webOptions),
-    decode: (value) => webCodecDecode(value, webOptions),
+    name,
+    encodeData: (value) => webCodecEncode(value, webOptions),
+    decodeArgs: (envelope) => webCodecDecodeArgs(envelope, webOptions),
+    decodeGetQuery,
   };
 }
 
@@ -326,19 +374,6 @@ async function readBodyText(request: Request, maxBodyBytes: number): Promise<str
   return new TextDecoder().decode(merged);
 }
 
-function decodeArgs(codec: TResolvedCodec, value: unknown, source: "get" | "post"): unknown[] {
-  const decoded = codec.decode(value);
-  if (!Array.isArray(decoded)) {
-    throw new TServerError(
-      400,
-      source === "get"
-        ? "Query args in the URL must be an array"
-        : "Request body must be a JSON array of args",
-    );
-  }
-  return decoded;
-}
-
 function readGetArgs(url: URL, getSupport: TGPGetMode, codec: TResolvedCodec): unknown[] {
   const search = url.search;
   if (getSupport === "emptyOnly") {
@@ -354,11 +389,7 @@ function readGetArgs(url: URL, getSupport: TGPGetMode, codec: TResolvedCodec): u
   if (getSupport === "never") {
     throw new TServerError(405, "GET requests are not supported by this API", "MethodNotAllowed");
   }
-  if (search === "" || search === "?") {
-    return [];
-  }
-  const parsed = parseJsonURL(search);
-  return decodeArgs(codec, parsed, "get");
+  return codec.decodeGetQuery(search);
 }
 
 async function readPostArgs(
@@ -373,7 +404,7 @@ async function readPostArgs(
   } catch {
     throw new TServerError(400, "Invalid JSON body", "InvalidJson");
   }
-  return decodeArgs(codec, parsed, "post");
+  return codec.decodeArgs(parsed);
 }
 
 const encoder = new TextEncoder();
@@ -404,7 +435,7 @@ function createSseResponse(iterable: AsyncIterable<unknown>, codec: TResolvedCod
       try {
         for await (const value of iterable) {
           try {
-            const encoded = codec.encode(value);
+            const encoded = codec.encodeData(value);
             const data = JSON.stringify(encoded) ?? "null";
             controller.enqueue(encodeSseEvent("message", data));
           } catch (error) {
@@ -442,7 +473,7 @@ async function jsonEndpointResponse(
 ): Promise<Response> {
   try {
     const result = await engine.run(query, options.extendsCtx);
-    const encoded = codec.encode(result);
+    const encoded = codec.encodeData(result);
     const text = JSON.stringify(encoded) ?? "null";
     return new Response(text, {
       status: 200,

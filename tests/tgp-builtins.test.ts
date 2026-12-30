@@ -171,7 +171,7 @@ test("tgpBuiltins: validation enforces each builtin runtime type", async () => {
   for (const [path, invalid] of [
     ["date", "2024-01-15"],
     ["big", 1],
-    ["url", "https://example.com/"],
+    ["url", "not a url"],
     ["re", "ab+c"],
     ["plainDate", Temporal.PlainDateTime.from("2024-01-15T12:00:00")],
   ] as const) {
@@ -179,6 +179,91 @@ test("tgpBuiltins: validation enforces each builtin runtime type", async () => {
       echo.run({ path: ["Graph", path], args: [invalid as never] }),
     );
     assertEquals((err as Error).message, `Invalid arguments passed to root.Graph.${path}`);
+  }
+});
+
+test("tgpBuiltins: web-encoded values parse to runtime values and invalid wire payloads are rejected", async () => {
+  const originalTemporal = Object.getOwnPropertyDescriptor(globalThis, "Temporal");
+  try {
+    Object.defineProperty(globalThis, "Temporal", {
+      value: Temporal,
+      configurable: true,
+      writable: true,
+    });
+    const graph = parse<{ Graph: BuiltinRuntimeGraph }>(
+      `
+      export interface Graph {
+        date: (value: Date) => Date;
+        big: (value: BigInt) => BigInt;
+        url: (value: URL) => URL;
+        re: (value: RegExp) => RegExp;
+        plainDate: (value: Temporal.PlainDate) => Temporal.PlainDate;
+      }
+      `,
+      { builtins: createBuiltins({ ...tgpBuiltins }) },
+    );
+    const echo = createEngine({
+      graph,
+      entries: ["Graph"],
+      resolvers: [
+        fn(graph.Graph.date, (_ctx, [value]) => value),
+        fn(graph.Graph.big, (_ctx, [value]) => value),
+        fn(graph.Graph.url, (_ctx, [value]) => value),
+        fn(graph.Graph.re, (_ctx, [value]) => value),
+        fn(graph.Graph.plainDate, (_ctx, [value]) => value),
+      ],
+    });
+
+    const date = (await echo.run({
+      path: ["Graph", "date"],
+      args: ["2024-01-15T00:00:00.000Z"],
+    })) as Date;
+    assertEquals(date instanceof Date, true);
+    assertEquals(date.toISOString(), "2024-01-15T00:00:00.000Z");
+    assertEquals(await echo.run({ path: ["Graph", "big"], args: ["12345n"] }), 12345n);
+    assertEquals(await echo.run({ path: ["Graph", "big"], args: ["-4n"] }), -4n);
+    const url = (await echo.run({
+      path: ["Graph", "url"],
+      args: ["https://example.com/"],
+    })) as URL;
+    assertEquals(url instanceof URL, true);
+    assertEquals(url.href, "https://example.com/");
+    const re = (await echo.run({
+      path: ["Graph", "re"],
+      args: [{ source: "ab+c", flags: "gi" }],
+    })) as RegExp;
+    assertEquals(re instanceof RegExp, true);
+    assertEquals(re.source, "ab+c");
+    assertEquals(re.flags, "gi");
+    const plainDate = (await echo.run({
+      path: ["Graph", "plainDate"],
+      args: ["2024-01-15"],
+    })) as Temporal.PlainDate;
+    assertEquals(plainDate instanceof Temporal.PlainDate, true);
+    assertEquals(plainDate.equals(Temporal.PlainDate.from("2024-01-15")), true);
+
+    for (const [path, invalid] of [
+      ["date", "2024-01-15"],
+      ["big", "01n"],
+      ["big", "123"],
+      ["big", "-0n"],
+      ["url", "not a url"],
+      ["re", { source: "a", flags: "gg" }],
+      ["re", { source: "a", flags: "g", extra: true }],
+      ["plainDate", "2024-01-15T12:00:00"],
+      ["plainDate", "2024-1-5"],
+    ] as const) {
+      const err = await assertRejects(() =>
+        echo.run({ path: ["Graph", path], args: [invalid as never] }),
+      );
+      assertEquals((err as Error).message, `Invalid arguments passed to root.Graph.${path}`);
+    }
+  } finally {
+    if (originalTemporal) {
+      Object.defineProperty(globalThis, "Temporal", originalTemporal);
+    } else {
+      delete (globalThis as { Temporal?: unknown }).Temporal;
+    }
   }
 });
 

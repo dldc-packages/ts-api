@@ -29,7 +29,7 @@ test("package: exports only root, core and core/filesystem", () => {
 
 test("package: dependencies use typed-graph-protocol instead of zenjson", () => {
   assertEquals("typed-graph-protocol" in pkg.dependencies, true);
-  assertEquals(pkg.dependencies["typed-graph-protocol"], "^0.1.1");
+  assertEquals(pkg.dependencies["typed-graph-protocol"], "^0.2.0");
   assertEquals("@dldc/zenjson" in pkg.dependencies, false);
   assertEquals(Object.keys(pkg.dependencies).sort(), [
     "@dldc/erreur",
@@ -55,10 +55,14 @@ test("root: re-exports the complete TGP root API and the ts-api integration", ()
     "TransportError",
     "webCodecEncode",
     "webCodecDecode",
+    "webCodecEncodeArgs",
+    "webCodecDecodeArgs",
     "CodecErreur",
     "createCodecError",
     "parseJsonURL",
     "stringifyJsonURL",
+    "stringifyGetQuery",
+    "parseGetQuery",
     "tryBuildGetUrl",
     "buildEndpointUrl",
     "decodePath",
