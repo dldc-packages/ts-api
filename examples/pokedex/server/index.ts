@@ -14,7 +14,7 @@ const engine = createEngine({
 
 export const app = new Hono();
 
-app.all("*", (context) => handleTgp(engine, context.req.raw, { basePath: "/api" }));
+app.all("/api/*", (context) => handleTgp(engine, context.req.raw, { basePath: "/api" }));
 
 export interface TPokedexServer {
   server: Server;
