@@ -1,6 +1,5 @@
 .DS_Store
 
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -18,7 +17,6 @@ jspm_packages/
 
 dist
 
-# Vitest artifacts
 .vitest/
 *.tgz
 

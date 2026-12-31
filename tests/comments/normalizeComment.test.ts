@@ -10,10 +10,6 @@ function line(...contents: string[]): TCommentSource {
   return { type: "LineComment", content: contents };
 }
 
-// ---------------------------------------------------------------------------
-// Block comments: delimiters, decorator stars, line endings, whitespace
-// ---------------------------------------------------------------------------
-
 test("comment: block single-line JSDoc", () => {
   assertEquals(normalizeComment(block("/** hello */")), "hello");
 });
@@ -85,13 +81,8 @@ test("comment: block interior trailing whitespace is preserved", () => {
 });
 
 test("comment: block with summary on the opening line", () => {
-  // Non-uniform layout: neither the star layout nor the plain layout applies
-  // cleanly. The decorator line is not a star-layout line, and alignment is
-  // dedented; content is kept otherwise.
   assertEquals(normalizeComment(block("/** summary\n * more\n */")), "summary\n* more");
 });
-
-// Plain layout (no decorator stars): continuation indentation is alignment
 
 test("comment: plain block continuation indentation is collapsed", () => {
   assertEquals(
@@ -126,10 +117,6 @@ test("comment: block empty", () => {
 test("comment: block fully empty content", () => {
   assertEquals(normalizeComment(block("")), "");
 });
-
-// ---------------------------------------------------------------------------
-// Line comments: delimiter, runs, indentation, trailing whitespace
-// ---------------------------------------------------------------------------
 
 test("comment: line single", () => {
   assertEquals(normalizeComment(line("// hello")), "hello");

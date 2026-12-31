@@ -1,14 +1,14 @@
-# Pokedex — web transport + superjson
+# Pokedex — TGP v1 example
 
-A complete ts-api example using the **web transport** (queries + mutations +
-Server-Sent Events streams behind a single HTTP endpoint) combined with the
-**superjson** codec, so `Date` values survive the wire in both directions. The
-server and the client are split into separate folders.
+A complete ts-api example using the Typed Graph Protocol (TGP) v1 integration:
+`handleTgp` serves plain-JSON discovery alongside queries, mutations and
+Server-Sent Events streams behind one HTTP base path, while the default strict
+`"web"` codec makes `Date` values survive serialization in both directions.
 
 ## Run it
 
-Boot the server on `http://localhost:8000/api`, run the client against it, then
-stop:
+Boot the server on `http://localhost:8000/api`, fetch discovery and run the
+client against it, then stop:
 
 ```sh
 pnpm example:pokedex
@@ -20,126 +20,91 @@ Or start just the server (keep it running):
 pnpm example:pokedex:server
 ```
 
+With the server running, `GET http://localhost:8000/api` returns the TGP v1
+discovery document (`protocolVersion`, `api`, `codec`, `getSupport`).
+
 ## Folder layout
 
 ```
 pokedex/
-  README.md     this file
-  schema.ts     shared: the Graph type — the API contract both sides type-check against
-  codec.ts      shared: the superjson codec, passed to the server AND the client
-  main.ts       entry point: boots the server, runs the client, shuts down
-  server/       server-side code
-    index.ts    engine + a single `handleWeb` route for /api/*
-    graph.ts    parses the schema with the web builtins registered
-    resolvers.ts  the endpoint implementations
-    database.ts   a tiny in-memory pokédex
-  client/       client-side code
-    api.ts      `createClient(baseUrl)` returning `execQuery` / `execMutation` / `execStream` bound to a server (codec injected)
-    index.ts    the demo, calling those wrappers
+  README.md       this file
+  schema.ts       shared Graph type — the API contract both sides use
+  main.ts         entry point: boots server, runs client, shuts down
+  server/
+    index.ts      Hono app + handleTgp route for /api
+    graph.ts      parses schema with tgpBuiltins registered
+    resolvers.ts  endpoint implementations
+    database.ts   in-memory pokédex
+  client/
+    api.ts        createClient(baseUrl) wrapping TGP client functions
+    index.ts      demo calling typed api.Graph.pokedex.* endpoints
 ```
 
 ## What it demonstrates
 
-### 1. The schema wraps every endpoint in a transport kind
+### 1. Endpoint tags and plain return types
 
-The web transport is **opinionated**: your schema declares how each endpoint is
-served by wrapping it in one of three marker types:
-
-- `QueryResult<T>` — served as **GET** (a POST is used when the args make the
-  URL too long).
-- `MutationResult<T>` — served as **POST**.
-- `StreamResult<T>` — served as **Server-Sent Events** (POST +
-  `Accept:
-  text/event-stream`).
+TGP endpoint kinds are declared with JSDoc `@endpoint` tags instead of marker
+types; each function maps directly to its result or streamed item type:
 
 ```ts
 export interface PokedexNamespace {
-  list: (params?: ListPokemonParams) => QueryResult<Pokemon[]>;
-  byId: (id: string) => QueryResult<Pokemon | null>;
-  catch: (name: string, shiny?: boolean) => MutationResult<Pokemon>;
-  release: (id: string) => MutationResult<Pokemon | null>;
-  search: (name: string) => StreamResult<Pokemon>;
+  /** @endpoint query */
+  list: (params?: ListPokemonParams) => Pokemon[];
+  /** @endpoint mutation */
+  catch: (name: string, shiny?: boolean) => Pokemon;
+  /** @endpoint stream */
+  search: (name: string) => Pokemon;
 }
 ```
 
-### 2. Parsing registers the web builtins
+Queries and streams allow GET with AQF-encoded arguments (falling back to POST
+when needed) and POST; mutations are POST-only; streams use SSE with
+`Accept: text/event-stream`.
 
-`schema.ts` also uses the `Date` builtin. Registering the web builtins keeps
-them, because `createBuiltins` merges with the default ones:
+### 2. Explicit TGP builtins
+
+Core `parseFromFile` only ships the default `Date` builtin. `server/graph.ts`
+registers the TGP builtins preset explicitly — `Date`, `BigInt`, `URL`,
+`RegExp` and eight `Temporal.*` entries:
 
 ```ts
+import { createBuiltins, tgpBuiltins } from "@dldc/ts-api";
+import { parseFromFile } from "@dldc/ts-api/core/filesystem";
+
 export const graph = parseFromFile<{ Graph: Graph }>(SCHEMA_PATH, {
-  builtins: createBuiltins({ ...webBuiltins }),
+  builtins: createBuiltins({ ...tgpBuiltins }),
 });
 ```
 
-### 3. The same superjson codec goes on both sides
+Builtins accept both runtime values and their TGP web-encoded payloads,
+parsing encoded values automatically. `handleTgp` uses the strict `"web"` codec
+by default with unified `{ args, meta? }` request and `{ data, meta? }` response
+envelopes, including the optional depth/node limits and Temporal namespace
+options, and rejects unsupported runtime values (for example `Map`, `Set` or
+class instances) with plain-JSON errors.
 
-The transport always sends JSON on the wire; the codec bridges a value and the
-JSON-compatible object it is serialized as. Superjson turns a `Date` into a
-`{ json, meta }` object, so `caughtAt: Date` comes back as a real `Date`.
-Because it is applied to args, results _and_ streamed values, the **same** codec
-must be passed to `handleWeb` (server) and to `execQuery` / `execMutation` /
-`execStream` (client):
+### 3. Discovery and one route
 
-```ts
-export const codec: TWebCodec = {
-  encode: (value) => SuperJSON.serialize(value),
-  decode: (value) => SuperJSON.deserialize(value),
-};
-```
+`server/index.ts` mounts `handleTgp(engine, request, { basePath: "/api" })` in
+a Hono app served with `@hono/node-server`. A bare `GET /api` (or
+`/api/`) returns the TGP v1 discovery document with `"web"` codec and
+`"urlEncoded"` GET support by default. Error payloads are always plain JSON
+`{ message, code? }`, even when the web codec is active.
 
-### 4. One route serves everything
+### 4. TGP client
 
-`server/index.ts` routes `/api/*` to `handleWeb`; it picks the behaviour from
-the request (JsonURL query string for GET, JSON body for POST,
-`Accept:
-text/event-stream` for streams) and `codec.decode`s the args either
-way:
+`client/api.ts` fetches discovery with `getDiscovery`, resolves the advertised
+codec and `getSupport` mode, builds endpoint paths with TGP's `query` /
+`queryToObject` builder, and calls `execQuery` / `execMutation` / `execStream`.
+The demo logs the discovered metadata and calls each endpoint:
 
 ```ts
-export async function handler(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) {
-    return new Response("Not found", { status: 404 });
-  }
-  return await handleWeb(engine, request, { basePath: "/api", codec });
+const api = createClient(baseUrl);
+const discovery = await api.getDiscovery();
+const dex = await api.Graph.pokedex.list();
+const pikachu = await api.Graph.pokedex.catch("Pikachu");
+for await (const p of api.Graph.pokedex.search("")) {
+  console.log(p.name, p.caughtAt instanceof Date);
 }
 ```
-
-The server also **enforces** the declared kind instead of trusting the request:
-for example a GET sent to a `MutationResult` endpoint is rejected with `405`,
-and a stream requested without the SSE `Accept` header with `406`.
-
-### 5. The client picks one function per kind
-
-`client/api.ts` exposes `createClient(baseUrl)`, which returns the three `exec`
-functions **bound to that server** (with the superjson codec injected), so
-callers only pass the query — plus optional fetch options. `client/index.ts`
-builds `const api = createClient(baseUrl)` and then calls `api.execQuery` for
-queries, `api.execMutation` for mutations and `for await`s over `api.execStream`
-for streams — no repeated `baseUrl` / `codec` arguments, and always the same
-codec as the server.
-
-### 6. A note on resolvers
-
-The web transport's `QueryResult` / `MutationResult` / `StreamResult` are
-_phantom_ types — they only exist at the type level. Resolvers therefore use the
-typed helpers `queryResolver` / `mutationResolver` / `streamResolver` (from
-`@dldc/ts-api/transports/web/resolvers`) instead of `fn`: they're `fn`
-underneath, with the phantom wrapper unwrapped and the typed args passed as the
-second argument:
-
-```ts
-const catchResolver = mutationResolver(
-  graph.Graph.pokedex.catch,
-  (_ctx, [name, shiny = false]) => {
-    return toPokemon(db.catchPokemon(name, shiny));
-  },
-);
-```
-
-`StreamResult` endpoints return an async generator, and each yielded value is
-streamed to the client as an SSE message. Each helper is also typed to a single
-endpoint kind, so handing a `MutationResult` to `queryResolver` is a compile
-error rather than a silent mis-wiring.

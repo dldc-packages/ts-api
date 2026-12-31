@@ -8,9 +8,6 @@ export interface DbPokemon {
   shiny: boolean;
 }
 
-/**
- * A handful of species that can be caught.
- */
 const SPECIES: Record<string, PokemonType[]> = {
   Pikachu: ["electric"],
   Charmander: ["fire"],

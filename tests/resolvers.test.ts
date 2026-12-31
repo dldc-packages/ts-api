@@ -1,8 +1,8 @@
 import { test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject } from "../src/client/mod.ts";
-import { createEngine, fn, parse, resolver } from "../src/server/mod.ts";
+import { query, queryToObject } from "../src/core/mod.ts";
+import { createEngine, fn, parse, resolver } from "../src/core/mod.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";
 import { loadSchema } from "./utils/loadSchema.ts";
 

@@ -1,15 +1,6 @@
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { type AddressInfo } from "node:net";
 
-/**
- * A minimal Node.js stand-in for `Deno.serve({ port: 0 }, handler)`.
- *
- * The transport tests used the Web-standard `Deno.serve` API (a
- * `(Request) => Response` handler bound to an ephemeral port). This helper
- * adapts the Node `http` server to the same Web-standard handler shape so the
- * tests keep exercising the transports over a real socket, with the same
- * `{ port, shutdown }` surface.
- */
 export interface TTestServer {
   port: number;
   baseUrl: string;

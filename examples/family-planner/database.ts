@@ -22,7 +22,6 @@ export function createMember(name: string): DbMember {
 }
 
 export function createEvent(title: string, day: Weekday, memberId: string): DbEvent {
-  // Check if member exists
   if (!members.has(memberId)) {
     throw new Error(`Member with id ${memberId} does not exist`);
   }

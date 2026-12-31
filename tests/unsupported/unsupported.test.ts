@@ -2,8 +2,8 @@ import { test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import { query, queryToObject } from "../../src/client/mod.ts";
-import { builtin, createBuiltins, createEngine, fn, parse } from "../../src/server/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
+import { builtin, createBuiltins, createEngine, fn, parse } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Graph as ImportedDataGraph } from "./imported-data.ts";
 import type { Graph as ImportedNamespaceGraph } from "./imported-namespace.ts";
@@ -13,7 +13,6 @@ import type { Graph as MappedGraph } from "./mapped.ts";
 
 const client = query<{ Graph: ImportedDataGraph }>();
 
-// Opaque builtins for the imported types (they are data, validated via schema).
 const opaque = <T>() => builtin<T>({ getSchema: () => v.unknown() });
 
 const importedBuiltins = createBuiltins({
@@ -22,9 +21,6 @@ const importedBuiltins = createBuiltins({
   UsersNamespace: opaque<UsersNamespace>(),
 });
 
-/**
- * Calls `fn` and returns the thrown error, or throws if nothing is thrown.
- */
 function expectThrow(fn: () => unknown): Error {
   try {
     fn();
@@ -91,11 +87,9 @@ test("imported types used as data are allowed", async () => {
     ],
   });
 
-  // Input: imported `Token` flows through the endpoint.
   const echoReq = queryToObject(client.Graph.echo("hello"));
   assertEquals(await engine.run(echoReq), "hello");
 
-  // Output: `User` (containing imported data fields) is returned.
   const getReq = queryToObject(client.Graph.get());
   assertEquals(await engine.run(getReq), {
     settings: { theme: "dark" },

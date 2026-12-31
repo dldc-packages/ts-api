@@ -1,17 +1,8 @@
-/**
- * The pokedex server.
- *
- * It builds the engine (see `graph.ts`, `resolvers.ts`, `database.ts`) and
- * serves the web transport over HTTP: a single `handleWeb` route for `/api/*`
- * handles GET queries, POST mutations and SSE streams. Every value is
- * encoded/decoded with the superjson `codec` (see `../codec.ts`).
- */
-import { createServer, type Server } from "node:http";
-import { type AddressInfo } from "node:net";
+import { serve } from "@hono/node-server";
+import { Hono } from "hono";
+import type { Server } from "node:http";
 import { pathToFileURL } from "node:url";
-import { createEngine } from "../../../src/server/mod.ts";
-import { handleWeb } from "../../../src/transports/web/server.ts";
-import { codec } from "../codec.ts";
+import { createEngine, handleTgp } from "../../../src/index.ts";
 import { graph } from "./graph.ts";
 import { resolvers } from "./resolvers.ts";
 
@@ -21,22 +12,9 @@ const engine = createEngine({
   resolvers,
 });
 
-/**
- * Handle any request targeting `/api/*`. `handleWeb` picks the right behaviour
- * from the request: the endpoint path travels in the URL, the args come from
- * the JsonURL query string (GET) or the JSON body (POST), and streams are
- * selected by `Accept: text/event-stream` — all `codec.decode`'d first.
- */
-export async function handler(request: Request): Promise<Response> {
-  const url = new URL(request.url);
-  if (!url.pathname.startsWith("/api/")) {
-    return new Response("Not found", { status: 404 });
-  }
-  return await handleWeb(engine, request, {
-    basePath: "/api",
-    codec,
-  });
-}
+export const app = new Hono();
+
+app.all("/api/*", (context) => handleTgp(engine, context.req.raw, { basePath: "/api" }));
 
 export interface TPokedexServer {
   server: Server;
@@ -44,51 +22,10 @@ export interface TPokedexServer {
   shutdown: () => Promise<void>;
 }
 
-/**
- * Serve the pokedex API on a real HTTP server (`node:http`), adapting
- * IncomingMessage/ServerResponse to the Web-standard handler shape.
- */
 export function startServer(port = 8000): TPokedexServer {
-  const server = createServer(async (req, res) => {
-    try {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) {
-        chunks.push(chunk as Buffer);
-      }
-      const body = Buffer.concat(chunks);
-      const url = new URL(req.url ?? "/", `http://${req.headers.host ?? "localhost"}`);
-      const headers = new Headers();
-      for (const [key, value] of Object.entries(req.headers)) {
-        if (value === undefined) {
-          continue;
-        }
-        if (Array.isArray(value)) {
-          for (const v of value) {
-            headers.append(key, v);
-          }
-        } else {
-          headers.set(key, value);
-        }
-      }
-      const request = new Request(url, {
-        method: req.method,
-        headers,
-        body: body.length > 0 ? (body as unknown as BodyInit) : undefined,
-      });
-      const response = await handler(request);
-      res.writeHead(response.status, Object.fromEntries(response.headers));
-      res.end(await response.text());
-    } catch (error) {
-      res.writeHead(500);
-      res.end(String(error));
-    }
-  });
-
-  server.listen(port, () => {
-    const address = server.address() as AddressInfo | null;
-    const hostname = address ? address.address : "localhost";
-    console.log(`Pokedex API ready at http://${hostname}:${port}/api`);
-  });
+  const server = serve({ fetch: app.fetch, port, hostname: "127.0.0.1" }, (info) => {
+    console.log(`Pokedex API ready at http://localhost:${info.port}/api`);
+  }) as Server;
 
   return {
     server,
@@ -101,7 +38,6 @@ export function startServer(port = 8000): TPokedexServer {
   };
 }
 
-// Run the server on its own: `pnpm example:pokedex:server`
 const isMain =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 

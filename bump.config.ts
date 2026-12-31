@@ -1,6 +1,6 @@
 import { defineConfig } from "bumpp";
 
 export default defineConfig({
-  commit: "chore: release {tag}", // template tokens: {version} {oldVersion} {tag} {releaseType} {date}
-  tag: "v{version}", // must match the workflow's tag trigger (v*)
+  commit: "chore: release {tag}",
+  tag: "v{version}",
 });

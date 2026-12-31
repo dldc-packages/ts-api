@@ -12,11 +12,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: voidzero-dev/setup-vp@v1.21.2
         with:
-          # Node + package manager resolve from package.json `devEngines`
-          # (runtime + packageManager); no `.node-version` file is used.
           cache: true
-      - run: vp check
+      - run: pnpm check
       - run: vp test run
       - run: vp pack
-      - name: Example smoke test (web transport over HTTP + superjson)
+      - name: Example smoke test (web transport over HTTP + zenjson codec)
         run: pnpm example:pokedex

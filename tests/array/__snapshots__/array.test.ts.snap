@@ -72,6 +72,7 @@ exports[`Snapshot structure 1`] = `
               "key": "root.Graph.list.returns",
               "kind": "array",
             },
+            "type": "query",
           },
         },
         {
@@ -107,6 +108,7 @@ exports[`Snapshot structure 1`] = `
               "kind": "primitive",
               "type": "number",
             },
+            "type": "query",
           },
         },
       ],

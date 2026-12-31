@@ -2,7 +2,7 @@ import { describe, expect, test } from "vite-plus/test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import { query, queryToObject } from "../../src/client/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
 import {
   builtin,
   createBuiltins,
@@ -11,7 +11,7 @@ import {
   fn,
   parse,
   ROOT,
-} from "../../src/server/mod.ts";
+} from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { MyBuiltin } from "./builtins.ts";
 import type { Graph } from "./graph.ts";
@@ -75,7 +75,6 @@ test("validateOutput: false skips return value validation", async () => {
   const q = client.Graph.now();
   const { path, args } = queryToObject(q);
   const result = await engine.run({ path, args });
-  // The invalid (non-string) value is returned as-is, no validation error.
   assertEquals(result, 42);
 });
 

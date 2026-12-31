@@ -1,6 +1,6 @@
 import { test } from "vite-plus/test";
 import { assertType, type IsExact } from "@std/testing/types";
-import { query, type TQuery } from "../src/client/mod.ts";
+import { query, type TQuery } from "../src/core/mod.ts";
 
 test("primitive return", () => {
   const client = query<{ foo: () => string }>();

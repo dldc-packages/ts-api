@@ -45,6 +45,7 @@ exports[`Snapshot structure 1`] = `
               "params": [],
               "ref": "MyBuiltin",
             },
+            "type": "query",
           },
         },
         {
@@ -76,6 +77,7 @@ exports[`Snapshot structure 1`] = `
               "kind": "primitive",
               "type": "string",
             },
+            "type": "query",
           },
         },
       ],

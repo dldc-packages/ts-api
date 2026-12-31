@@ -12,69 +12,17 @@
   ],
   "type": "module",
   "exports": {
-    "./client": {
-      "types": "./dist/client.d.mts",
-      "default": "./dist/client.mjs"
+    ".": {
+      "types": "./dist/index.d.mts",
+      "default": "./dist/index.mjs"
     },
-    "./server": {
-      "types": "./dist/server.d.mts",
-      "default": "./dist/server.mjs"
+    "./core": {
+      "types": "./dist/core.d.mts",
+      "default": "./dist/core.mjs"
     },
-    "./server/filesystem": {
-      "types": "./dist/server/filesystem.d.mts",
-      "default": "./dist/server/filesystem.mjs"
-    },
-    "./transports/http/client": {
-      "types": "./dist/transports/http/client.d.mts",
-      "default": "./dist/transports/http/client.mjs"
-    },
-    "./transports/http/server": {
-      "types": "./dist/transports/http/server.d.mts",
-      "default": "./dist/transports/http/server.mjs"
-    },
-    "./transports/sse/client": {
-      "types": "./dist/transports/sse/client.d.mts",
-      "default": "./dist/transports/sse/client.mjs"
-    },
-    "./transports/sse/server": {
-      "types": "./dist/transports/sse/server.d.mts",
-      "default": "./dist/transports/sse/server.mjs"
-    },
-    "./transports/standard/client": {
-      "types": "./dist/transports/standard/client.d.mts",
-      "default": "./dist/transports/standard/client.mjs"
-    },
-    "./transports/standard/codecs": {
-      "types": "./dist/transports/standard/codecs.d.mts",
-      "default": "./dist/transports/standard/codecs.mjs"
-    },
-    "./transports/standard/server": {
-      "types": "./dist/transports/standard/server.d.mts",
-      "default": "./dist/transports/standard/server.mjs"
-    },
-    "./transports/standard/types": {
-      "types": "./dist/transports/standard/types.d.mts",
-      "default": "./dist/transports/standard/types.mjs"
-    },
-    "./transports/web/builtins": {
-      "types": "./dist/transports/web/builtins.d.mts",
-      "default": "./dist/transports/web/builtins.mjs"
-    },
-    "./transports/web/client": {
-      "types": "./dist/transports/web/client.d.mts",
-      "default": "./dist/transports/web/client.mjs"
-    },
-    "./transports/web/resolvers": {
-      "types": "./dist/transports/web/resolvers.d.mts",
-      "default": "./dist/transports/web/resolvers.mjs"
-    },
-    "./transports/web/server": {
-      "types": "./dist/transports/web/server.d.mts",
-      "default": "./dist/transports/web/server.mjs"
-    },
-    "./transports/web/types": {
-      "types": "./dist/transports/web/types.d.mts",
-      "default": "./dist/transports/web/types.mjs"
+    "./core/filesystem": {
+      "types": "./dist/core/filesystem.d.mts",
+      "default": "./dist/core/filesystem.mjs"
     }
   },
   "publishConfig": {
@@ -87,33 +35,36 @@
     "test:watch": "vp test",
     "test:coverage": "vp test run --coverage",
     "test:update-snapshots": "vp test run -u",
-    "check": "vp check",
+    "check": "vp check && tsx scripts/comment-ratchet.ts",
+    "check:comments": "tsx scripts/comment-ratchet.ts",
+    "check:comments:update": "tsx scripts/comment-ratchet.ts --update",
     "lint": "vp lint",
     "format": "vp fmt",
     "pack": "vp pack",
     "example:family-planner": "tsx examples/family-planner/main.ts",
     "example:pokedex": "tsx examples/pokedex/main.ts",
     "example:pokedex:server": "tsx examples/pokedex/server/index.ts",
-    "release:check": "vp check && vp test run && vp pack",
+    "release:check": "vp check && tsx scripts/comment-ratchet.ts && vp test run && vp pack",
     "release": "bumpp --execute \"npm run release:check\""
   },
   "dependencies": {
     "@dldc/erreur": "^7.1.3",
     "@dldc/stack": "^7.0.2",
-    "@jsonurl/jsonurl": "^1.1.8",
     "@lezer/common": "^1.5.7",
     "@lezer/javascript": "^1.5.8",
-    "superjson": "^2.2.7",
+    "typed-graph-protocol": "^0.2.1",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
     "@arethetypeswrong/core": "^0.18.5",
+    "@hono/node-server": "^2.2.0",
     "@std/assert": "jsr:^1.0.19",
     "@std/path": "jsr:^1.1.6",
     "@std/testing": "jsr:^1.0.21",
     "@types/node": "^26.6.12",
     "@vitest/coverage-v8": "^5.1.2",
     "bumpp": "^12.3.0",
+    "hono": "^5.0.7",
     "temporal-polyfill": "^1.0.9",
     "temporal-spec": "^1.0.1",
     "tsx": "^4.23.16",

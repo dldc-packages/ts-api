@@ -2,8 +2,8 @@ import { expect, test } from "vite-plus/test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
 import * as v from "valibot";
-import { query, queryToObject } from "../../src/client/mod.ts";
-import { builtin, createBuiltins, createEngine, fn, parse, ROOT } from "../../src/server/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
+import { builtin, createBuiltins, createEngine, fn, parse, ROOT } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Page } from "./builtins.ts";
 import type { Graph } from "./graph.ts";
@@ -12,8 +12,6 @@ interface AllTypes {
   Graph: Graph;
 }
 
-// Records the valibot `type` tag of every generic-param schema each getSchema
-// call receives, so we can assert the params are forwarded correctly.
 const seenParamTypes: string[][] = [];
 const paramCounts: number[] = [];
 
@@ -67,14 +65,11 @@ test("getSchema receives the schema of the generic param (output)", async () => 
     items: [{ title: "Buy milk", done: false }],
   });
 
-  // One call, with a single param whose schema is the `Todo` interface
-  // (validated with a strict object schema).
   assertEquals(paramCounts, [1]);
   assertEquals(seenParamTypes, [["strict_object"]]);
 });
 
 test("generic builtin output is validated against its param schema", async () => {
-  // `Todo` requires `title: string` and `done: boolean` — missing `done`.
   const e = engine([
     fn(
       graph.Graph.todos,
@@ -108,7 +103,6 @@ test("getSchema receives the schema of the generic param (input)", async () => {
   const res = await e.run({ path, args });
   assertEquals(res, 3);
 
-  // The argument's `Page<string>` is validated against a string item schema.
   assertEquals(paramCounts, [1]);
   assertEquals(seenParamTypes, [["string"]]);
 });
@@ -116,7 +110,6 @@ test("getSchema receives the schema of the generic param (input)", async () => {
 test("generic builtin input is validated against its param schema", async () => {
   const e = engine([fn(graph.Graph.pageOfStrings, (_ctx, [page]) => page.items.length)]);
 
-  // items must be strings — a number should be rejected.
   const q = client.Graph.pageOfStrings({ cursor: "c2", items: ["a", 42] } as any);
   const { path, args } = queryToObject(q);
   const err = await assertRejects(() => e.run({ path, args }));
@@ -141,8 +134,6 @@ test("nested generic builtin", async () => {
     items: [{ cursor: "inner", items: [1, 2, 3] }],
   });
 
-  // Inner Page<number> is resolved first (it receives the number schema), then
-  // the outer Page<...> receives the resulting inner object schema.
   assertEquals(paramCounts, [1, 1]);
   assertEquals(seenParamTypes, [["number"], ["object"]]);
 });
@@ -150,7 +141,6 @@ test("nested generic builtin", async () => {
 test("generic builtin param can be another generic declared type", async () => {
   seenParamTypes.length = 0;
   paramCounts.length = 0;
-  // `Page<Todo | null>` — the single param is the nullable Todo schema.
   const e = engine([
     fn(graph.Graph.pageOfMaybeTodo, () => ({
       cursor: "c4",
@@ -171,9 +161,6 @@ test("generic builtin param can be another generic declared type", async () => {
 });
 
 test("builtin getSchema enforces the number of type arguments", async () => {
-  // Arity validation is the builtin's own responsibility: a builtin used
-  // without the type arguments it requires must reject at schema-build time
-  // (surfaced by getSchema when the endpoint's schema is built).
   const g = parse(
     `
     interface Graph {
@@ -228,16 +215,12 @@ test("nested declared generic (Box<Box<Todo>>)", async () => {
     value: { label: "l2", value: { title: "Buy milk", done: false } },
   });
 
-  // No builtin is involved, so getSchema is never called.
   assertEquals(paramCounts, []);
 });
 
 test("mixed: generic builtin nested in a declared generic", async () => {
   seenParamTypes.length = 0;
   paramCounts.length = 0;
-  // `Box<Page<Todo>>` — building the `Box` schema requires the schema of
-  // `Page<Todo>`, so the builtin's getSchema is called with the schema of
-  // `Todo` as its only type argument.
   const e = engine([
     fn(graph.Graph.boxOfPage, () => ({
       label: "outer",
@@ -260,8 +243,6 @@ test("mixed: generic builtin nested in a declared generic", async () => {
 test("mixed: declared generic nested in a generic builtin", async () => {
   seenParamTypes.length = 0;
   paramCounts.length = 0;
-  // `Page<Box<Todo>>` — the builtin's only type argument is the declared
-  // generic `Box<Todo>`, so getSchema receives its schema.
   const e = engine([
     fn(graph.Graph.pageOfBoxedTodo, () => ({
       cursor: "c2",
@@ -282,8 +263,6 @@ test("mixed: declared generic nested in a generic builtin", async () => {
 });
 
 test("mixed output is validated deeply through the builtin schema", async () => {
-  // `Box<Page<Todo>>` validates the nested `Page<Todo>`: `done` is a boolean,
-  // so a resolver returning a string must be rejected.
   const e = engine([
     fn(
       graph.Graph.boxOfPage,

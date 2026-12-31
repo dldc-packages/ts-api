@@ -154,6 +154,7 @@ exports[`snapshot structure 1`] = `
               "params": [],
               "ref": "Group",
             },
+            "type": "query",
           },
         },
         {
@@ -174,6 +175,7 @@ exports[`snapshot structure 1`] = `
               "params": [],
               "ref": "User",
             },
+            "type": "query",
           },
         },
         {
@@ -206,6 +208,7 @@ exports[`snapshot structure 1`] = `
                 },
               ],
             },
+            "type": "query",
           },
         },
       ],
@@ -488,6 +491,7 @@ exports[`todolist snapshot structure 1`] = `
                 ],
               },
             },
+            "type": "query",
           },
         },
         {
@@ -527,6 +531,7 @@ exports[`todolist snapshot structure 1`] = `
                     "params": [],
                     "ref": "User",
                   },
+                  "type": "query",
                 },
               },
             ],
@@ -574,6 +579,7 @@ exports[`todolist snapshot structure 1`] = `
                     "key": "root.Graph.apps.all.returns",
                     "kind": "array",
                   },
+                  "type": "query",
                 },
               },
               {
@@ -605,6 +611,7 @@ exports[`todolist snapshot structure 1`] = `
                     "params": [],
                     "ref": "App",
                   },
+                  "type": "query",
                 },
               },
             ],
@@ -640,6 +647,7 @@ exports[`todolist snapshot structure 1`] = `
                 },
               ],
             },
+            "type": "query",
           },
         },
         {
@@ -660,6 +668,7 @@ exports[`todolist snapshot structure 1`] = `
               "params": [],
               "ref": "Config",
             },
+            "type": "query",
           },
         },
       ],

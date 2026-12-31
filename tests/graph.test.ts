@@ -1,8 +1,8 @@
 import { describe, expect, test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
-import { PATH, REF, ROOT } from "../src/server/constants.ts";
-import { getEndpointResponseStructure, parse, type TGraphBase } from "../src/server/mod.ts";
+import { PATH, REF, ROOT } from "../src/core/server/constants.ts";
+import { getEndpointResponseStructure, parse, type TGraphBase } from "../src/core/mod.ts";
 import type { BasicTypes } from "./schemas/basic.types.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";
 import { loadSchema } from "./utils/loadSchema.ts";
@@ -144,12 +144,8 @@ test("getEndpointResponseStructure resolves an endpoint's return", () => {
 });
 
 test("getEndpointResponseStructure returns undefined for non-endpoints", () => {
-  // An interface is not a function endpoint.
   assertEquals(getEndpointResponseStructure(graph, ["User"]), undefined);
-  // Empty path.
   assertEquals(getEndpointResponseStructure(graph, []), undefined);
-  // Unknown root type.
   assertEquals(getEndpointResponseStructure(graph, ["Nope"]), undefined);
-  // Unknown property.
   assertEquals(getEndpointResponseStructure(graph, ["Graph", "nope"]), undefined);
 });

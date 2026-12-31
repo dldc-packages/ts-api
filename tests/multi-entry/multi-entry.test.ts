@@ -1,16 +1,9 @@
 import { expect, test } from "vite-plus/test";
 import { assertEquals, assertRejects, assertThrows } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject, type TQuery } from "../../src/client/mod.ts";
-import {
-  type ApiEndpoint,
-  type ApiNamespace,
-  createEngine,
-  extractApi,
-  fn,
-  GraphClientErreur,
-  parse,
-} from "../../src/server/mod.ts";
+import { query, queryToObject, type TQuery } from "../../src/core/mod.ts";
+import type { ApiEndpoint, ApiNamespace } from "typed-graph-protocol/discovery";
+import { createEngine, extractApi, fn, GraphClientErreur, parse } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Admin, Public, Results, Stats, User } from "./graph.ts";
 
@@ -25,10 +18,6 @@ export interface AllTypes {
 const client = query<AllTypes>();
 
 const graph = parse<AllTypes>(loadSchema(resolve("./tests/multi-entry/graph.ts")));
-
-// ---------------------------------------------------------------------------
-// Engine: multiple entries
-// ---------------------------------------------------------------------------
 
 function run(engine: ReturnType<typeof createEngine>, q: TQuery<unknown>) {
   const { path, args } = queryToObject(q);
@@ -78,7 +67,6 @@ test("engine: runs queries starting from the second entry", async () => {
 });
 
 test("engine: rejects a query starting from a non-entry top-level type", async () => {
-  // `User` is a declared top-level type but is not listed in `entries`.
   const err = await assertRejects(() => multiEntryEngine.run({ path: ["User"], args: [] }));
   assertEquals(
     (err as Error).message,
@@ -136,10 +124,6 @@ test("engine: a single-entry engine still rejects the other entry", async () => 
   );
 });
 
-// ---------------------------------------------------------------------------
-// extractApi: multiple entries
-// ---------------------------------------------------------------------------
-
 function findEndpoint(children: ApiNamespace["children"], name: string): ApiEndpoint {
   const node = children.find((c) => c.name === name);
   if (!node || node.kind !== "endpoint") {
@@ -162,10 +146,10 @@ test("extractApi: returns one namespace per entry, in order", () => {
   assertEquals(api.entries.length, 2);
   assertEquals(api.entries[0].kind, "namespace");
   assertEquals(api.entries[0].name, "Public");
-  assertEquals(api.entries[0].path, ["Public"]);
+  assertEquals("path" in api.entries[0], false);
   assertEquals(api.entries[1].kind, "namespace");
   assertEquals(api.entries[1].name, "Admin");
-  assertEquals(api.entries[1].path, ["Admin"]);
+  assertEquals("path" in api.entries[1], false);
 });
 
 test("extractApi: trees follow the order of the entries argument", () => {
@@ -184,9 +168,8 @@ test("extractApi: each entry tree only contains its own endpoints", () => {
     publicNs.children.map((c) => c.name),
     ["version", "me", "search"],
   );
-  assertEquals(findEndpoint(publicNs.children, "version").path, ["Public", "version"]);
+  assertEquals("path" in findEndpoint(publicNs.children, "version"), false);
 
-  // `Admin` has a nested namespace and an endpoint.
   assertEquals(
     adminNs.children.map((c) => c.name),
     ["users", "stats"],
@@ -196,7 +179,7 @@ test("extractApi: each entry tree only contains its own endpoints", () => {
     users.children.map((c) => c.name),
     ["list", "byId"],
   );
-  assertEquals(findEndpoint(users.children, "byId").path, ["Admin", "users", "byId"]);
+  assertEquals("path" in findEndpoint(users.children, "byId"), false);
   assertEquals(findEndpoint(users.children, "byId").returns, {
     kind: "ref",
     name: "User",
@@ -230,7 +213,6 @@ test("extractApi: types contains all declarations, shared across entries", () =>
     ["Public", "Admin", "User", "Results", "Stats"],
   );
 
-  // The same `User` ref is reachable from both entries.
   const [publicNs, adminNs] = api.entries;
   const me = findEndpoint(publicNs.children, "me");
   const byId = findEndpoint(findNamespace(adminNs.children, "users").children, "byId");
@@ -246,7 +228,6 @@ test("extractApi: each root namespace carries its entry declaration comment", ()
     "The admin API tree. A second entry, served alongside `Public`.",
   );
 
-  // Endpoint comments are preserved per tree as well.
   const users = findNamespace(api.entries[1].children, "users");
   assertEquals(findEndpoint(users.children, "list").comment, "List all users.");
 });

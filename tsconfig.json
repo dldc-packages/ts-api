@@ -11,7 +11,9 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "paths": {
-      "@dldc/ts-api/*": ["./src/*"]
+      "@dldc/ts-api/core/filesystem": ["./src/core/filesystem.ts"],
+      "@dldc/ts-api/core": ["./src/core/mod.ts"],
+      "@dldc/ts-api": ["./src/index.ts"]
     },
     "strict": true,
     "noUncheckedIndexedAccess": false,
@@ -20,5 +22,5 @@
     "isolatedModules": true,
     "useDefineForClassFields": true
   },
-  "include": ["src", "tests", "examples", "vite.config.ts"]
+  "include": ["src", "tests", "examples", "scripts", "vite.config.ts"]
 }

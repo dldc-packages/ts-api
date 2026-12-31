@@ -1,8 +1,8 @@
 import { describe, test } from "vite-plus/test";
 import { assertEquals } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject } from "../../src/client/mod.ts";
-import { createEngine, fn, parse } from "../../src/server/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
+import { createEngine, fn, parse } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Graph, Namespace, ParamsWithNull, SimpleObj, SimpleParams } from "./graph.ts";
 

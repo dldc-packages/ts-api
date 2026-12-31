@@ -1,8 +1,8 @@
 import { test } from "vite-plus/test";
 import { assertEquals, assertRejects } from "@std/assert";
 import { resolve } from "@std/path";
-import { query, queryToObject } from "../../src/client/mod.ts";
-import { createEngine, fn, parse } from "../../src/server/mod.ts";
+import { query, queryToObject } from "../../src/core/mod.ts";
+import { createEngine, fn, parse } from "../../src/core/mod.ts";
 import { loadSchema } from "../utils/loadSchema.ts";
 import type { Graph, ListParams, Paginated, TodoItem } from "./graph.ts";
 
@@ -221,8 +221,6 @@ test("nested declared generic: Paginated<Paginated<TodoItem>> resolves", async (
 });
 
 test("nested declared generic output is validated deeply", async () => {
-  // The inner `Paginated<TodoItem>` is validated too: `done` is a boolean, so
-  // the resolver returning a string must be rejected.
   const engine = createEngine({
     graph,
     entries: ["Graph"],

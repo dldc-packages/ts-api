@@ -1,47 +1,91 @@
-/**
- * Thin wrappers around the web transport's `execQuery` / `execMutation` /
- * `execStream`, with the base URL and the superjson `codec` already bound — so
- * callers only pass the query (plus optional fetch options).
- *
- * Use {@link createClient} to bind the three functions to a server. The codec
- * comes from `../codec.ts` and is always the same on both sides.
- */
-import type { TQuery } from "../../../src/client/mod.ts";
 import {
-  execMutation as webExecMutation,
-  execQuery as webExecQuery,
-  execStream as webExecStream,
-} from "../../../src/transports/web/client.ts";
-import type {
-  MutationResult,
-  QueryResult,
-  StreamResult,
-} from "../../../src/transports/web/types.ts";
-import { codec } from "../codec.ts";
+  execMutation,
+  execQuery,
+  execStream,
+  getDiscovery,
+  query,
+  queryToObject,
+  type TGPDiscovery,
+  type TGPExecOptions,
+  type TQuery,
+} from "../../../src/index.ts";
+import type { ListPokemonParams, Pokemon } from "../schema.ts";
+import type { Graph } from "../schema.ts";
 
-/** The three exec functions bound to one server (see {@link createClient}). */
+const q = query<{ Graph: Graph }>();
+
 export interface TPokedexClient {
-  /** Execute a `QueryResult` endpoint (GET, or POST when the URL is too long). */
-  execQuery<T>(query: TQuery<QueryResult<T>>, init?: RequestInit): Promise<T>;
-  /** Execute a `MutationResult` endpoint (POST). */
-  execMutation<T>(query: TQuery<MutationResult<T>>, init?: RequestInit): Promise<T>;
-  /** Consume a `StreamResult` endpoint over Server-Sent Events. */
-  execStream<T>(query: TQuery<StreamResult<T>>, init?: RequestInit): AsyncIterable<T>;
+  readonly baseUrl: string;
+  getDiscovery(): Promise<TGPDiscovery>;
+  Graph: {
+    pokedex: {
+      list(params?: ListPokemonParams): Promise<Pokemon[]>;
+      byId(id: string): Promise<Pokemon | null>;
+      catch(name: string, shiny?: boolean): Promise<Pokemon>;
+      release(id: string): Promise<Pokemon | null>;
+      search(name: string): AsyncIterable<Pokemon>;
+    };
+  };
 }
 
-/**
- * Build a client for the given `baseUrl`, injecting it (and the shared codec)
- * into the three `exec` functions.
- */
+interface TClientState {
+  discovery: TGPDiscovery;
+  options: TGPExecOptions;
+}
+
 export function createClient(baseUrl: string): TPokedexClient {
-  const execQuery = <T>(query: TQuery<QueryResult<T>>, init?: RequestInit): Promise<T> =>
-    webExecQuery(query, baseUrl, init, codec);
+  let pending: Promise<TClientState> | undefined;
 
-  const execMutation = <T>(query: TQuery<MutationResult<T>>, init?: RequestInit): Promise<T> =>
-    webExecMutation(query, baseUrl, init, codec);
+  function load(): Promise<TClientState> {
+    if (!pending) {
+      const request = getDiscovery(baseUrl).then((discovery) => ({
+        discovery,
+        options: {
+          codec: discovery.codec ?? "json",
+          getSupport: discovery.getSupport ?? "emptyOnly",
+        },
+      }));
+      pending = request;
+      void request.catch(() => {
+        if (pending === request) {
+          pending = undefined;
+        }
+      });
+    }
+    return pending;
+  }
 
-  const execStream = <T>(query: TQuery<StreamResult<T>>, init?: RequestInit): AsyncIterable<T> =>
-    webExecStream(query, baseUrl, init, codec);
+  async function runQuery<R>(descriptor: TQuery<R>): Promise<R> {
+    const { path, args } = queryToObject(descriptor);
+    const { options } = await load();
+    return await execQuery<R>(baseUrl, path, args, options);
+  }
 
-  return { execQuery, execMutation, execStream };
+  async function runMutation<R>(descriptor: TQuery<R>): Promise<R> {
+    const { path, args } = queryToObject(descriptor);
+    const { options } = await load();
+    return await execMutation<R>(baseUrl, path, args, options);
+  }
+
+  async function* runStream<R>(descriptor: TQuery<R>): AsyncIterable<R> {
+    const { path, args } = queryToObject(descriptor);
+    const { options } = await load();
+    yield* execStream<R>(baseUrl, path, args, options);
+  }
+
+  return {
+    baseUrl,
+    async getDiscovery() {
+      return (await load()).discovery;
+    },
+    Graph: {
+      pokedex: {
+        list: (params) => runQuery(q.Graph.pokedex.list(params)),
+        byId: (id) => runQuery(q.Graph.pokedex.byId(id)),
+        catch: (name, shiny) => runMutation(q.Graph.pokedex.catch(name, shiny)),
+        release: (id) => runMutation(q.Graph.pokedex.release(id)),
+        search: (name) => runStream(q.Graph.pokedex.search(name)),
+      },
+    },
+  };
 }

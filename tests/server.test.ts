@@ -1,7 +1,7 @@
 import { test } from "vite-plus/test";
 import { assertExists } from "@std/assert";
 import { resolve } from "@std/path";
-import { parse } from "../src/server/mod.ts";
+import { parse } from "../src/core/mod.ts";
 import { loadSchema } from "./utils/loadSchema.ts";
 import type { TodoListTypes } from "./schemas/todolist.types.ts";
 

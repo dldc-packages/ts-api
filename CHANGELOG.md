@@ -6,6 +6,78 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Breaking
+
+- **Unified on Typed Graph Protocol (TGP) v1.** The old transports, codecs,
+  standard preset, client builder, and shared API duplicates are removed and
+  replaced by the published `typed-graph-protocol@^0.2.1` dependency.
+  `@dldc/zenjson` is removed. Package exports are now only `.`, `./core`, and
+  `./core/filesystem`.
+- **Root API re-exports TGP and ts-api integration.** The browser-safe root
+  exports the complete TGP root API (discovery types and version, client
+  functions, `TransportError`, web codec, URL/AQF helpers, query builder) plus
+  `parse`, `createEngine`, `resolver`, `fn`, `streamFn`, `createBuiltins`,
+  `builtin`, `ApiContext`/`createKey`, `GraphClientErreur`/`GraphServerErreur`,
+  `extractApi`/`getStructure`, `tgpBuiltins`, `handleTgp`, and
+  `createTgpDiscovery`.
+- **Endpoint kinds use JSDoc tags.** `@endpoint query|mutation|stream` on
+  endpoint properties sets the TGP endpoint type, is stripped from the stored
+  comment, defaults to `query`, and rejects invalid or conflicting tags.
+  Endpoint marker builtins (`QueryResult`, `MutationResult`, `StreamResult`)
+  are gone everywhere.
+- **TGP-shaped API trees.** `extractApi` returns a TGP `ApiTree`: namespace and
+  endpoint nodes have no `path`, endpoints carry `type`, and namespaces/endpoints
+  validate the TGP name pattern `^[A-Za-z0-9_~-]+$`. Declarations,
+  parameters, comments, and builtin/ref params are preserved, and trees
+  round-trip through TGP's `serializeApiTree`.
+- **Core builtins are Date-only; TGP builtins are explicit.** `tgpBuiltins`
+  provides builtins for `Date`, `BigInt`, `URL`, `RegExp`, and the eight
+  `Temporal.*` types. Their schemas accept runtime values and TGP web-encoded
+  forms (canonical Date/Temporal strings, `"123n"` BigInt strings, canonical
+  URL href strings, canonical `"/ab+c/gi"` RegExp strings) and parse encoded
+  payloads automatically. Register it with `createBuiltins({ ...tgpBuiltins })`
+  when those types are used.
+- **New TGP server and client.** `handleTgp(engine, request, options?)` and
+  `createTgpDiscovery(engine, options?)` follow TGP v1: discovery on the base
+  URL returns plain JSON `{ protocolVersion: 1, api, codec, getSupport }` with
+  defaults `codec: "web"` and `getSupport: "urlEncoded"`; only `"web" | "json"`
+  codecs and `"never" | "emptyOnly" | "urlEncoded"` GET modes are accepted.
+  Queries and streams accept GET/POST, mutations are POST-only, GET arguments
+  use TGP AQF encoding (`args` plus optional `meta`) via `parseGetQuery`,
+  requests/responses/SSE items use unified `{ args, meta? }` / `{ data, meta? }`
+  envelopes, streams use SSE with `Accept: text/event-stream`, and all non-SSE
+  errors are plain JSON `{ message, code? }` (`400`, `404`, `405`, `406`, `413`
+  for `maxBodyBytes`, `414` for `maxUrlLength`, `500` for resolver/encode
+  failures). The `"web"` codec uses strict direct metadata and the `"json"`
+  codec emits no metadata and ignores incoming metadata. `basePath`,
+  `extendsCtx`, `temporal`, `maxDepth`, and `maxNodes` are supported, and
+  extracted API/discovery data is cached per engine/options.
+- **Core subpath cleanup.** `@dldc/ts-api/core` exports transport-free server
+  internals, re-exports `@dldc/stack` and the TGP query builder, and no longer
+  exports old shared/client/transport modules. Filesystem helpers moved to
+  `@dldc/ts-api/core/filesystem`.
+- **Examples, tests, and docs updated for V6.** The pokedex example uses TGP
+  endpoint tags, `tgpBuiltins`, `handleTgp`, and TGP client functions; the
+  family-planner example uses the core subpath. Obsolete transport/codec tests
+  and ADRs are removed, and new tests cover parsing, API trees, TGP builtins,
+  server behavior, package exports, and core/filesystem.
+
+### Added
+
+- `TGP_PROTOCOL_VERSION`, discovery types, TGP client functions, web codec
+  data/arguments helpers (`webCodecEncode`, `webCodecDecode`,
+  `webCodecEncodeArgs`, `webCodecDecodeArgs`), GET query helpers
+  (`stringifyGetQuery`, `parseGetQuery`), URL/AQF helpers, and `TransportError`
+  re-exported from the root for TGP 0.2.1, including canonical RegExp/URL web
+  payloads.
+- `tgpBuiltins` validation preset and `handleTgp` / `createTgpDiscovery`
+  TGP v1 server implementation with discovery, GET AQF/POST/SSE handling,
+  codec limits, context extension, and plain-JSON error reporting.
+- `streamFn` resolver helper and safe endpoint structure lookup helpers.
+- V6 TGP architecture decision record.
+
 ## [5.1.0] - 2026-12-27
 
 ### Added
@@ -26,7 +98,6 @@ and this project adheres to
     the advertised built-in codec (`jsonCodec` / `superjsonCodec`) and exposes
     `exec(path, args?, init?)` and `stream(path, args?, init?)` so endpoints can
     be called by raw path and args without importing the API's TypeScript types.
-    Custom codecs can be supplied via `{ codecs: { name: codec } }`.
   - `createStandardDiscovery(engine, codecName?)` builds the document directly;
     `jsonCodec`, `superjsonCodec` and `standardCodecs` are exported from
     `.../standard/codecs`.
@@ -196,4 +267,4 @@ and this project adheres to
 - Generic resolution now uses a single path: builtin type arguments are bound
   into `localTypes` exactly like declared generics and reached through normal
   graph navigation (the internal `GENERIC_PARAMS` channel was removed).
-- `parse.ts` was refactored into `src/server/parse/` (no public API change).
+- `parse.ts` was refactored into `src/core/server/parse/` (no public API change).
