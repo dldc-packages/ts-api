@@ -39,6 +39,7 @@ export function createBuiltins<Conf extends TBuiltinTypesConfig>(
     mode: "builtins",
     builtins,
     types: [],
+    entries: [],
   };
 
   return graphInternal({

@@ -58,6 +58,9 @@ export interface PokedexNamespace {
 }
 ```
 
+`/** @entry */` on the top-level `Graph` interface marks it as the API entry,
+so `createEngine` does not need an explicit `entries` array.
+
 Queries and streams allow GET with AQF-encoded arguments (falling back to POST
 when needed) and POST; mutations are POST-only; streams use SSE with
 `Accept: text/event-stream`.

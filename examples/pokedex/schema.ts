@@ -44,6 +44,7 @@ export interface PokedexNamespace {
   search: (name: string) => Pokemon;
 }
 
+/** @entry */
 export interface Graph {
   pokedex: PokedexNamespace;
 }

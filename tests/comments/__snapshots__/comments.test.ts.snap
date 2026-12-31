@@ -10,6 +10,7 @@ exports[`Parse schema with comments 1`] = `
       "name": "Date",
     },
   ],
+  "entries": [],
   "key": "root",
   "kind": "root",
   "mode": "graph",

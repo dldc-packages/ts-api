@@ -33,6 +33,7 @@ export interface Todo {
   done: boolean;
 }
 
+/** @entry */
 export interface Graph {
   /** @endpoint query */
   list: () => Todo[];
@@ -65,7 +66,6 @@ const graph = parseFromFile<{ Graph: Graph }>(resolve("./schema.ts"), {
 
 const engine = createEngine({
   graph,
-  entries: ["Graph"],
   resolvers: [
     fn(graph.Graph.list, () => []),
     fn(graph.Graph.create, (_ctx, [title]) => ({
@@ -131,6 +131,10 @@ for await (const item of execStream<Todo>(baseUrl, watch.path, watch.args, optio
 - `@endpoint query`, `@endpoint mutation`, and `@endpoint stream` set the TGP
   endpoint type. The tag line is stripped from the stored comment. Invalid or
   conflicting tags fail at parse time.
+- `@entry` on a top-level interface or type alias marks it as an API entry.
+  The tag line is stripped from the stored comment. Entries are stored in the
+  parsed graph and used by `createEngine` and `extractApi` when their `entries`
+  argument is omitted.
 - Generic interfaces, type aliases, and generic wrapper middleware are
   supported.
 
@@ -246,7 +250,6 @@ import { createEngine, fn, resolver, streamFn } from "@dldc/ts-api";
 
 const engine = createEngine({
   graph,
-  entries: ["Graph"],
   resolvers: [
     fn(graph.Graph.list, (_ctx, [id]) => db.find(id)),
     resolver(graph.Graph, async (ctx, next) => {
@@ -264,10 +267,12 @@ const engine = createEngine({
 `streamFn(path, (ctx, args) => asyncIterable)` attaches a streaming endpoint
 implementation. `resolver(path, (ctx, next) => result)` attaches middleware.
 
-`createEngine` takes `graph`, `entries`, `resolvers`, and optional
-`validateOutput` (default `true`). It returns `{ graph, entries, run,
-runIterable }`. `run` and `runIterable` accept `{ path, args }` and an optional
-`extendsCtx` callback.
+`createEngine` takes `graph`, `resolvers`, optional `entries`, and optional
+`validateOutput` (default `true`). When `entries` is omitted, the engine uses
+the top-level namespaces marked with `@entry` in the schema; explicit
+`entries` still overrides them. It returns `{ graph, entries, run, runIterable
+}`. `run` and `runIterable` accept `{ path, args }` and an optional `extendsCtx`
+callback.
 
 ### Context
 
@@ -366,16 +371,17 @@ and query types):
   `getEndpointFunctionStructure`
 - structure, graph, engine, and query types
 
-`extractApi(graph, entries)` returns a TGP `ApiTree`: entries contain
+`extractApi(graph, entries?)` returns a TGP `ApiTree`: entries contain
 namespaces and endpoints with `type` and no `path`, and `types` preserves
-declarations, parameters, comments, and builtin/reference params. The result
-round-trips through TGP's `serializeApiTree` when the used builtins are
+declarations, parameters, comments, and builtin/reference params. When
+`entries` is omitted, it defaults to the schema's `@entry` declarations. The
+result round-trips through TGP's `serializeApiTree` when the used builtins are
 registered.
 
 ```ts
 import { extractApi, getStructure } from "@dldc/ts-api/core";
 
-const api = extractApi(graph, ["Graph"]);
+const api = extractApi(graph);
 const structure = getStructure(graph);
 ```
 

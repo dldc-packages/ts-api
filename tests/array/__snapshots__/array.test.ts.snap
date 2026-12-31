@@ -10,6 +10,7 @@ exports[`Snapshot structure 1`] = `
       "name": "Date",
     },
   ],
+  "entries": [],
   "key": "root",
   "kind": "root",
   "mode": "graph",

@@ -16,6 +16,7 @@ exports[`Snapshot structure 1`] = `
       "name": "MyBuiltin",
     },
   ],
+  "entries": [],
   "key": "root",
   "kind": "root",
   "mode": "graph",

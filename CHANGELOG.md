@@ -66,6 +66,11 @@ and this project adheres to
 
 ### Added
 
+- **Schema-declared entries.** Top-level interfaces and type aliases can be
+  marked with JSDoc `@entry`; the tag is stripped from stored comments and the
+  declaration names are recorded in `TRootStructure.entries`. `createEngine`
+  and `extractApi` now accept omitted `entries` and default to those schema
+  entries, while explicit `entries` still override them.
 - `TGP_PROTOCOL_VERSION`, discovery types, TGP client functions, web codec
   data/arguments helpers (`webCodecEncode`, `webCodecDecode`,
   `webCodecEncodeArgs`, `webCodecDecodeArgs`), GET query helpers

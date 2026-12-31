@@ -108,6 +108,7 @@ export type TRootStructure = {
   kind: "root";
   key: string;
   types: TTopLevelStructure[];
+  entries: string[];
   builtins: TBuiltinStructure[];
   mode: TStructureRootMode;
 };

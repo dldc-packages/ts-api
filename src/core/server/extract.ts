@@ -36,7 +36,7 @@ export function getStructure(graph: TGraphBaseAny): TRootStructure {
   return graph[ROOT];
 }
 
-export function extractApi(graph: TGraphBaseAny, entries: string[]): ApiTree {
+export function extractApi(graph: TGraphBaseAny, entries: string[] = graph[ROOT].entries): ApiTree {
   const rootStructure = graph[ROOT];
 
   const entriesNamespaces = entries.map((entry) => {

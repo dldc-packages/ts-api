@@ -8,7 +8,6 @@ import { resolvers } from "./resolvers.ts";
 
 const engine = createEngine({
   graph,
-  entries: ["Graph"],
   resolvers,
 });
 

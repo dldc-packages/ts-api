@@ -25,7 +25,7 @@ export interface TEngine {
 export interface TEngineOptions {
   graph: TGraphBaseAny;
   resolvers: TResolver[];
-  entries: string[];
+  entries?: string[];
   validateOutput?: boolean;
 }
 
@@ -36,12 +36,18 @@ export function createEngine({
   validateOutput = true,
 }: TEngineOptions): TEngine {
   const rootStructure = graph[ROOT];
+  if (entries === undefined && rootStructure.entries.length === 0) {
+    throw new Error(
+      "No entries found in schema: mark top-level namespaces with @entry or pass entries explicitly",
+    );
+  }
+  const engineEntries = entries ?? rootStructure.entries;
   const schemaContext = createSchemaContext(rootStructure);
   const resolverMap = buildResolverMap(resolvers);
 
   return {
     graph,
-    entries,
+    entries: engineEntries,
     run,
     runIterable,
   };
@@ -65,8 +71,8 @@ export function createEngine({
     if (typeof path[0] !== "string") {
       throw new Error("Query path must start with a string");
     }
-    if (!entries.includes(path[0])) {
-      throw createInvalidEntry(graph, entries, path[0]);
+    if (!engineEntries.includes(path[0])) {
+      throw createInvalidEntry(graph, engineEntries, path[0]);
     }
     if (!Array.isArray(args)) {
       throw new Error("Query args must be an array");

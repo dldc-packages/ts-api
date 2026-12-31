@@ -69,6 +69,7 @@ export interface EventsNamespace {
   transfer: (id: string, memberId: string) => Event;
 }
 
+/** @entry */
 export interface Graph {
   members: MembersNamespace;
   events: EventsNamespace;

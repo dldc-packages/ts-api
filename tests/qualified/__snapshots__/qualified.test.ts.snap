@@ -16,6 +16,7 @@ exports[`Qualified builtin snapshot structure 1`] = `
       "name": "Temporal.PlainDate",
     },
   ],
+  "entries": [],
   "key": "root",
   "kind": "root",
   "mode": "graph",

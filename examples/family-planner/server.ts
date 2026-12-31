@@ -5,7 +5,6 @@ import { resolvers } from "./resolvers.ts";
 
 export const graphEngine = createEngine({
   graph,
-  entries: ["Graph"],
   resolvers,
 });
 

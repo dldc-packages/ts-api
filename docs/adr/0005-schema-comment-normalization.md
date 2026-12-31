@@ -14,6 +14,7 @@ Comments in schema files are part of the API description: they become documentat
 - Comments that share a line with preceding code are trailing comments, not documentation for the next declaration, and are ignored. When several comment blocks precede a declaration, the closest block wins; dangling comments before a closing brace do not leak to the following declaration.
 - Extracted comments are attached to declarations, properties (including modifiers and nested inline objects), endpoints, arguments, and namespace references, and survive into `extractApi`.
 - On endpoint properties, a standalone `@endpoint query`, `@endpoint mutation`, or `@endpoint stream` line is parsed as endpoint metadata and removed from the stored comment; other comment lines are preserved and invalid or conflicting tags fail at parse time.
+- On top-level declarations, a standalone `@entry` line is parsed as entry metadata and removed from the stored comment; other comment lines are preserved and `@entry` values fail at parse time.
 
 ## Consequences
 

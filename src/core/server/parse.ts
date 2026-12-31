@@ -72,6 +72,7 @@ export function parse<Types extends TTypesBase>(
     kind: "root",
     key,
     types: [],
+    entries: [],
     builtins: finalBuiltins,
     mode: "graph",
   };
@@ -102,6 +103,11 @@ export function parse<Types extends TTypesBase>(
     const alreadyExists = rootStructure.types.find((s) => s.name === struct.name);
     if (alreadyExists) {
       throw new Error(`Duplicate type name: ${struct.name}`);
+    }
+    const parsedEntry = parseEntryComment(struct.comment, struct.key);
+    struct.comment = parsedEntry.comment;
+    if (parsedEntry.isEntry) {
+      rootStructure.entries.push(struct.name);
     }
     rootStructure.types.push(struct);
   }
@@ -427,6 +433,46 @@ function parseEndpointComment(
     .replace(/^\n+|\n+$/g, "")
     .trim();
   return { comment: stripped === "" ? undefined : stripped, endpointType };
+}
+
+function parseEntryComment(
+  comment: string | undefined,
+  typeKey: string,
+): { comment: string | undefined; isEntry: boolean } {
+  if (comment === undefined) {
+    return { comment: undefined, isEntry: false };
+  }
+  const lines = comment.split("\n");
+  let isEntry = false;
+  let found = false;
+  const kept: string[] = [];
+  for (const line of lines) {
+    const trimmed = line.trimStart();
+    if (!trimmed.startsWith("@entry")) {
+      kept.push(line);
+      continue;
+    }
+    if (!/^@entry(?:\s|$)/.test(trimmed)) {
+      kept.push(line);
+      continue;
+    }
+    found = true;
+    const rest = trimmed.slice("@entry".length).trim();
+    if (rest !== "") {
+      throw new Error(
+        `Invalid @entry tag on type "${typeKey}": expected no arguments, received ${JSON.stringify(rest)}`,
+      );
+    }
+    isEntry = true;
+  }
+  if (!found) {
+    return { comment, isEntry: false };
+  }
+  const stripped = kept
+    .join("\n")
+    .replace(/^\n+|\n+$/g, "")
+    .trim();
+  return { comment: stripped === "" ? undefined : stripped, isEntry };
 }
 
 function parseFunctionSignature(
