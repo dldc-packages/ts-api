@@ -1,6 +1,6 @@
 minimumReleaseAgeExclude:
   - "@dldc/*"
-  - typed-graph-protocol@0.2.1
+  - typed-graph-protocol@0.2.3
   - hono@5.0.7
 
 allowBuilds:

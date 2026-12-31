@@ -12,7 +12,7 @@ and this project adheres to
 
 - **Unified on Typed Graph Protocol (TGP) v1.** The old transports, codecs,
   standard preset, client builder, and shared API duplicates are removed and
-  replaced by the published `typed-graph-protocol@^0.2.1` dependency.
+  replaced by the published `typed-graph-protocol@^0.2.3` dependency.
   `@dldc/zenjson` is removed. Package exports are now only `.`, `./core`, and
   `./core/filesystem`.
 - **Root API re-exports TGP and ts-api integration.** The browser-safe root
@@ -71,12 +71,17 @@ and this project adheres to
   declaration names are recorded in `TRootStructure.entries`. `createEngine`
   and `extractApi` now accept omitted `entries` and default to those schema
   entries, while explicit `entries` still override them.
-- `TGP_PROTOCOL_VERSION`, discovery types, TGP client functions, web codec
+- `TGP_PROTOCOL_VERSION`, discovery types, TGP client functions (including
+  `execQueryEncoded`, `execMutationEncoded`, and `execStreamEncoded`), web codec
   data/arguments helpers (`webCodecEncode`, `webCodecDecode`,
   `webCodecEncodeArgs`, `webCodecDecodeArgs`), GET query helpers
   (`stringifyGetQuery`, `parseGetQuery`), URL/AQF helpers, and `TransportError`
-  re-exported from the root for TGP 0.2.1, including canonical RegExp/URL web
+  re-exported from the root for TGP 0.2.3, including canonical RegExp/URL web
   payloads.
+- TGP `serializeApiTree` entry interfaces round-trip through the parser's
+  `@entry` tags and `TRootStructure.entries`.
+- Upgraded direct dependencies to their latest versions:
+  `typed-graph-protocol@^0.2.3` and `tsx@^4.23.18`.
 - `tgpBuiltins` validation preset and `handleTgp` / `createTgpDiscovery`
   TGP v1 server implementation with discovery, GET AQF/POST/SSE handling,
   codec limits, context extension, and plain-JSON error reporting.

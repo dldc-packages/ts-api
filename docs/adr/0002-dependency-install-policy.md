@@ -6,7 +6,7 @@ pnpm applies a 24-hour minimum release age as a supply-chain safeguard. Packages
 
 ## Decision
 
-- `pnpm-workspace.yaml` exempts `@dldc/*` and the pinned `typed-graph-protocol@0.2.1` release from `minimumReleaseAgeExclude` so required packages can be installed immediately.
+- `pnpm-workspace.yaml` exempts `@dldc/*` and the pinned `typed-graph-protocol@0.2.3` release from `minimumReleaseAgeExclude` so required packages can be installed immediately.
 - `allowBuilds` permits `esbuild` to run its postinstall script because Vite/Rolldown depends on it.
 
 ## Consequences

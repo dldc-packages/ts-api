@@ -52,7 +52,7 @@
     "@dldc/stack": "^7.0.2",
     "@lezer/common": "^1.5.7",
     "@lezer/javascript": "^1.5.8",
-    "typed-graph-protocol": "^0.2.1",
+    "typed-graph-protocol": "^0.2.3",
     "valibot": "^1.6.0"
   },
   "devDependencies": {
@@ -67,7 +67,7 @@
     "hono": "^5.0.7",
     "temporal-polyfill": "^1.0.9",
     "temporal-spec": "^1.0.1",
-    "tsx": "^4.23.16",
+    "tsx": "^4.23.18",
     "typescript": "^7.1.2",
     "vite-plus": "^1.12.0"
   },

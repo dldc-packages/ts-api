@@ -198,12 +198,14 @@ test("serializeApiTree: TGP output parses back and round-trips the extracted Api
   const graph = parse(source, { builtins });
   const api = extractApi(graph, ["Graph"]);
   const serialized = serializeApiTree(api);
+  assertEquals(serialized.includes("@entry"), true);
   assertEquals(serialized.includes("@endpoint query"), true);
   assertEquals(serialized.includes("@endpoint mutation"), true);
   assertEquals(serialized.includes("@endpoint stream"), true);
 
   const reparsed = parse(serialized, { builtins });
-  const reextracted = extractApi(reparsed, ["Graph"]);
+  assertEquals(getStructure(reparsed).entries, ["Graph"]);
+  const reextracted = extractApi(reparsed);
   assertEquals(reextracted, api);
 
   const types = reextracted.types as ApiTypeDeclaration[];

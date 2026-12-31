@@ -345,18 +345,21 @@ taken from `CodecErreur` or an `error.code` property when present.
 
 ## TGP client
 
-The root re-exports the complete `typed-graph-protocol@^0.2.1` API, including
+The root re-exports the complete `typed-graph-protocol@^0.2.3` API, including
 `TGP_PROTOCOL_VERSION`, discovery types, web codec data/arguments helpers, GET
 query helpers, URL/AQF helpers, and the client functions:
 
 - `query`, `queryToObject`, and query types
 - `getDiscovery`, `fetchDiscovery`, `parseDiscovery`
 - `execQuery`, `execMutation`, `execStream`
+- `execQueryEncoded`, `execMutationEncoded`, `execStreamEncoded`
 - `TransportError`
 
 Use the advertised `discovery.codec` and `discovery.getSupport` values in
 `TGPExecOptions`. The client encodes GET arguments with AQF and falls back to
-POST when the URL cannot be used.
+POST when the URL cannot be used. The `*Encoded` helpers accept already-encoded
+`args` and optional Web Codec `meta`, forwarding them without re-encoding while
+decoding responses or stream items with the selected codec.
 
 ## Core API
 
@@ -376,7 +379,8 @@ namespaces and endpoints with `type` and no `path`, and `types` preserves
 declarations, parameters, comments, and builtin/reference params. When
 `entries` is omitted, it defaults to the schema's `@entry` declarations. The
 result round-trips through TGP's `serializeApiTree` when the used builtins are
-registered.
+registered; serialized entry interfaces include `@entry` tags that `parse`
+reads back into the schema entries.
 
 ```ts
 import { extractApi, getStructure } from "@dldc/ts-api/core";
