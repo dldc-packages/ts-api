@@ -7,7 +7,7 @@ Releases are cut from `v*` tags and published to the public npm registry. The pu
 ## Decision
 
 - CI uses `voidzero-dev/setup-vp@v1.21.2` with dependency caching and resolves Node and pnpm from `devEngines`.
-- The publish workflow triggers only on `v*` tags, grants `contents: read` and `id-token: write`, and publishes with `npm publish --access public` through npm OIDC trusted publishing.
+- The publish workflow triggers only on `v*` tags, grants `contents: read` and `id-token: write`, and publishes with `npm publish --access public` through npm OIDC trusted publishing. Prerelease versions publish under their prerelease identifier as the npm dist-tag, while stable versions publish under the default `latest` tag.
 - The publish workflow does not pass `registry-url` or `NODE_AUTH_TOKEN` to the setup action. On the pinned setup action version, `registry-url` writes an empty `_authToken=${NODE_AUTH_TOKEN}` line to `.npmrc`, which prevents npm from starting the OIDC exchange and fails with `ENEEDAUTH`.
 - Release builds disable dependency caching, following npm's recommendation, and run the full check, test, and pack sequence before publishing.
 - `bump.config.ts` uses commit subject `chore: release {tag}` and tag format `v{version}`, matching the publish workflow's `v*` trigger.

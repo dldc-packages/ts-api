@@ -20,4 +20,13 @@ jobs:
       - run: vp test run
       - run: vp pack
       - name: Publish to npm (trusted publishing)
-        run: npm publish --access public
+        shell: bash
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if [[ "$version" == *-* ]]; then
+            prerelease="${version#*-}"
+            dist_tag="${prerelease%%.*}"
+            npm publish --access public --tag "$dist_tag"
+          else
+            npm publish --access public
+          fi
